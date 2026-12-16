@@ -2428,7 +2428,19 @@
         </div>
       `;
 
-      const lanes = ['설비/공정', '작업자(1명)', '관리자(1명)'];
+      // 설비 작업을 공정별 레인으로 자동 분류
+      const getGanttLane = (tk) => {
+        if (tk.lane !== '설비/공정') return tk.lane;
+        if (tk.equipId === 'CT_NEW_150') return '쿨링타워';
+        if (tk.equipId === 'STILL_SPIRIT') return '2차 증류';
+        if (tk.equipId === 'STILL_WASH' || tk.equipId === 'PUMP_CART') return '1차 증류';
+        return '당화·온수';
+      };
+
+      const equipLanes = ['당화·온수', '1차 증류', '2차 증류', '쿨링타워']
+        .filter(ln => day.tasks.some(t => getGanttLane(t) === ln));
+      const lanes = [...(equipLanes.length ? equipLanes : ['설비/공정']), '작업자(1명)', '관리자(1명)'];
+
       const minStart = 420, minEnd = 1260, span = minEnd - minStart;
       const toPct = (m) => Math.max(0, Math.min(100, ((m - minStart) / span) * 100));
 
@@ -2436,8 +2448,8 @@
         if (tk.equipId === 'CART_LEES') return 'bg-amber-600 border-amber-400';
         if (tk.type === 'cip') return 'bg-sky-600 border-sky-400';
         if (tk.type === 'distill') return 'bg-purple-600 border-purple-400';
-        if (tk.type === 'hwt') return 'bg-orange-600/80 border-orange-400';
-        if (tk.type === 'ct') return 'bg-blue-700/80 border-blue-400';
+        if (tk.type === 'hwt') return 'bg-orange-600/90 border-orange-400';
+        if (tk.type === 'ct') return 'bg-blue-700/90 border-blue-400';
         if (tk.role === 'worker') return 'bg-sky-700 border-sky-400';
         if (tk.role === 'manager') return 'bg-amber-700 border-amber-400';
         return 'bg-emerald-700 border-emerald-400';
@@ -2450,21 +2462,37 @@
       const workStartPct = toPct(state.sim.workStart);
       const workEndPct = toPct(state.sim.workEnd);
       const lunchStartPct = toPct(state.sim.lunchStart);
-      const lunchWidthPct = toPct(state.sim.lunchEnd) - lunchStartPct;
+      const lunchWidthPct = Math.max(0, toPct(state.sim.lunchEnd) - lunchStartPct);
 
+      const ROW_H = 26;
       const laneRows = lanes.map(ln => {
-        const lTasks = day.tasks.filter(t => t.lane === ln);
-        const bars = lTasks.map(tk => {
+        const lTasks = day.tasks
+          .filter(t => getGanttLane(t) === ln)
+          .sort((a, b) => a.start - b.start || a.end - b.end);
+
+        // 같은 레인 내 겹치는 작업 자동 줄바꿈(스택킹)
+        const rowEnds = [];
+        const placed = lTasks.map(tk => {
+          let rowIdx = rowEnds.findIndex(endMin => endMin <= tk.start);
+          if (rowIdx === -1) { rowIdx = rowEnds.length; rowEnds.push(tk.end); }
+          else { rowEnds[rowIdx] = tk.end; }
+          return { tk, rowIdx };
+        });
+
+        const laneHeight = Math.max(32, rowEnds.length * ROW_H + 6);
+        const bars = placed.map(({ tk, rowIdx }) => {
           const left = toPct(tk.start);
           const width = Math.max(1.2, toPct(tk.end) - left);
-          return `<div style="left:${left}%;width:${width}%;" title="${tk.title} (${fmtHHMM(tk.start)}~${fmtHHMM(tk.end)})"
-            class="absolute top-1 bottom-1 rounded px-1 border text-[9.5px] font-semibold text-white truncate flex items-center cursor-pointer ${colorFor(tk)}"
+          const topPx = rowIdx * ROW_H + 3;
+          return `<div style="left:${left}%;width:${width}%;top:${topPx}px;height:20px;" title="${tk.title} (${fmtHHMM(tk.start)}~${fmtHHMM(tk.end)})"
+            class="absolute rounded px-1.5 border text-[9.5px] font-semibold text-white truncate flex items-center cursor-pointer ${colorFor(tk)}"
             data-eq="${tk.equipId}">${tk.title}</div>`;
         }).join('');
+
         return `
-          <div class="flex items-center border-b border-slate-800/90">
-            <div class="w-24 shrink-0 text-[10.5px] font-semibold text-slate-300 pr-2 py-2">${ln}</div>
-            <div class="flex-1 relative h-9 bg-slate-900/70 overflow-hidden">
+          <div class="flex items-stretch border-b border-slate-800/90">
+            <div class="w-24 shrink-0 text-[10.5px] font-semibold text-slate-300 pr-2 flex items-center">${ln}</div>
+            <div class="flex-1 relative bg-slate-900/70 overflow-hidden" style="height:${laneHeight}px;">
               <div style="left:${lunchStartPct}%;width:${lunchWidthPct}%;" class="absolute inset-y-0 bg-slate-700/25 pointer-events-none" title="점심시간"></div>
               <div style="left:${workStartPct}%" class="absolute inset-y-0 w-px bg-emerald-500/50 pointer-events-none"></div>
               <div style="left:${workEndPct}%" class="absolute inset-y-0 w-px bg-rose-500/70 pointer-events-none"></div>
@@ -2494,7 +2522,7 @@
         el.addEventListener('click', () => selectEquipment(el.dataset.eq, true));
       });
     }
-
+   
     function renderUtilityCharts() {
       if (!state.sim) return;
       const day = state.sim.days[state.selectedDayIdx];
