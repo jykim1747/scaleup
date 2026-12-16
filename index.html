@@ -751,9 +751,14 @@
     }
 
     function rebuildMaps() {
-      state.paramsList = state.paramsList.filter(x => !x.Param_Key.endsWith('_steam_kgh'));
+      state.paramsList = (state.paramsList || []).filter(x => {
+        const key = String(x?.Param_Key || '').trim();
+        return key !== '' && !key.endsWith('_steam_kgh');
+      });
       DEFAULT_PARAMS.forEach(dp => {
-        if (!state.paramsList.some(x => x.Param_Key === dp.Param_Key)) state.paramsList.push({ ...dp });
+        if (!state.paramsList.some(x => String(x.Param_Key).trim() === dp.Param_Key)) {
+          state.paramsList.push({ ...dp });
+        }
       });
       state.params = {};
       state.paramsList.forEach(p => {
@@ -764,6 +769,7 @@
       Object.entries(timeDefaults).forEach(([k, fb]) => {
         state.params[k] = normalizeTimeStr(state.params[k], fb);
       });
+      if (state.params.lunch_start === '00:00') state.params.lunch_start = '12:00';
       state.utility = {};
       state.utilityList.forEach(u => { state.utility[u.Util_Key] = Number(u.Value) || 0; });
     }
