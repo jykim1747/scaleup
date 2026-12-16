@@ -656,7 +656,14 @@
       { Param_Key:'mash3_temp_c', Category:'당화/온수열수지', Label:'3차 온수 목표', Value:85, Unit:'℃' },
       { Param_Key:'hwt_hold_temp_c', Category:'당화/온수열수지', Label:'3차후 온수조 보온', Value:75, Unit:'℃' },
       { Param_Key:'wort_vol_per_batch', Category:'당화/온수열수지', Label:'배치당 맥즙량', Value:2000, Unit:'L' },
-
+      { Param_Key:'hwt_steam_kgh', Category:'당화/온수열수지', Label:'온수조 가열스팀', Value:250, Unit:'kg/h' },
+      { Param_Key:'wash_heat_steam_kgh', Category:'당화/온수열수지', Label:'1차 예열 풀스팀', Value:350, Unit:'kg/h' },
+      { Param_Key:'wash_foam_steam_kgh', Category:'당화/온수열수지', Label:'1차 거품제어(15분)', Value:160, Unit:'kg/h' },
+      { Param_Key:'wash_run_steam_kgh', Category:'당화/온수열수지', Label:'1차 본증류 풀스팀', Value:280, Unit:'kg/h' },
+      { Param_Key:'spirit_heat_steam_kgh', Category:'당화/온수열수지', Label:'2차 예열 스팀', Value:220, Unit:'kg/h' },
+      { Param_Key:'spirit_heads_steam_kgh', Category:'당화/온수열수지', Label:'2차 초류컷 스팀', Value:100, Unit:'kg/h' },
+      { Param_Key:'spirit_hearts_steam_kgh', Category:'당화/온수열수지', Label:'2차 본류컷 스팀', Value:130, Unit:'kg/h' },
+      { Param_Key:'spirit_tails_steam_kgh', Category:'당화/온수열수지', Label:'2차 후류 풀스팀', Value:240, Unit:'kg/h' },
       { Param_Key:'milling_rate_kgh', Category:'설비이론', Label:'분쇄 처리량', Value:1000, Unit:'kg/h' },
       { Param_Key:'pump_rate_lpm', Category:'설비이론', Label:'온수/이송 펌프', Value:50, Unit:'L/min' },
       { Param_Key:'phe_cool_rate_lpm', Category:'설비이론', Label:'열교환기 유량', Value:45, Unit:'L/min' },
@@ -744,6 +751,9 @@
     }
 
     function rebuildMaps() {
+      DEFAULT_PARAMS.forEach(dp => {
+        if (!state.paramsList.some(x => x.Param_Key === dp.Param_Key)) state.paramsList.push({ ...dp });
+      });
       state.params = {};
       state.paramsList.forEach(p => {
         const v = p.Value;
@@ -836,9 +846,47 @@
       const mashHoldMin = Number(p.mash_in_hold_min) || 60;
       const lauterMin = Number(p.lauter_sparge_min) || 120;
       const fermHours = Number(p.ferm_hours) || 72;
-      const washStillMin = Number(p.wash_still_min) || 360;
-      const spiritStillMin = Number(p.spirit_still_min) || 480;
-      const lowPerSpirit = Math.max(1, Math.round(Number(p.low_wines_per_spirit) || 1));
+     const lowPerSpirit = Math.max(1, Math.round(Number(p.low_wines_per_spirit) || 1));
+
+      // 열역학 자동 소요시간 산출 (스팀 0.25MPa 잠열 2,150 kJ/kg × 열효율 90% = 1,935 kJ/kg)
+      const EFF_STEAM_KJ = 2150 * 0.90;
+      const hwtSteamKgh = Math.max(50, Number(p.hwt_steam_kgh) || 250);
+      const washHeatSteam = Math.max(80, Number(p.wash_heat_steam_kgh) || 350);
+      const washFoamSteam = Math.max(50, Number(p.wash_foam_steam_kgh) || 160);
+      const washFoamMin = 15; // 끓기 직전 15분 거품 넘침 방지 감속 구간
+      const washRunSteam = Math.max(80, Number(p.wash_run_steam_kgh) || 280);
+
+      const spiritHeatSteam = Math.max(60, Number(p.spirit_heat_steam_kgh) || 220);
+      const spiritHeadsSteam = Math.max(40, Number(p.spirit_heads_steam_kgh) || 100);
+      const spiritHeartsSteam = Math.max(50, Number(p.spirit_hearts_steam_kgh) || 130);
+      const spiritTailsSteam = Math.max(80, Number(p.spirit_tails_steam_kgh) || 240);
+
+      const calcHwtHeatMin = (volL, fromC, toC) =>
+        Math.max(15, Math.round((volL * 4.186 * Math.max(5, toC - fromC)) / (hwtSteamKgh * EFF_STEAM_KJ) * 60));
+
+      // 1차 워시 증류: 풀스팀 예열 → 끓기 직전 15분 거품 제어 감속 → 본증류 풀스팀
+      const washHeatTotalSteamKg = (wortVolL * 4.15 * (93 - 25)) / EFF_STEAM_KJ;
+      const washFoamSteamKg = washFoamSteam * (washFoamMin / 60);
+      const washFullHeatMin = Math.max(10, Math.round((Math.max(0, washHeatTotalSteamKg - washFoamSteamKg) / washHeatSteam) * 60));
+      const washHeatMin = washFullHeatMin + washFoamMin;
+      const washRunMin = Math.round(((wortVolL * 0.06 * 840 + wortVolL * 0.22 * 2260) * 1.18) / (washRunSteam * EFF_STEAM_KJ) * 60);
+      const washStillMin = washHeatMin + washRunMin;
+      const washBaseCtRt = +(((washRunSteam * EFF_STEAM_KJ) / 1.18) / 4.184 / 3024).toFixed(1);
+
+      // 2차 스피릿 증류 (1:1 장입 1,030L 기준): 예열 → 초류(~76.9%) → 본류(→69.4%) → 후류 풀스팀(→3.0%)
+      const spiritChargeL = lowPerSpirit === 1 ? 1030 : 1150;
+      const chargeScale = spiritChargeL / 1030;
+      const spiritHeatMin = Math.round((spiritChargeL * 0.96 * 3.9 * (85 - 20)) / (spiritHeatSteam * EFF_STEAM_KJ) * 60);
+      const spiritHeadsMin = Math.max(5, Math.round((((25 * 840 + 9 * 2260) * 1.50 * chargeScale) / (spiritHeadsSteam * EFF_STEAM_KJ)) * 60));
+      const spiritHeartsMin = Math.max(15, Math.round((((122 * 840 + 64 * 2260) * 1.40 * chargeScale) / (spiritHeartsSteam * EFF_STEAM_KJ)) * 60));
+      const spiritTailsMin = Math.max(20, Math.round((((83 * 840 + 314 * 2260) * 1.15 * chargeScale) / (spiritTailsSteam * EFF_STEAM_KJ)) * 60));
+      const spiritRunMin = spiritHeadsMin + spiritHeartsMin + spiritTailsMin;
+      const spiritStillMin = spiritHeatMin + spiritRunMin;
+
+      const calcSpiritCt = (stm, reflux) => +(((stm * EFF_STEAM_KJ) / reflux) / 4.184 / 3024).toFixed(1);
+      const spiritHeadsCtRt = calcSpiritCt(spiritHeadsSteam, 1.50);
+      const spiritHeartsCtRt = calcSpiritCt(spiritHeartsSteam, 1.40);
+      const spiritTailsCtRt = calcSpiritCt(spiritTailsSteam, 1.15);
       const cipMin = Number(p.cip_cycle_min) || 40;
 
       // Utility Capacities
@@ -1001,11 +1049,14 @@
           totalMashBatches++;
           let t = workStart;
           // 월요일(주말 보일러 OFF 후)에는 온수조 예열 60분, 평일 연속일은 40분
-          const preheatDur = (dowKey === 'MON' || d === 0) ? 60 : 40;
+          const hwtInitTempDay = (d === 0 && startCold) ? gwTempC : (dowKey === 'MON' ? 45 : 62);
+          const hwtTargetStartC = useSurgeForMash1 ? mash2TempC : strikeTempC;
+          const hwtStartVol = useSurgeForMash1 ? (mash2WaterL + mash3WaterL) : 3600;
+          const preheatDur = calcHwtHeatMin(hwtStartVol, hwtInitTempDay, hwtTargetStartC);
           const hwtLabel = useSurgeForMash1
-            ? `온수조 2·3차 예열 (${mash2TempC}℃)`
-            : `온수조 새물 예열 (${strikeTempC}℃)`;
-          schedEquip('HWT_4T', hwtLabel, workStart - preheatDur, preheatDur, 'hwt');
+            ? `온수조 2·3차 예열 (${preheatDur}분·${mash2TempC}℃)`
+            : `온수조 새물 예열 (${preheatDur}분·${strikeTempC}℃)`;
+          schedEquip('HWT_4T', hwtLabel, workStart - preheatDur, preheatDur, 'hwt', { targetC: hwtTargetStartC });
 
           const tSilo = schedRole('worker', 'SILO_2T', `사일로 원료 투입 (${maltKg}kg)`, t, Number(p.man_silo_load_min) || 25);
           const tSetup = schedRole('manager', 'MASH_1', `PLC 세팅 & ${mash1TargetC}℃ 확인`, t, Number(p.mgr_mash_setup_min) || 20);
@@ -1022,7 +1073,8 @@
           t = schedEquip('MILL_1', `분쇄/컨베이어 (${maltKg}kg)`, t, millingMin, 'theory');
 
           t = schedEquip('MASH_1', `1차 당화 유지 (${mash1TargetC}℃)`, t, mashHoldMin, 'physics');
-          schedEquip('HWT_4T', `온수조 2·3차 승온 (${mash2WaterL}+${mash3WaterL}L)`, t - 20, 65, 'hwt');
+          const hwtStep23Dur = calcHwtHeatMin(mash2WaterL + mash3WaterL, 65, mash3TempC);
+          schedEquip('HWT_4T', `온수조 2·3차 승온 (${hwtStep23Dur}분·${mash3TempC}℃)`, t - 20, hwtStep23Dur, 'hwt');
           t = schedEquip('SURGE_1', `2·3차 여과·스파징 (${hasLaterMashThisWeek ? '3차→서지보관' : '주말전 3차비움'})`, t, lauterMin, 'physics', { keepWeakWort: hasLaterMashThisWeek });
           const mashEndForLees = t;
 
@@ -1044,8 +1096,10 @@
           tW = schedRole('worker', 'PUMP_CART', `${washTank.name}→워시스틸 호스 체결`, tW, Number(p.man_hose_connect_min) || 20);
           tW = schedEquip('PUMP_CART', `발효액 이송 (${wortVolL}L)`, tW, transferPumpMin, 'theory', { srcFerm: washTank.id });
           const wStart = tW;
-          schedEquip('STILL_WASH', '1차 워시 증류 (2000L)', wStart, washStillMin, 'distill');
-          schedEquip('CT_NEW_150', '외부 쿨링타워 1차 응축', wStart + 30, washStillMin - 30, 'ct');
+          schedEquip('STILL_WASH', `1차 워시 (예열${washFullHeatMin}+거품${washFoamMin}+증류${washRunMin}분)`, wStart, washStillMin, 'distill', {
+            fullHeatMin: washFullHeatMin, foamMin: washFoamMin, heatMin: washHeatMin
+          });
+          schedEquip('CT_NEW_150', '외부 쿨링타워 1차 응축', wStart + washHeatMin, washRunMin, 'ct');
           schedRole('manager', 'SAFE_1', '1차 증류 L-DENS 감시/컷팅', wStart + Math.round(washStillMin * 0.7), Math.round((Number(p.mgr_still_cut_min) || 40) * 0.6));
           schedRole('worker', 'STILL_WASH', '1차 폐액 배출(50A)·정리', wStart + washStillMin, Number(p.man_still_finish_min) || 25);
         }
@@ -1053,9 +1107,11 @@
         if (doSpirit) {
           totalSpiritBatches++;
           const sStart = workStart + 15;
-          schedEquip('STILL_SPIRIT', '2차 스피릿 정밀 증류 (1200L · 1:1)', sStart, spiritStillMin, 'distill');
-          schedEquip('CT_NEW_150', '외부 쿨링타워 2차 응축', sStart + 30, spiritStillMin - 30, 'ct');
-          schedRole('manager', 'SAFE_1', '스피릿 세이프 컷팅(76.9/69.4/3%)', sStart + Math.round(spiritStillMin * 0.45), Number(p.mgr_still_cut_min) || 40);
+          schedEquip('STILL_SPIRIT', `2차 스피릿 (예${spiritHeatMin}+초${spiritHeadsMin}+본${spiritHeartsMin}+후${spiritTailsMin}분)`, sStart, spiritStillMin, 'distill', {
+            heatMin: spiritHeatMin, headsMin: spiritHeadsMin, heartsMin: spiritHeartsMin, tailsMin: spiritTailsMin
+          });
+          schedEquip('CT_NEW_150', '외부 쿨링타워 2차 응축', sStart + spiritHeatMin, spiritRunMin, 'ct');
+          schedRole('manager', 'SAFE_1', '스피릿 세이프 초·본류 컷팅', sStart + spiritHeatMin + Math.max(0, spiritHeadsMin - 5), Number(p.mgr_still_cut_min) || 40);
           schedRole('worker', 'STILL_SPIRIT', '2차 마무리·원액 이송', sStart + spiritStillMin, Number(p.man_still_finish_min) || 25);
         }
 
@@ -1079,7 +1135,7 @@
         // 5분 단위 유틸리티 & 온수조 프로파일 (야간·주말 보일러·칠러 OFF / 발효조 칠러 미연결 0RT)
         const profile = [];
         let daySteamPeak = 0, dayChillerPeak = 0, dayCtPeak = 0;
-        let hwtTemp = isWeekend ? 45 : ((dowKey === 'MON' || d === 0) ? 45 : 62);
+       let hwtTemp = isWeekend ? 45 : ((d === 0 && startCold) ? gwTempC : (dowKey === 'MON' ? 45 : 62));
         let hwtVol = 3600;
 
         for (let m = 420; m <= 1260; m += 5) {
@@ -1094,24 +1150,43 @@
           if (plantOn) {
             steam = hasEquipLoad ? 10 : 0;
             act.forEach(tk => {
-              if (tk.equipId === 'HWT_4T' && tk.title.includes('예열')) { steam += 160; hwtTemp = Math.min(strikeTempC, hwtTemp + 2.4); }
-              else if (tk.equipId === 'HWT_4T' && tk.title.includes('승온')) { steam += 145; hwtTemp = Math.min(mash3TempC, hwtTemp + 1.5); }
+              const hwtStepC = (hwtSteamKgh * EFF_STEAM_KJ) / (Math.max(1000, hwtVol) * 4.186) / 12;
+              if (tk.equipId === 'HWT_4T' && tk.title.includes('예열')) { steam += hwtSteamKgh; hwtTemp = Math.min(tk.targetC || strikeTempC, hwtTemp + hwtStepC); }
+              else if (tk.equipId === 'HWT_4T' && tk.title.includes('승온')) { steam += hwtSteamKgh; hwtTemp = Math.min(mash3TempC, hwtTemp + hwtStepC); }
               else if (tk.equipId === 'HWT_4T' && tk.title.includes('회수')) { hwtVol = Math.min(3600, hwtVol + 110); hwtTemp = Math.max(65, hwtTemp - 0.3); }
               if (tk.equipId === 'PUMP_HWT' && !tk.fromSurge) { hwtVol = Math.max(1000, hwtVol - pumpLpm * 5); }
               if (tk.equipId === 'MASH_1' && tk.type === 'physics') { steam += 65; }
               if (tk.equipId === 'SURGE_1' && tk.type === 'physics') { hwtVol = Math.max(800, hwtVol - 100); }
               if (tk.equipId === 'PHE_1') { chiller += wortBackupChillerRt; }
-              if (tk.equipId === 'STILL_WASH' && tk.type === 'distill') {
-                const prog = (m - tk.start) / Math.max(1, tk.end - tk.start);
-                steam += prog < 0.2 ? 240 : 185;
-                ct += prog > 0.12 ? 36 * ctDeltaTFactor : 0;
-                chiller += prog > 0.12 ? 3.2 : 0;
+             if (tk.equipId === 'STILL_WASH' && tk.type === 'distill') {
+                const el = m - tk.start;
+                if (el < washFullHeatMin) {
+                  steam += washHeatSteam;
+                } else if (el < washHeatMin) {
+                  steam += washFoamSteam; // 15분 거품 제어 감속
+                } else {
+                  steam += washRunSteam;
+                  ct += washBaseCtRt * ctDeltaTFactor;
+                  chiller += 3.2;
+                }
               }
               if (tk.equipId === 'STILL_SPIRIT' && tk.type === 'distill') {
-                const prog = (m - tk.start) / Math.max(1, tk.end - tk.start);
-                steam += prog < 0.2 ? 155 : 120;
-                ct += prog > 0.12 ? 22 * ctDeltaTFactor : 0;
-                chiller += prog > 0.12 ? 2.2 : 0;
+                const el = m - tk.start;
+                if (el < spiritHeatMin) {
+                  steam += spiritHeatSteam;
+                } else if (el < spiritHeatMin + spiritHeadsMin) {
+                  steam += spiritHeadsSteam;
+                  ct += spiritHeadsCtRt * ctDeltaTFactor;
+                  chiller += 1.6;
+                } else if (el < spiritHeatMin + spiritHeadsMin + spiritHeartsMin) {
+                  steam += spiritHeartsSteam;
+                  ct += spiritHeartsCtRt * ctDeltaTFactor;
+                  chiller += 2.0;
+                } else {
+                  steam += spiritTailsSteam; // 후류 풀스팀
+                  ct += spiritTailsCtRt * ctDeltaTFactor;
+                  chiller += 2.8;
+                }
               }
             });
           } else {
@@ -1172,7 +1247,15 @@
         ? '용량부족'
         : ([steamVerdict, chillerVerdict, ctVerdict, pheVerdict, mash63Verdict].includes('주의') ? '주의' : 'PASS');
 
+      const hwtColdMin = calcHwtHeatMin(3600, gwTempC, strikeTempC);
+      const hwtMonMin = calcHwtHeatMin(3600, 45, strikeTempC);
+      const hwtWkMin = calcHwtHeatMin(mash2WaterL + mash3WaterL, 62, mash2TempC);
+   
       state.sim = {
+        hwtSteamKgh, hwtColdMin, hwtMonMin, hwtWkMin,
+        washHeatSteam, washFoamSteam, washFoamMin, washFullHeatMin, washRunSteam, washHeatMin, washRunMin, washStillMin,
+        spiritHeatSteam, spiritHeadsSteam, spiritHeartsSteam, spiritTailsSteam,
+        spiritHeatMin, spiritHeadsMin, spiritHeartsMin, spiritTailsMin, spiritRunMin, spiritStillMin,
         simDays, workStart, workEnd, lunchStart, lunchEnd,
         maltKg, mash1WaterL, mash1TargetC, strikeTempC, millingMin, maxSyncWaterL, preFillWaterL, preFillMin,
         wetLeesKg, leesTrips, leesTotalMin,
@@ -2041,28 +2124,45 @@
           res.val = Math.round(cap * prog); res.flowText = `+${p.pump_rate_lpm} L/min`;
           res.status = '투입 중'; res.badgeCls = 'bg-purple-500/20 text-purple-300 border-purple-500/40';
           stage = '발효액 이송 중'; abv = 8.0;
-        } else if (distTk && m >= distTk.start && m <= distTk.end) {
-          const prog = (m - distTk.start) / Math.max(1, distTk.end - distTk.start);
+ } else if (distTk && m >= distTk.start && m <= distTk.end) {
+          const el = m - distTk.start;
+          const prog = el / Math.max(1, distTk.end - distTk.start);
           res.val = Math.round(cap * (1 - prog * 0.35));
           res.status = '증류 중'; res.badgeCls = 'bg-purple-500/25 text-purple-200 border-purple-400/50';
-          res.steam = isWash ? (prog < 0.2 ? 240 : 185) : (prog < 0.2 ? 155 : 120);
-          res.ct = prog > 0.12 ? (isWash ? 36 : 22) : 0;
-          res.chiller = prog > 0.12 ? (isWash ? 3.2 : 2.2) : 0;
-          condOutC = prog > 0.12 ? 20.5 : 22;
-          if (prog < 0.18) { stage = '스팀 승온 예열'; abv = isWash ? 8.0 : 25.0; }
-          else if (!isWash && prog < 0.26) {
-            const k = (prog - 0.18) / 0.08;
-            stage = `초류(Heads) ~${cutHeads}% 컷`; abv = +(81.0 - (81.0 - cutHeads) * k).toFixed(1);
-          } else if (!isWash && prog < 0.56) {
-            const k = (prog - 0.26) / 0.30;
-            stage = `본류(Hearts) ${cutHeads}→${cutHearts}%`; abv = +(cutHeads - (cutHeads - cutHearts) * k).toFixed(1);
-          } else if (!isWash) {
-            const k = (prog - 0.56) / 0.44;
-            stage = `후류(Tails) ${cutHearts}→${cutTails}% 종료`; abv = +(cutHearts - (cutHearts - cutTails) * k).toFixed(1);
+          if (isWash) {
+            if (el < s.washFullHeatMin) {
+              stage = '1차 예열 (풀스팀)'; abv = 8.0; res.steam = s.washHeatSteam; res.flowText = '0 L/min';
+            } else if (el < s.washHeatMin) {
+              stage = `거품 제어 감속 (${s.washFoamMin}분)`; abv = 8.0; res.steam = s.washFoamSteam; res.flowText = '0 L/min';
+            } else {
+              const rp = (el - s.washHeatMin) / Math.max(1, s.washRunMin);
+              stage = '1차 본증류 (풀스팀)'; abv = +(52 - rp * 51).toFixed(1);
+              res.steam = s.washRunSteam; res.ct = +(580 / Math.max(1, s.washRunMin) > 0 ? ((s.washRunSteam * 1935 / 1.18) / 4.184 / 3024) : 0).toFixed(1);
+              res.chiller = 3.2; condOutC = 20.5; res.flowText = `-${(580 / Math.max(1, s.washRunMin)).toFixed(1)} L/min`;
+            }
           } else {
-            stage = '1차 조류(Low Wines) 증류'; abv = +(52 - (prog - 0.18) * 58).toFixed(1);
+            const t1 = s.spiritHeatMin;
+            const t2 = t1 + s.spiritHeadsMin;
+            const t3 = t2 + s.spiritHeartsMin;
+            if (el < t1) {
+              stage = '2차 예열'; abv = 28.0; res.steam = s.spiritHeatSteam; res.flowText = '0 L/min';
+            } else if (el < t2) {
+              const k = (el - t1) / Math.max(1, s.spiritHeadsMin);
+              stage = `초류(Heads) ~${cutHeads}% 컷`; abv = +(81.0 - (81.0 - cutHeads) * k).toFixed(1);
+              res.steam = s.spiritHeadsSteam; res.ct = +((s.spiritHeadsSteam * 1935 / 1.50) / 4.184 / 3024).toFixed(1);
+              res.chiller = 1.6; condOutC = 20.0; res.flowText = `-${(40 / Math.max(1, s.spiritHeadsMin)).toFixed(1)} L/min`;
+            } else if (el < t3) {
+              const k = (el - t2) / Math.max(1, s.spiritHeartsMin);
+              stage = `본류(Hearts) ${cutHeads}→${cutHearts}%`; abv = +(cutHeads - (cutHeads - cutHearts) * k).toFixed(1);
+              res.steam = s.spiritHeartsSteam; res.ct = +((s.spiritHeartsSteam * 1935 / 1.40) / 4.184 / 3024).toFixed(1);
+              res.chiller = 2.0; condOutC = 20.2; res.flowText = `-${(210 / Math.max(1, s.spiritHeartsMin)).toFixed(1)} L/min`;
+            } else {
+              const k = (el - t3) / Math.max(1, s.spiritTailsMin);
+              stage = `후류(Tails) 풀스팀 →${cutTails}%`; abv = +(cutHearts - (cutHearts - cutTails) * k).toFixed(1);
+              res.steam = s.spiritTailsSteam; res.ct = +((s.spiritTailsSteam * 1935 / 1.15) / 4.184 / 3024).toFixed(1);
+              res.chiller = 2.8; condOutC = 21.0; res.flowText = `-${(410 / Math.max(1, s.spiritTailsMin)).toFixed(1)} L/min`;
+            }
           }
-          res.flowText = prog > 0.18 ? `-${isWash ? 1.8 : 1.1} L/min` : '0 L/min';
         }
         res.details.push(
           ['현재 증류 단계', stage],
@@ -2624,6 +2724,12 @@
           : `<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 font-bold text-[10px]">용량부족</span>`);
 
       document.getElementById('util-verdict-cards').innerHTML = `
+       <div class="p-2.5 rounded-lg bg-slate-950/80 border border-sky-500/40 space-y-1">
+          <div class="flex justify-between items-center"><span class="font-bold text-sky-400">0. 열역학 자동 산출 소요시간 (스팀 연동)</span><span class="text-[9.5px] text-slate-400">0.25MPa·효율90%</span></div>
+          <div class="text-[10.5px] text-slate-300">온수조(${s.hwtSteamKgh}kg/h): 평일 <strong class="text-white">${s.hwtWkMin}분</strong> · 월요일 <strong class="text-white">${s.hwtMonMin}분</strong> · 냉수 <strong class="text-amber-300">${s.hwtColdMin}분</strong></div>
+         <div class="text-[10.5px] text-slate-300">1차 워시(${s.washHeatSteam}/${s.washFoamSteam}/${s.washRunSteam}kg/h): 예열${s.washFullHeatMin}+거품${s.washFoamMin}+증류${s.washRunMin}분 = <strong class="text-white">${Math.floor(s.washStillMin/60)}h ${s.washStillMin%60}m</strong></div>
+          <div class="text-[10.5px] text-slate-300">2차 스피릿(${s.spiritHeatSteam}/초${s.spiritHeadsSteam}/본${s.spiritHeartsSteam}/후${s.spiritTailsSteam}): 예${s.spiritHeatMin}+초${s.spiritHeadsMin}+본${s.spiritHeartsMin}+후${s.spiritTailsMin}분 = <strong class="text-white">${Math.floor(s.spiritStillMin/60)}h ${s.spiritStillMin%60}m</strong></div>
+        </div>
         <div class="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 space-y-1">
           <div class="flex justify-between items-center"><span class="font-bold text-orange-300">1. 1차 당화 ${s.mash1TargetC}℃ &amp; 펌프 동기화</span>${badge(s.mash63Verdict)}</div>
           <div class="text-[10.5px] text-slate-300">분쇄 ${s.millingMin}분 중 온수펌프 최대 ${s.maxSyncWaterL}L 공급 → ${s.preFillWaterL > 0 ? `<strong class="text-amber-300">선주수 ${s.preFillWaterL}L(${s.preFillMin}분) 필요</strong>` : '동시 투입 가능'}</div>
