@@ -286,4 +286,2574 @@
           <button data-stab="process" class="stab-btn tab-btn active py-2.5 text-center">공정·근무</button>
           <button data-stab="util" class="stab-btn tab-btn py-2.5 text-center">유틸 검증</button>
           <button data-stab="spec" class="stab-btn tab-btn py-2.5 text-center">설비 현황</button>
-          <button data-stab="check" class="stab
+          <button data-stab="check" class="stab-btn tab-btn py-2.5 text-center">점검표(9)</button>
+        </div>
+
+        <!-- Sidebar Tab 1: Process & Shift -->
+        <div id="stab-process" class="stab-pane flex-1 overflow-y-auto p-3 space-y-3 text-xs">
+          <!-- 1. Schedule Mode & Mash Days -->
+          <div class="bg-slate-950/60 border border-slate-800 rounded-lg p-2.5 space-y-2">
+            <div class="text-[11px] font-bold text-sky-400">1. 운영 스케줄 &amp; 당화 요일</div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-0.5">시작 상태</label>
+                <select id="inp-start-cold" class="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-100 text-[11px]">
+                  <option value="1">Day 1 빈 탱크 (Cold Start)</option>
+                  <option value="0">연속 가동 중 (Steady)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-0.5">시뮬레이션 기간</label>
+                <select id="inp-sim-days" class="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-100 text-[11px]">
+                  <option value="28">4주 (28일)</option>
+                  <option value="14">2주 (14일)</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-[10px] text-slate-400">당화 요일 선택 (토·일 휴무 자동순연)</span>
+              </div>
+              <div class="grid grid-cols-5 gap-1 mb-1.5" id="mash-days-checks">
+                <label class="flex items-center justify-center gap-1 py-1 rounded bg-slate-900 border border-slate-700 cursor-pointer text-[11px]"><input type="checkbox" value="MON" class="mash-day-chk accent-sky-400" checked />월</label>
+                <label class="flex items-center justify-center gap-1 py-1 rounded bg-slate-900 border border-slate-700 cursor-pointer text-[11px]"><input type="checkbox" value="TUE" class="mash-day-chk accent-sky-400" checked />화</label>
+                <label class="flex items-center justify-center gap-1 py-1 rounded bg-slate-900 border border-slate-700 cursor-pointer text-[11px]"><input type="checkbox" value="WED" class="mash-day-chk accent-sky-400" />수</label>
+                <label class="flex items-center justify-center gap-1 py-1 rounded bg-slate-900 border border-slate-700 cursor-pointer text-[11px]"><input type="checkbox" value="THU" class="mash-day-chk accent-sky-400" />목</label>
+                <label class="flex items-center justify-center gap-1 py-1 rounded bg-slate-900 border border-slate-700 cursor-pointer text-[11px]"><input type="checkbox" value="FRI" class="mash-day-chk accent-sky-400" />금</label>
+              </div>
+              <div class="grid grid-cols-3 gap-1">
+                <button data-preset="MON,TUE" class="preset-day-btn py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-200 border border-slate-700">주2회(월·화)</button>
+                <button data-preset="MON,TUE,WED" class="preset-day-btn py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-200 border border-slate-700">주3회(월~수)</button>
+                <button data-preset="MON,TUE,WED,THU" class="preset-day-btn py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-200 border border-slate-700">주4회(월~목)</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 2. Flexible Shift & Staff Roles -->
+          <div class="bg-slate-950/60 border border-slate-800 rounded-lg p-2.5 space-y-2">
+            <div class="text-[11px] font-bold text-emerald-400">2. 유연 근무시간 &amp; 작업자·관리자 분리</div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-0.5">정규 출근</label>
+                <input id="inp-work-start" type="time" value="09:00" class="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-100 font-mono-num text-[11px]" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-0.5">정규 퇴근</label>
+                <input id="inp-work-end" type="time" value="18:00" class="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-100 font-mono-num text-[11px]" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-0.5">점심 시작</label>
+                <input id="inp-lunch-start" type="time" value="12:00" class="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-100 font-mono-num text-[11px]" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-0.5">점심 종료</label>
+                <input id="inp-lunch-end" type="time" value="13:00" class="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-100 font-mono-num text-[11px]" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-0.5">현장 작업자(명)</label>
+                <input id="inp-worker-cnt" type="number" min="1" max="4" value="1" class="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-100 font-mono-num text-[11px]" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-0.5">현장 관리자(명)</label>
+                <input id="inp-mgr-cnt" type="number" min="1" max="3" value="1" class="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-100 font-mono-num text-[11px]" />
+              </div>
+            </div>
+            <label class="flex items-center gap-1.5 text-[10.5px] text-slate-300 cursor-pointer pt-0.5">
+              <input id="inp-mgr-assist" type="checkbox" checked class="accent-emerald-400" />
+              작업자 병목 시 관리자 현장 보조 허용
+            </label>
+          </div>
+
+          <!-- 3. 1~3rd Mashing & HWT Thermal Balance -->
+          <div class="bg-slate-950/60 border border-slate-800 rounded-lg p-2.5 space-y-2">
+            <div class="text-[11px] font-bold text-orange-400">3. 1~3차 당화 &amp; 온수조 보온 조건</div>
+            <div id="mash-params-grid" class="grid grid-cols-2 gap-2"></div>
+          </div>
+
+          <!-- 4. Worker/Manager Manual Times & Spent Grain Cart -->
+          <div class="bg-slate-950/60 border border-slate-800 rounded-lg p-2.5 space-y-2">
+            <div class="text-[11px] font-bold text-amber-400">4. 작업자·관리자 수동시간 &amp; 맥아박 카트</div>
+            <div id="manual-params-grid" class="grid grid-cols-2 gap-2"></div>
+          </div>
+
+          <button id="btn-save-config-1" class="w-full py-2 rounded-lg bg-sky-700 hover:bg-sky-600 text-white font-semibold text-xs transition">
+            현재 공정·근무 설정을 구글시트에 저장
+          </button>
+        </div>
+
+        <!-- Sidebar Tab 2: Utility Reverse-Engineering Verdict -->
+        <div id="stab-util" class="stab-pane hidden flex-1 overflow-y-auto p-3 space-y-3 text-xs">
+          <div id="util-verdict-cards" class="space-y-2"></div>
+
+          <div class="bg-slate-950/60 border border-slate-800 rounded-lg p-2.5 space-y-2">
+            <div class="text-[11px] font-bold text-sky-400">보유 &amp; 교체 유틸리티 기준값 (Utility_Spec)</div>
+            <div id="util-inputs-grid" class="grid grid-cols-2 gap-2"></div>
+          </div>
+
+          <button id="btn-save-config-2" class="w-full py-2 rounded-lg bg-sky-700 hover:bg-sky-600 text-white font-semibold text-xs transition">
+            유틸리티 스펙을 구글시트에 저장
+          </button>
+        </div>
+
+        <!-- Sidebar Tab 3: Live Telemetry & Equipment Spec Inspector -->
+        <div id="stab-spec" class="stab-pane hidden flex-1 overflow-y-auto p-3 space-y-2.5 text-xs">
+          <!-- Live Telemetry Card -->
+          <div id="telemetry-card" class="p-2.5 rounded-lg bg-slate-950/90 border border-cyan-500/45 space-y-2 shadow-lg">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[9.5px] text-cyan-400 font-semibold uppercase tracking-wider">LIVE TELEMETRY</span>
+                  <span id="tele-zone" class="text-[9.5px] text-slate-400">-</span>
+                </div>
+                <div id="spec-title" class="text-sm font-bold text-white truncate">3D 탱크·설비를 클릭하세요</div>
+              </div>
+              <span id="tele-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-300 border border-slate-700 shrink-0">대기</span>
+            </div>
+
+            <!-- Live Volume / Level Gauge -->
+            <div class="p-2 rounded bg-slate-900/90 border border-slate-800 space-y-1">
+              <div class="flex items-center justify-between text-[10.5px]">
+                <span class="text-slate-400">실시간 충전량</span>
+                <span id="tele-level-text" class="font-mono-num font-bold text-white">0 / 0 L (0%)</span>
+              </div>
+              <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700/70">
+                <div id="tele-level-bar" class="h-full bg-gradient-to-r from-sky-500 to-cyan-400 transition-all duration-150" style="width:0%"></div>
+              </div>
+              <div class="flex items-center justify-between text-[10px]">
+                <span class="text-slate-500">유입/배출 유량</span>
+                <span id="tele-flow-rate" class="font-mono-num text-cyan-300">0 L/min</span>
+              </div>
+            </div>
+
+            <!-- Live Utility Load Strip -->
+            <div class="grid grid-cols-4 gap-1 text-center">
+              <div class="p-1.5 rounded bg-slate-900 border border-slate-800">
+                <div class="text-[9px] text-slate-500">스팀</div>
+                <div id="tele-u-steam" class="font-mono-num text-[10.5px] font-bold text-rose-300">0</div>
+              </div>
+              <div class="p-1.5 rounded bg-slate-900 border border-slate-800">
+                <div class="text-[9px] text-slate-500">칠러</div>
+                <div id="tele-u-chiller" class="font-mono-num text-[10.5px] font-bold text-cyan-300">0</div>
+              </div>
+              <div class="p-1.5 rounded bg-slate-900 border border-slate-800">
+                <div class="text-[9px] text-slate-500">CT150</div>
+                <div id="tele-u-ct" class="font-mono-num text-[10.5px] font-bold text-blue-300">0</div>
+              </div>
+              <div class="p-1.5 rounded bg-slate-900 border border-slate-800">
+                <div class="text-[9px] text-slate-500">전력</div>
+                <div id="tele-u-kw" class="font-mono-num text-[10.5px] font-bold text-amber-300">0kW</div>
+              </div>
+            </div>
+
+            <!-- Equipment-Specific Live Details -->
+            <div id="tele-custom-box" class="p-2 rounded bg-slate-900/70 border border-slate-800/90 space-y-1 text-[10.5px] text-slate-300">
+              <div class="text-slate-500 text-[10px]">탱크나 증류기를 클릭하면 온도, 당화 차수, 발효 경과시간, L-DENS 7400 도수(% ABV)가 실시간으로 표시됩니다.</div>
+            </div>
+
+            <!-- Fixed Equipment_Spec Table -->
+            <details class="bg-slate-900/60 border border-slate-800 rounded">
+              <summary class="px-2 py-1.5 cursor-pointer text-[10.5px] font-semibold text-slate-300 flex items-center justify-between">
+                <span>고정 제원 (Equipment_Spec)</span>
+                <span id="spec-live-status" class="text-[9.5px] text-sky-400">-</span>
+              </summary>
+              <div class="p-2 pt-0 space-y-1.5">
+                <div id="spec-meta-grid" class="grid grid-cols-2 gap-1.5 text-[10px]"></div>
+                <div id="spec-notes" class="text-[10px] text-slate-400 bg-slate-950 p-1.5 rounded border border-slate-800">-</div>
+              </div>
+            </details>
+          </div>
+
+          <input id="spec-search" type="text" placeholder="설비 검색 (이름, ID, 구역)..." class="w-full px-2.5 py-1.5 rounded bg-slate-950 border border-slate-700 text-xs text-slate-100" />
+          <div id="spec-list" class="space-y-1"></div>
+        </div>
+
+        <!-- Sidebar Tab 4: 9 Risk Checklist -->
+        <div id="stab-check" class="stab-pane hidden flex-1 overflow-y-auto p-3 space-y-2 text-xs">
+          <div class="text-[10.5px] text-slate-400">항목 클릭 시 3D 카메라가 해당 설비로 이동합니다. 상태/메모 변경 후 [시트반영]을 누르세요.</div>
+          <div id="checklist-box" class="space-y-2"></div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       GOOGLE SHEETS SYNC MODAL
+       ======================================================================= -->
+  <div id="sheet-modal" class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-700 rounded-xl p-4 space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+        <h2 class="text-sm font-bold text-white">구글시트 양방향 연동 (Apps Script v2.1)</h2>
+        <button id="btn-close-sheet-modal" class="text-slate-400 hover:text-white">✕</button>
+      </div>
+      <p class="text-[11px] text-slate-400 leading-relaxed">
+        배포한 Apps Script 웹 앱 URL(<code class="text-sky-300">.../exec</code>)을 입력하면 5개 시트(설비·유틸리티·공정·점검표·로그)를 자동으로 불러오고 저장합니다.
+      </p>
+      <input id="modal-gas-url" type="text" placeholder="https://script.google.com/macros/s/.../exec"
+        class="w-full px-3 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-slate-100 focus:outline-none focus:border-sky-400" />
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button id="btn-disconnect-sheet" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs">연동 해제</button>
+        <button id="btn-connect-sheet" class="px-3.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold">저장 및 지금 불러오기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       PRINTABLE ENGINEERING REPORT PREVIEW MODAL
+       ======================================================================= -->
+  <div id="report-modal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-4xl max-h-[90vh] bg-white text-slate-900 rounded-xl shadow-2xl flex flex-col overflow-hidden">
+      <div class="px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2 shrink-0">
+        <h2 class="text-sm font-bold">📄 2,000L 위스키 증류소 유틸리티 적정성 및 공정 검증 보고서</h2>
+        <div class="flex items-center gap-2">
+          <button id="btn-save-report-log" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">Sim_Log에 보고서 저장</button>
+          <button id="btn-print-report" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold">인쇄 / PDF 저장</button>
+          <button id="btn-close-report" class="px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs">닫기</button>
+        </div>
+      </div>
+      <div id="report-preview-body" class="flex-1 overflow-y-auto p-6 text-xs leading-relaxed"></div>
+    </div>
+  </div>
+
+  <!-- Dedicated Print Target -->
+  <div id="print-report-root"></div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // 1. EMBEDDED DEFAULT DATA (MATCHES GOOGLE SHEETS v2.1)
+    // =========================================================================
+    const DEFAULT_EQUIPMENT = [
+      { ID:'SILO_2T', Zone:'원료/분쇄', Name:'2T Grain Silo', Status:'신규', Work_Vol_L:2000, Total_Vol_L:2000, Capacity_Rate:400, Rate_Unit:'kg/batch', Power_kW:0, Dim_mm:'Ø1500', Material:'SUS304 (3mm)', Notes:'로드셀 4점식, 공압 배출밸브(배치당 400kg 자동계량)' },
+      { ID:'CONV_1', Zone:'원료/분쇄', Name:'Flexible Screw Conveyor 1', Status:'신규', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:1000, Rate_Unit:'kg/h', Power_kW:2.2, Dim_mm:'Ø89', Material:'SUS304', Notes:'사일로 → 분쇄기 호퍼 이송' },
+      { ID:'MILL_1', Zone:'원료/분쇄', Name:'Double Roller Malt Mill', Status:'신규', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:1000, Rate_Unit:'kg/h', Power_kW:3.0, Dim_mm:'-', Material:'SUS304', Notes:'2단 롤러 간격 조절식 맥아 분쇄기 (400kg=24분)' },
+      { ID:'CONV_2', Zone:'원료/분쇄', Name:'Flexible Screw Conveyor 2', Status:'신규', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:1000, Rate_Unit:'kg/h', Power_kW:2.2, Dim_mm:'Ø89', Material:'SUS304', Notes:'분쇄기 → 당화조 호퍼 이송' },
+      { ID:'DUST_1', Zone:'좌측외부', Name:'Dual-arm Dust Collector', Status:'신규(외부)', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:20, Rate_Unit:'㎡(여과)', Power_kW:1.5, Dim_mm:'650×950×1500', Material:'Polyester', Notes:'모델 DB3000-2, 당화조 왼편 외부 배치 + 벽체 관통 흡입 덕트' },
+      { ID:'CT_NEW_150', Zone:'좌측외부', Name:'신규 교체 쿨링타워 (CU-150RT)', Status:'신규교체', Work_Vol_L:6000, Total_Vol_L:6000, Capacity_Rate:150, Rate_Unit:'RT', Power_kW:0, Dim_mm:'스키드 4.5×2.2m', Material:'FRP/STS', Notes:'당화조 왼편 외부 배치, 6T 수조 + DP125-114 펌프 → 증류실 1단 콘덴서 배관' },
+      { ID:'MASH_1', Zone:'당화/발효실', Name:'Mash Lauter Tun', Status:'신규', Work_Vol_L:2000, Total_Vol_L:2800, Capacity_Rate:400, Rate_Unit:'kg/batch', Power_kW:2.2, Dim_mm:'Ø1860×H3050', Material:'SUS304 (3/2mm)', Notes:'스팀 자켓(보온 80mm), 1차 63℃·2차·3차 당화, 역회전 측면 맥아박 배출' },
+      { ID:'SURGE_1', Zone:'당화/발효실', Name:'Weak Wort / Surge Tank', Status:'신규', Work_Vol_L:2000, Total_Vol_L:2800, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'Ø1500×H2530', Material:'SUS304 (3mm)', Notes:'단층(무보온·무자켓) — 3차 약맥즙 보온 필요 시 스펙 보완 검토' },
+      { ID:'PUMP_WORT', Zone:'당화/발효실', Name:'Wort Delivery Pump', Status:'신규', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:3, Rate_Unit:'T/H', Power_kW:2.2, Dim_mm:'양정 30m', Material:'SUS304', Notes:'위생 원심펌프, 인버터 제어 (50L/min)' },
+      { ID:'PHE_1', Zone:'당화/발효실', Name:'Plate Heat Exchanger (2단)', Status:'신규', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:16, Rate_Unit:'㎡(8+8)', Power_kW:0, Dim_mm:'Ø51 포트', Material:'SUS316L/304', Notes:'1단: 온수조 열회수 / 2단: 지하수(1.5S) 맥즙 냉각' },
+      { ID:'HWT_4T', Zone:'당화/발효실', Name:'4000L Hot Water Tank', Status:'신규', Work_Vol_L:4000, Total_Vol_L:4400, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'Ø1860×H2890', Material:'SUS304 (3/2mm)', Notes:'스팀 가열+보온 80mm, 1·2·3차 당화수 공급 및 3차 후 온수 보온 유지' },
+      { ID:'PUMP_HWT', Zone:'당화/발효실', Name:'Hot Water Pump', Status:'신규', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:3, Rate_Unit:'T/H', Power_kW:2.2, Dim_mm:'양정 30m', Material:'SUS304', Notes:'온수 공급 펌프 (50L/min — 24분간 최대 1,200L, 선주수량 체크 필요)' },
+      { ID:'CART_LEES', Zone:'당화/발효실', Name:'Wheat Lees Cart (맥아박 카트)', Status:'이동식', Work_Vol_L:500, Total_Vol_L:600, Capacity_Rate:1, Rate_Unit:'대', Power_kW:0, Dim_mm:'4바퀴 수동', Material:'SUS304 (3mm)', Notes:'당화 종료 후에만 가동! 400kg 투입 시 습윤 맥아박 ~500kg 수동 왕복 배출' },
+      { ID:'FERM_1', Zone:'당화/발효실', Name:'Fermenter #1 (FST01)', Status:'신규', Work_Vol_L:2000, Total_Vol_L:2800, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'Ø1400×H2550', Material:'SUS304 (3/2mm)', Notes:'칠러 냉각 자켓+PU 50mm, 2.0S 배기배관, 상부 작업대 제외' },
+      { ID:'FERM_2', Zone:'당화/발효실', Name:'Fermenter #2 (FST02)', Status:'신규', Work_Vol_L:2000, Total_Vol_L:2800, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'Ø1400×H2550', Material:'SUS304 (3/2mm)', Notes:'칠러 냉각 자켓+PU 50mm, 2.0S 배기배관' },
+      { ID:'FERM_3', Zone:'당화/발효실', Name:'Fermenter #3 (FST03)', Status:'신규', Work_Vol_L:2000, Total_Vol_L:2800, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'Ø1400×H2550', Material:'SUS304 (3/2mm)', Notes:'칠러 냉각 자켓+PU 50mm, 2.0S 배기배관' },
+      { ID:'FERM_4', Zone:'당화/발효실', Name:'Fermenter #4 (FST04)', Status:'신규', Work_Vol_L:2000, Total_Vol_L:2800, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'Ø1400×H2550', Material:'SUS304 (3/2mm)', Notes:'칠러 냉각 자켓+PU 50mm, 2.0S 배기배관' },
+      { ID:'PUMP_CART', Zone:'당화/발효실', Name:'Mobile Cart Pump', Status:'이동식', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:3, Rate_Unit:'T/H', Power_kW:2.2, Dim_mm:'코드 25m', Material:'SUS304', Notes:'식품용 호스(6m×2, 8m×2), 발효액→워시스틸 수동 체결' },
+      { ID:'CIP_200', Zone:'당화/발효실', Name:'200L Mobile CIP Cart', Status:'이동식', Work_Vol_L:200, Total_Vol_L:200, Capacity_Rate:3, Rate_Unit:'T/H', Power_kW:1.5, Dim_mm:'이동식 카트', Material:'SUS304', Notes:'단일 탱크 가열식 이동형 CIP' },
+      { ID:'STILL_WASH', Zone:'증류실', Name:'2000L Wash Still (1차 증류기)', Status:'신규', Work_Vol_L:2000, Total_Vol_L:3200, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'H~3450(스완넥)', Material:'T2 적동(5/3mm)', Notes:'스팀 ≤0.3MPa, 1단 웜코일(CT150)+2단 냉수(칠러), L-DENS 7400' },
+      { ID:'STILL_SPIRIT', Zone:'증류실', Name:'1200L Spirit Still (2차 증류기)', Status:'신규', Work_Vol_L:1200, Total_Vol_L:1700, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'H~3200', Material:'T2 적동(5/3mm)', Notes:'스팀 ≤0.3MPa, 1단 웜코일(CT150)+2단 냉수(칠러), L-DENS 7400' },
+      { ID:'SAFE_1', Zone:'증류실', Name:'Spirit Safe', Status:'신규', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'오픈커버형', Material:'SUS304/아크릴', Notes:'관리자 초류/본류/후류 컷팅 조작 및 L-DENS 확인' },
+      { ID:'REC_LOW', Zone:'증류실', Name:'Low Wines Receiver', Status:'신규', Work_Vol_L:1200, Total_Vol_L:1200, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'-', Material:'SUS304 (3mm)', Notes:'1차 조류액(Low Wines) 2배치 저장 후 2차 증류 투입' },
+      { ID:'REC_HT', Zone:'증류실', Name:'Heads & Tails Receiver', Status:'신규', Work_Vol_L:900, Total_Vol_L:900, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'-', Material:'SUS304 (3mm)', Notes:'초류/후류 저장 (최종견적 900L 확정)' },
+      { ID:'REC_HEARTS', Zone:'증류실', Name:'Hearts Receiver Tank', Status:'신규', Work_Vol_L:900, Total_Vol_L:900, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'-', Material:'SUS304 (3mm)', Notes:'본류(New Make) 저장 (최종견적 900L 확정)' },
+      { ID:'PUMP_CIP_DIST', Zone:'증류실', Name:'Distillation CIP / H&T Pump', Status:'신규', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:3, Rate_Unit:'T/H', Power_kW:2.2, Dim_mm:'방폭형', Material:'SUS304', Notes:'증류기 CIP 순환 및 초·후류 이송 겸용' },
+      { ID:'PUMP_ALC', Zone:'증류실', Name:'Alcohol Cart Pump', Status:'이동식', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:3, Rate_Unit:'T/H', Power_kW:0.75, Dim_mm:'방폭형', Material:'SUS304', Notes:'본류(Hearts) 이송용 이동식 방폭 펌프' },
+      { ID:'EX_TANK_1_6', Zone:'증류실', Name:'기존 저장/제성 탱크 (6기)', Status:'기존연동', Work_Vol_L:2000, Total_Vol_L:2000, Capacity_Rate:6, Rate_Unit:'기', Power_kW:0, Dim_mm:'우측 하단 배치', Material:'SUS304', Notes:'기존 설비 연동 (제성실 스텐레스 라이닝 구역)' }
+    ];
+
+    const DEFAULT_UTILITY = [
+      { Util_Key:'boiler_unit_tph', Category:'스팀 보일러', Label:'보일러 단위 용량', Value:1.5, Unit:'T/H' },
+      { Util_Key:'boiler_count', Category:'스팀 보일러', Label:'보일러 병렬 대수', Value:3, Unit:'대' },
+      { Util_Key:'boiler_existing_load_pct', Category:'스팀 보일러', Label:'기존 타라인 사용률', Value:30, Unit:'%' },
+      { Util_Key:'boiler_supply_bar', Category:'스팀 보일러', Label:'50A 주관 압력', Value:5.0, Unit:'bar' },
+      { Util_Key:'chiller_hp', Category:'칠러', Label:'보유 칠러 동력', Value:30, Unit:'HP' },
+      { Util_Key:'chiller_rt', Category:'칠러', Label:'보유 칠러 정격', Value:27, Unit:'RT' },
+      { Util_Key:'chiller_existing_load_pct', Category:'칠러', Label:'기존 타라인 사용률', Value:40, Unit:'%' },
+      { Util_Key:'chiller_supply_temp_c', Category:'칠러', Label:'칠러 공급 수온', Value:7, Unit:'℃' },
+      { Util_Key:'ct_capacity_rt', Category:'쿨링타워', Label:'교체 쿨링타워 용량', Value:150, Unit:'RT' },
+      { Util_Key:'ct_existing_load_pct', Category:'쿨링타워', Label:'타라인 겸용 부하율', Value:0, Unit:'%' },
+      { Util_Key:'ct_supply_temp_c', Category:'쿨링타워', Label:'하절기 공급 수온', Value:32, Unit:'℃' },
+      { Util_Key:'gw_temp_c', Category:'지하수/환경', Label:'지하수 공급 수온', Value:16, Unit:'℃' },
+      { Util_Key:'gw_flow_lpm', Category:'지하수/환경', Label:'지하수 유량(1.5S)', Value:80, Unit:'L/min' },
+      { Util_Key:'ambient_malt_temp_c', Category:'지하수/환경', Label:'투입 맥아 온도', Value:20, Unit:'℃' },
+      { Util_Key:'wort_cool_target_c', Category:'지하수/환경', Label:'맥즙 냉각 목표', Value:20, Unit:'℃' }
+    ];
+
+    const DEFAULT_PARAMS = [
+      { Param_Key:'start_cold', Category:'스케줄/근무', Label:'시작 모드', Value:1, Unit:'mode' },
+      { Param_Key:'sim_days', Category:'스케줄/근무', Label:'시뮬레이션 기간', Value:28, Unit:'일' },
+      { Param_Key:'mash_days', Category:'스케줄/근무', Label:'당화 요일', Value:'MON,TUE', Unit:'요일' },
+      { Param_Key:'rollover_holiday', Category:'스케줄/근무', Label:'주말 자동순연', Value:1, Unit:'on/off' },
+      { Param_Key:'work_start', Category:'스케줄/근무', Label:'출근 시각', Value:'09:00', Unit:'HH:MM' },
+      { Param_Key:'work_end', Category:'스케줄/근무', Label:'퇴근 시각', Value:'18:00', Unit:'HH:MM' },
+      { Param_Key:'lunch_start', Category:'스케줄/근무', Label:'점심 시작', Value:'12:00', Unit:'HH:MM' },
+      { Param_Key:'lunch_end', Category:'스케줄/근무', Label:'점심 종료', Value:'13:00', Unit:'HH:MM' },
+      { Param_Key:'worker_count', Category:'스케줄/근무', Label:'작업자 수', Value:1, Unit:'명' },
+      { Param_Key:'manager_count', Category:'스케줄/근무', Label:'관리자 수', Value:1, Unit:'명' },
+      { Param_Key:'manager_assist', Category:'스케줄/근무', Label:'관리자 보조', Value:1, Unit:'on/off' },
+
+      { Param_Key:'malt_kg_per_batch', Category:'당화/온수열수지', Label:'배치당 맥아량', Value:400, Unit:'kg' },
+      { Param_Key:'mash1_water_l', Category:'당화/온수열수지', Label:'1차 당화 가수량', Value:1400, Unit:'L' },
+      { Param_Key:'mash1_target_temp_c', Category:'당화/온수열수지', Label:'1차 당화 목표', Value:63, Unit:'℃' },
+      { Param_Key:'mash2_water_l', Category:'당화/온수열수지', Label:'2차 당화 가수량', Value:600, Unit:'L' },
+      { Param_Key:'mash2_temp_c', Category:'당화/온수열수지', Label:'2차 온수 목표', Value:78, Unit:'℃' },
+      { Param_Key:'mash3_water_l', Category:'당화/온수열수지', Label:'3차 당화 가수량', Value:600, Unit:'L' },
+      { Param_Key:'mash3_temp_c', Category:'당화/온수열수지', Label:'3차 온수 목표', Value:85, Unit:'℃' },
+      { Param_Key:'hwt_hold_temp_c', Category:'당화/온수열수지', Label:'3차후 온수조 보온', Value:75, Unit:'℃' },
+      { Param_Key:'wort_vol_per_batch', Category:'당화/온수열수지', Label:'배치당 맥즙량', Value:2000, Unit:'L' },
+
+      { Param_Key:'milling_rate_kgh', Category:'설비이론', Label:'분쇄 처리량', Value:1000, Unit:'kg/h' },
+      { Param_Key:'pump_rate_lpm', Category:'설비이론', Label:'온수/이송 펌프', Value:50, Unit:'L/min' },
+      { Param_Key:'phe_cool_rate_lpm', Category:'설비이론', Label:'열교환기 유량', Value:45, Unit:'L/min' },
+      { Param_Key:'lees_cart_cap_kg', Category:'설비이론', Label:'카트 1회 적재', Value:250, Unit:'kg' },
+      { Param_Key:'wet_lees_ratio', Category:'설비이론', Label:'습윤 맥아박 배수', Value:1.25, Unit:'배' },
+
+      { Param_Key:'mash_in_hold_min', Category:'공정물리', Label:'1차 당화 유지', Value:60, Unit:'분' },
+      { Param_Key:'lauter_sparge_min', Category:'공정물리', Label:'1~3차 여과/스파징', Value:120, Unit:'분' },
+      { Param_Key:'ferm_hours', Category:'공정물리', Label:'발효 소요시간', Value:72, Unit:'시간' },
+      { Param_Key:'wash_still_min', Category:'공정물리', Label:'1차 워시증류', Value:360, Unit:'분' },
+      { Param_Key:'spirit_still_min', Category:'공정물리', Label:'2차 스피릿증류', Value:480, Unit:'분' },
+      { Param_Key:'low_wines_per_spirit', Category:'공정물리', Label:'2차당 1차배치', Value:2, Unit:'배치' },
+      { Param_Key:'cip_cycle_min', Category:'공정물리', Label:'CIP 세척순환', Value:40, Unit:'분' },
+
+      { Param_Key:'man_silo_load_min', Category:'작업자수동', Label:'사일로 원료투입', Value:25, Unit:'분' },
+      { Param_Key:'man_lees_per_trip_min', Category:'작업자수동', Label:'맥아박 1회왕복', Value:25, Unit:'분' },
+      { Param_Key:'man_yeast_pitch_min', Category:'작업자수동', Label:'발효조 효모투입', Value:20, Unit:'분' },
+      { Param_Key:'man_hose_connect_min', Category:'작업자수동', Label:'펌프/호스 체결', Value:20, Unit:'분' },
+      { Param_Key:'man_cip_move_min', Category:'작업자수동', Label:'CIP 이동·체결', Value:25, Unit:'분' },
+      { Param_Key:'man_still_finish_min', Category:'작업자수동', Label:'증류 폐액/정리', Value:25, Unit:'분' },
+      { Param_Key:'mgr_mash_setup_min', Category:'관리자수동', Label:'PLC/63℃ 확인', Value:20, Unit:'분' },
+      { Param_Key:'mgr_qc_sampling_min', Category:'관리자수동', Label:'QC 시료/기록', Value:20, Unit:'분' },
+      { Param_Key:'mgr_still_cut_min', Category:'관리자수동', Label:'세이프 컷팅감시', Value:40, Unit:'분' }
+    ];
+
+    const CHECKLIST_TARGET = {
+      'CHK-01':'FERM_1', 'CHK-02':'CT_NEW_150', 'CHK-03':'MASH_1',
+      'CHK-04':'HWT_4T', 'CHK-05':'SILO_2T', 'CHK-06':'FERM_2',
+      'CHK-07':'CART_LEES', 'CHK-08':'STILL_WASH', 'CHK-09':'REC_HEARTS'
+    };
+
+    const DEFAULT_CHECKLIST = [
+      { Check_ID:'CHK-01', Category:'유틸리티/칠러', Issue_Title:'기존 30HP 칠러 여유 용량 검증', Current_Spec:'보유 칠러 30HP(~27RT), 견적서 칠러 제외', Check_Point:'기존 타라인 점유율 감안 시 하절기 발효조 4기 + 증류 2단 콘덴서(및 맥즙 백업) 동시 부하 감당 여부', Status:'미확인', Owner_Memo:'기존 30HP 연동 예정' },
+      { Check_ID:'CHK-02', Category:'유틸리티/냉각탑', Issue_Title:'교체 쿨링타워(CU-150RT) 용량 적정성 확인', Current_Spec:'기존 노후 설비 교체 → 신규 CU-150RT 좌측외부 배치', Check_Point:'위스키 전용(피크 ~60~95RT) 시 충분. 기존 타라인 겸용 시 하절기 고ΔT 기준 150RT 여유 확인', Status:'미확인', Owner_Memo:'노후 교체로 150RT 반영' },
+      { Check_ID:'CHK-03', Category:'유틸리티/스팀', Issue_Title:'50A 스팀 주관 감압(PRV) 위치 확인', Current_Spec:'보유 보일러 1.5T×3 병렬, 인입 50A, 설비 ≤0.3MPa', Check_Point:'50A 주관 앞단 감압 시 피크(500kg/h+) 압력강하 발생. 5bar 인입 후 당화·증류 40A 직전 감압 시공 필수', Status:'미확인', Owner_Memo:'보일러 본체(4.5T/H) 충분' },
+      { Check_ID:'CHK-04', Category:'당화/보온', Issue_Title:'3차 당화 후 보온 탱크 및 온수 펌프 동기화', Current_Spec:'HWT 4000L(보온+자켓) vs Weak Wort 2000L(단층 무보온)', Check_Point:'① 3차 약맥즙 보온 필요 시 Weak Wort 보온·자켓 추가 여부 ② 1차 가수(1400L) 시 펌프 50L/min 선주수(200L+) 운용', Status:'미확인', Owner_Memo:'' },
+      { Check_ID:'CHK-05', Category:'원료/동선', Issue_Title:'2T 사일로 상부 원료 투입 수단', Current_Spec:'컨베이어 1·2만 포함 (사일로 상부 리프트 없음)', Check_Point:'외부에서 사일로 상부로 맥아 포대/톤백을 올릴 지게차·호이스트 동선 확보 여부', Status:'미확인', Owner_Memo:'' },
+      { Check_ID:'CHK-06', Category:'안전/작업성', Issue_Title:'발효조 상부 작업대 삭제(removed)', Current_Spec:'발효조 높이 2,550mm, 4기 연결 데크 제외', Check_Point:'효모 투입·상부 맨홀·CIP 점검 시 사다리 작업 안전성 및 천장고(3,647mm) 여유 확인', Status:'미확인', Owner_Memo:'' },
+      { Check_ID:'CHK-07', Category:'폐기물/병목', Issue_Title:'맥아박 카트 1대 용량 및 하중', Current_Spec:'수동 4바퀴 카트 1대 (습윤 맥아박 ~500kg)', Check_Point:'1회 적재 한계 초과로 배출 중 교반기 중단 및 2회 이상 왕복 필요 여부, 1인 이동 하중 점검', Status:'미확인', Owner_Memo:'' },
+      { Check_ID:'CHK-08', Category:'자동화/계약', Issue_Title:'스팀 밸브 자동/수동 표기 모순', Current_Spec:'견적 8번 제목 Automatic vs 세부 Manual steam valves', Check_Point:'PLC 자동 온도 제어용 공압/비례제어 자동밸브 포함인지 단순 오기인지 발주 전 확정', Status:'미확인', Owner_Memo:'' },
+      { Check_ID:'CHK-09', Category:'전기/치수', Issue_Title:'전기 2차 배선 및 도면-견적 치수 불일치', Current_Spec:'보벤 10번(배선) 제외, 리시버(800 vs 900L), 온수조(H2890 vs H3300)', Check_Point:'제어반→설비 2차 방폭 배선 포함 여부 및 최종 제작도 기준 천장고(3,647mm) 간섭 재확인', Status:'미확인', Owner_Memo:'' }
+    ];
+
+    // =========================================================================
+    // 2. GLOBAL APP STATE
+    // =========================================================================
+    const DAY_KEYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
+    const DAY_KO = ['월', '화', '수', '목', '금', '토', '일'];
+
+    const state = {
+      gasUrl: localStorage.getItem('distillery_gas_url_v2') || '',
+      isConnected: false,
+      equipment: structuredClone(DEFAULT_EQUIPMENT),
+      utilityList: structuredClone(DEFAULT_UTILITY),
+      utility: {},
+      paramsList: structuredClone(DEFAULT_PARAMS),
+      params: {},
+      checklist: structuredClone(DEFAULT_CHECKLIST),
+      logs: [],
+      sim: null,
+      selectedDayIdx: 0,
+      curMin: 540,
+      isPlaying: true,
+      speed: 60,
+      selectedEquipId: 'MASH_1',
+      xrayMode: true
+    };
+
+    function rebuildMaps() {
+      state.params = {};
+      state.paramsList.forEach(p => {
+        const v = p.Value;
+        state.params[p.Param_Key] = (typeof v === 'string' && (v.includes(':') || v.includes(',') || isNaN(Number(v)))) ? v : Number(v);
+      });
+      state.utility = {};
+      state.utilityList.forEach(u => { state.utility[u.Util_Key] = Number(u.Value) || 0; });
+    }
+    rebuildMaps();
+
+    function parseHHMM(str, fallback = 540) {
+      if (!str || typeof str !== 'string' || !str.includes(':')) return fallback;
+      const [h, m] = str.split(':').map(Number);
+      return (isNaN(h) ? 9 : h) * 60 + (isNaN(m) ? 0 : m);
+    }
+
+    function fmtHHMM(min) {
+      const m = Math.max(0, Math.round(min));
+      const hh = String(Math.floor(m / 60) % 24).padStart(2, '0');
+      const mm = String(m % 60).padStart(2, '0');
+      return `${hh}:${mm}`;
+    }
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toast-box');
+      const el = document.createElement('div');
+      el.className = 'toast';
+      if (type === 'ok') el.style.borderColor = '#10b981';
+      if (type === 'err') el.style.borderColor = '#ef4444';
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.25s'; }, 2600);
+      setTimeout(() => el.remove(), 2900);
+    }
+
+    // =========================================================================
+    // 3. MULTI-DAY CUMULATIVE DISCRETE-EVENT & UTILITY REVERSE-ENG ENGINE
+    // =========================================================================
+    function runSimulation() {
+      const p = state.params;
+      const u = state.utility;
+
+      const simDays = Number(p.sim_days) || 28;
+      const startCold = Number(p.start_cold) === 1;
+      const mashDaySet = new Set(String(p.mash_days || 'MON,TUE').split(',').map(s => s.trim().toUpperCase()).filter(Boolean));
+      const rollover = Number(p.rollover_holiday) !== 0;
+
+      const workStart = parseHHMM(p.work_start, 540);
+      const workEnd = parseHHMM(p.work_end, 1080);
+      const lunchStart = parseHHMM(p.lunch_start, 720);
+      const lunchEnd = parseHHMM(p.lunch_end, 780);
+      const workerCount = Math.max(1, Math.round(Number(p.worker_count) || 1));
+      const mgrCount = Math.max(1, Math.round(Number(p.manager_count) || 1));
+      const mgrAssist = Number(p.manager_assist) === 1;
+
+      // Mashing & Thermal Balance
+      const maltKg = Number(p.malt_kg_per_batch) || 400;
+      const mash1WaterL = Number(p.mash1_water_l) || 1400;
+      const mash1TargetC = Number(p.mash1_target_temp_c) || 63;
+      const mash2TempC = Number(p.mash2_temp_c) || 78;
+      const mash3TempC = Number(p.mash3_temp_c) || 85;
+      const hwtHoldTempC = Number(p.hwt_hold_temp_c) || 75;
+      const wortVolL = Number(p.wort_vol_per_batch) || 2000;
+
+      const millRate = Math.max(100, Number(p.milling_rate_kgh) || 1000);
+      const pumpLpm = Math.max(10, Number(p.pump_rate_lpm) || 50);
+      const pheLpm = Math.max(10, Number(p.phe_cool_rate_lpm) || 45);
+      const cartCap = Math.max(50, Number(p.lees_cart_cap_kg) || 250);
+      const wetRatio = Number(p.wet_lees_ratio) || 1.25;
+
+      const millingMin = Math.round((maltKg / millRate) * 60);
+      const maxSyncWaterL = Math.round(pumpLpm * millingMin);
+      const preFillWaterL = Math.max(0, mash1WaterL - maxSyncWaterL);
+      const preFillMin = Math.ceil(preFillWaterL / pumpLpm);
+      const maltTempC = Number(u.ambient_malt_temp_c) || 20;
+      const strikeTempC = +(mash1TargetC + ((0.4 * maltKg) / Math.max(1, mash1WaterL)) * (mash1TargetC - maltTempC) + 2.0).toFixed(1);
+
+      const wetLeesKg = Math.round(maltKg * wetRatio);
+      const leesTrips = Math.max(1, Math.ceil(wetLeesKg / cartCap));
+      const leesTotalMin = leesTrips * (Number(p.man_lees_per_trip_min) || 25);
+
+      const transferPumpMin = Math.round(wortVolL / pumpLpm);
+      const pheCoolMin = Math.round(wortVolL / pheLpm);
+      const mashHoldMin = Number(p.mash_in_hold_min) || 60;
+      const lauterMin = Number(p.lauter_sparge_min) || 120;
+      const fermHours = Number(p.ferm_hours) || 72;
+      const washStillMin = Number(p.wash_still_min) || 360;
+      const spiritStillMin = Number(p.spirit_still_min) || 480;
+      const lowPerSpirit = Math.max(1, Math.round(Number(p.low_wines_per_spirit) || 2));
+      const cipMin = Number(p.cip_cycle_min) || 40;
+
+      // Utility Capacities
+      const boilerTotalKgh = (Number(u.boiler_unit_tph) || 1.5) * (Number(u.boiler_count) || 3) * 1000;
+      const boilerAvailKgh = Math.round(boilerTotalKgh * (1 - (Number(u.boiler_existing_load_pct) || 0) / 100));
+      const supplyBar = Number(u.boiler_supply_bar) || 5.0;
+      const pipe50ALimitKgh = Math.round(130 * supplyBar + 80);
+
+      const chillerAvailRt = +(Number(u.chiller_rt || 27) * (1 - (Number(u.chiller_existing_load_pct) || 0) / 100)).toFixed(1);
+      const ctAvailRt = +(Number(u.ct_capacity_rt || 150) * (1 - (Number(u.ct_existing_load_pct) || 0) / 100)).toFixed(1);
+      const ctSupplyC = Number(u.ct_supply_temp_c) || 32;
+      const ctDeltaTFactor = 1 + Math.max(0, ctSupplyC - 28) * 0.08;
+
+      const gwTempC = Number(u.gw_temp_c) || 16;
+      const wortTargetC = Number(u.wort_cool_target_c) || 20;
+      const achievableWortC = +(gwTempC + 3.0).toFixed(1);
+      const needsChillerWortBackup = achievableWortC > wortTargetC;
+      const wortBackupChillerRt = needsChillerWortBackup
+        ? +((pheLpm * 60 * (achievableWortC - wortTargetC)) / 3024).toFixed(1)
+        : 0;
+
+      // Cumulative Fermenter State
+      const ferm = [0, 1, 2, 3].map(i => ({
+        id: `FERM_${i + 1}`,
+        name: `FST0${i + 1}`,
+        status: 'EMPTY',
+        hoursElapsed: 0,
+        batchNo: 0
+      }));
+      let lowWinesBatches = 0;
+      let totalMashBatches = 0;
+      let totalWashBatches = 0;
+      let totalSpiritBatches = 0;
+
+      if (!startCold) {
+        ferm[0] = { id:'FERM_1', name:'FST01', status:'READY', hoursElapsed:fermHours, batchNo:1 };
+        ferm[1] = { id:'FERM_2', name:'FST02', status:'FERMENTING', hoursElapsed:48, batchNo:2 };
+        lowWinesBatches = 1;
+      }
+
+      const days = [];
+      let worstPeakDayIdx = 0, worstPeakScore = -1;
+      let maxOvertimeDayIdx = 0, maxOvertimeVal = -1;
+      let globalSteamPeak = 0, globalChillerPeak = 0, globalCtPeak = 0;
+      let blockedDaysCount = 0, weekendHoldEvents = 0;
+
+      for (let d = 0; d < simDays; d++) {
+        const dowIdx = d % 7;
+        const dowKey = DAY_KEYS[dowIdx];
+        const isWeekend = dowIdx === 5 || dowIdx === 6;
+        const weekNum = Math.floor(d / 7) + 1;
+
+        if (d > 0) {
+          ferm.forEach(f => {
+            if (f.status === 'FERMENTING' || f.status === 'HOLD' || f.status === 'READY') {
+              f.hoursElapsed += 24;
+              if (f.hoursElapsed >= fermHours) {
+                f.status = isWeekend && rollover ? 'HOLD' : 'READY';
+              }
+            }
+          });
+        }
+        if (isWeekend) {
+          ferm.forEach(f => { if (f.status === 'HOLD') weekendHoldEvents++; });
+        }
+
+        const wantMash = !isWeekend && mashDaySet.has(dowKey);
+        const readyFerms = ferm.filter(f => f.status === 'READY' || (!isWeekend && f.status === 'HOLD'));
+        readyFerms.sort((a, b) => b.hoursElapsed - a.hoursElapsed);
+
+        const doWash = !isWeekend && readyFerms.length > 0;
+        const washTank = doWash ? readyFerms[0] : null;
+        const doSpirit = !isWeekend && lowWinesBatches >= lowPerSpirit;
+
+        let mashTank = null;
+        let isBlocked = false;
+        if (wantMash) {
+          mashTank = ferm.find(f => f.status === 'EMPTY');
+          if (!mashTank && washTank) mashTank = washTank;
+          if (!mashTank) {
+            isBlocked = true;
+            blockedDaysCount++;
+          }
+        }
+        const doMash = wantMash && !isBlocked;
+
+        const tasks = [];
+        const workerFree = new Array(workerCount).fill(workStart);
+        const mgrFree = new Array(mgrCount).fill(workStart);
+
+        function avoidLunch(start, dur) {
+          if (start < lunchEnd && start + dur > lunchStart) return lunchEnd;
+          return start;
+        }
+
+        function schedRole(role, equipId, title, earliest, dur, extra = {}) {
+          const pool = role === 'manager' ? mgrFree : workerFree;
+          let bestIdx = 0;
+          for (let i = 1; i < pool.length; i++) if (pool[i] < pool[bestIdx]) bestIdx = i;
+          let chosenRole = role;
+          let chosenPool = pool;
+
+          if (role === 'worker' && mgrAssist && mgrFree[0] + 5 < pool[bestIdx]) {
+            chosenRole = 'manager';
+            chosenPool = mgrFree;
+            bestIdx = 0;
+          }
+
+          let s = Math.max(earliest, chosenPool[bestIdx]);
+          s = avoidLunch(s, dur);
+          const e = s + dur;
+          chosenPool[bestIdx] = e;
+          tasks.push({
+            lane: chosenRole === 'manager' ? '관리자(1명)' : '작업자(1명)',
+            role: chosenRole,
+            equipId, title, start: s, end: e, type: 'manual', ...extra
+          });
+          return e;
+        }
+
+        function schedEquip(equipId, title, start, dur, type = 'physics', extra = {}) {
+          const e = start + dur;
+          tasks.push({ lane: '설비/공정', role: null, equipId, title, start, end: e, type, ...extra });
+          return e;
+        }
+
+        if (doMash) {
+          totalMashBatches++;
+          let t = workStart;
+          schedEquip('HWT_4T', `온수조 예열 (${strikeTempC}℃)`, workStart - 45, 45, 'hwt');
+          const tSilo = schedRole('worker', 'SILO_2T', `사일로 원료 투입 (${maltKg}kg)`, t, Number(p.man_silo_load_min) || 25);
+          const tSetup = schedRole('manager', 'MASH_1', `PLC 세팅 & ${mash1TargetC}℃ 확인`, t, Number(p.mgr_mash_setup_min) || 20);
+          t = Math.max(tSilo, tSetup);
+
+          if (preFillMin > 0) {
+            t = schedEquip('PUMP_HWT', `1차 선주수 (${preFillWaterL}L)`, t, preFillMin, 'theory');
+          }
+          schedEquip('DUST_1', '집진기(외부) 가동', t, millingMin, 'theory');
+          schedEquip('PUMP_HWT', `1차 온수 동시투입 (${Math.min(mash1WaterL, maxSyncWaterL)}L)`, t, millingMin, 'theory');
+          t = schedEquip('MILL_1', `분쇄/컨베이어 (${maltKg}kg)`, t, millingMin, 'theory');
+
+          t = schedEquip('MASH_1', `1차 당화 유지 (${mash1TargetC}℃)`, t, mashHoldMin, 'physics');
+          schedEquip('HWT_4T', `온수조 2·3차 승온 (${mash2TempC}→${mash3TempC}℃)`, t - 25, 65, 'hwt');
+          t = schedEquip('SURGE_1', `1~3차 여과·스파징`, t, lauterMin, 'physics');
+          const mashEndForLees = t;
+
+          const tCool = schedEquip('PHE_1', `판형 열교환기 맥즙 냉각 → ${mashTank.name}`, t, pheCoolMin, 'theory', { targetFerm: mashTank.id });
+          schedEquip('HWT_4T', `열회수 & 3차후 온수 보온 (${hwtHoldTempC}℃)`, t, 180, 'hwt');
+
+          schedRole('worker', mashTank.id, `${mashTank.name} 효모 투입(사다리)`, tCool, Number(p.man_yeast_pitch_min) || 20);
+          schedRole('manager', mashTank.id, `맥즙 비중/pH QC 기록`, tCool, Number(p.mgr_qc_sampling_min) || 20);
+
+          // Spent grain cart strictly activates AFTER 3rd mashing/lautering finishes
+          const tLeesEnd = schedRole('worker', 'CART_LEES', `맥아박 배출 (${wetLeesKg}kg · ${leesTrips}회 왕복)`, mashEndForLees, leesTotalMin, { leesTrips });
+          const tCipMove = schedRole('worker', 'CIP_200', '당화조 CIP 이동·체결', tLeesEnd, Number(p.man_cip_move_min) || 25);
+          schedEquip('CIP_200', '당화조 CIP 세척 순환', tCipMove, cipMin, 'cip');
+        }
+
+        if (doWash) {
+          totalWashBatches++;
+          let tW = workStart;
+          tW = schedRole('worker', 'PUMP_CART', `${washTank.name}→워시스틸 호스 체결`, tW, Number(p.man_hose_connect_min) || 20);
+          tW = schedEquip('PUMP_CART', `발효액 이송 (${wortVolL}L)`, tW, transferPumpMin, 'theory', { srcFerm: washTank.id });
+          const wStart = tW;
+          schedEquip('STILL_WASH', '1차 워시 증류 (2000L)', wStart, washStillMin, 'distill');
+          schedEquip('CT_NEW_150', '외부 150RT 쿨링타워 가동', wStart + 30, washStillMin - 30, 'ct');
+          schedRole('manager', 'SAFE_1', '1차 증류 L-DENS 감시/컷팅', wStart + Math.round(washStillMin * 0.7), Math.round((Number(p.mgr_still_cut_min) || 40) * 0.6));
+          schedRole('worker', 'STILL_WASH', '1차 폐액 배출(50A)·정리', wStart + washStillMin, Number(p.man_still_finish_min) || 25);
+        }
+
+        if (doSpirit) {
+          totalSpiritBatches++;
+          const sStart = workStart + 15;
+          schedEquip('STILL_SPIRIT', '2차 스피릿 정밀 증류 (1200L)', sStart, spiritStillMin, 'distill');
+          schedEquip('CT_NEW_150', '외부 150RT 2차 응축 가동', sStart + 30, spiritStillMin - 30, 'ct');
+          schedRole('manager', 'SAFE_1', '스피릿 세이프 본류 컷팅', sStart + Math.round(spiritStillMin * 0.45), Number(p.mgr_still_cut_min) || 40);
+          schedRole('worker', 'STILL_SPIRIT', '2차 마무리·원액 이송', sStart + spiritStillMin, Number(p.man_still_finish_min) || 25);
+        }
+
+        const fermSnapshot = ferm.map(f => ({ ...f }));
+        if (doWash) {
+          washTank.status = 'EMPTY';
+          washTank.hoursElapsed = 0;
+          lowWinesBatches += 1;
+        }
+        if (doSpirit) {
+          lowWinesBatches = Math.max(0, lowWinesBatches - lowPerSpirit);
+        }
+        if (doMash) {
+          mashTank.status = 'FERMENTING';
+          mashTank.hoursElapsed = 0;
+          mashTank.batchNo = totalMashBatches;
+        }
+
+        // Minute-by-Minute Utility & HWT Profile (07:00..21:00, step 5 min)
+        const profile = [];
+        let daySteamPeak = 0, dayChillerPeak = 0, dayCtPeak = 0;
+        let hwtTemp = isWeekend ? hwtHoldTempC : 62;
+        let hwtVol = 3600;
+
+        const activeFermCount = fermSnapshot.filter(f => f.status === 'FERMENTING').length + (doMash ? 1 : 0);
+        const holdFermCount = fermSnapshot.filter(f => f.status === 'HOLD' || f.status === 'READY').length;
+
+        for (let m = 420; m <= 1260; m += 5) {
+          const act = tasks.filter(tk => m >= tk.start && m <= tk.end);
+          let steam = 15;
+          let chiller = activeFermCount * 0.8 + holdFermCount * 0.3;
+          let ct = 0;
+
+          act.forEach(tk => {
+            if (tk.equipId === 'HWT_4T' && tk.title.includes('예열')) { steam += 160; hwtTemp = Math.min(strikeTempC, hwtTemp + 1.8); }
+            else if (tk.equipId === 'HWT_4T' && tk.title.includes('승온')) { steam += 140; hwtTemp = Math.min(mash3TempC, hwtTemp + 1.4); }
+            else if (tk.equipId === 'HWT_4T' && tk.title.includes('보온')) { steam += 35; hwtTemp = hwtTemp + (hwtHoldTempC - hwtTemp) * 0.15; hwtVol = Math.min(3500, hwtVol + 25); }
+            if (tk.equipId === 'PUMP_HWT') { hwtVol = Math.max(1200, hwtVol - pumpLpm * 5); }
+            if (tk.equipId === 'MASH_1' && tk.type === 'physics') { steam += 65; }
+            if (tk.equipId === 'SURGE_1' && tk.type === 'physics') { hwtVol = Math.max(900, hwtVol - 45); }
+            if (tk.equipId === 'PHE_1') { chiller += wortBackupChillerRt; hwtVol = Math.min(3200, hwtVol + 120); }
+            if (tk.equipId === 'STILL_WASH' && tk.type === 'distill') {
+              const prog = (m - tk.start) / Math.max(1, tk.end - tk.start);
+              steam += prog < 0.2 ? 240 : 185;
+              ct += prog > 0.12 ? 36 * ctDeltaTFactor : 0;
+              chiller += prog > 0.12 ? 3.2 : 0;
+            }
+            if (tk.equipId === 'STILL_SPIRIT' && tk.type === 'distill') {
+              const prog = (m - tk.start) / Math.max(1, tk.end - tk.start);
+              steam += prog < 0.2 ? 155 : 120;
+              ct += prog > 0.12 ? 22 * ctDeltaTFactor : 0;
+              chiller += prog > 0.12 ? 2.2 : 0;
+            }
+          });
+
+          steam = Math.round(steam);
+          chiller = +chiller.toFixed(1);
+          ct = +ct.toFixed(1);
+          if (steam > daySteamPeak) daySteamPeak = steam;
+          if (chiller > dayChillerPeak) dayChillerPeak = chiller;
+          if (ct > dayCtPeak) dayCtPeak = ct;
+
+          profile.push({ m, steam, chiller, ct, hwtTemp: +hwtTemp.toFixed(1), hwtVol: Math.round(hwtVol) });
+        }
+
+        const humanTasks = tasks.filter(tk => tk.type === 'manual');
+        const maxHumanEnd = humanTasks.length ? Math.max(...humanTasks.map(tk => tk.end)) : workStart;
+        const overtimeMin = isWeekend ? 0 : Math.max(0, Math.round(maxHumanEnd - workEnd));
+
+        if (daySteamPeak > globalSteamPeak) globalSteamPeak = daySteamPeak;
+        if (dayChillerPeak > globalChillerPeak) globalChillerPeak = dayChillerPeak;
+        if (dayCtPeak > globalCtPeak) globalCtPeak = dayCtPeak;
+
+        const peakScore = (daySteamPeak / Math.max(1, pipe50ALimitKgh)) + (dayChillerPeak / Math.max(1, chillerAvailRt)) + (dayCtPeak / Math.max(1, ctAvailRt));
+        if (peakScore > worstPeakScore) { worstPeakScore = peakScore; worstPeakDayIdx = d; }
+        if (overtimeMin > maxOvertimeVal) { maxOvertimeVal = overtimeMin; maxOvertimeDayIdx = d; }
+
+        days.push({
+          dayIdx: d, dayNum: d + 1, weekNum, dowIdx, dowKey, dowKo: DAY_KO[dowIdx],
+          isWeekend, doMash, doWash, doSpirit, isBlocked,
+          fermEndState: ferm.map(f => ({ ...f })),
+          fermStartState: fermSnapshot,
+          lowWinesEnd: lowWinesBatches,
+          tasks, profile,
+          daySteamPeak, dayChillerPeak, dayCtPeak,
+          maxHumanEnd, overtimeMin
+        });
+      }
+
+      const boilerRatio = (globalSteamPeak / Math.max(1, boilerAvailKgh)) * 100;
+      const pipeRatio = (globalSteamPeak / Math.max(1, pipe50ALimitKgh)) * 100;
+      const chillerRatio = (globalChillerPeak / Math.max(1, chillerAvailRt)) * 100;
+      const ctRatio = (globalCtPeak / Math.max(1, ctAvailRt)) * 100;
+
+      const judge = (pct) => pct > 100 ? '용량부족' : (pct > 80 ? '주의' : 'PASS');
+      const steamVerdict = (boilerRatio > 100 || pipeRatio > 100) ? '용량부족' : ((boilerRatio > 80 || pipeRatio > 80) ? '주의' : 'PASS');
+      const chillerVerdict = judge(chillerRatio);
+      const ctVerdict = judge(ctRatio);
+      const pheVerdict = needsChillerWortBackup ? '주의' : 'PASS';
+      const mash63Verdict = preFillWaterL > 0 ? '주의' : 'PASS';
+
+      const overallVerdict = [steamVerdict, chillerVerdict, ctVerdict].includes('용량부족')
+        ? '용량부족'
+        : ([steamVerdict, chillerVerdict, ctVerdict, pheVerdict, mash63Verdict].includes('주의') ? '주의' : 'PASS');
+
+      state.sim = {
+        simDays, workStart, workEnd, lunchStart, lunchEnd,
+        maltKg, mash1WaterL, mash1TargetC, strikeTempC, millingMin, maxSyncWaterL, preFillWaterL, preFillMin,
+        wetLeesKg, leesTrips, leesTotalMin,
+        boilerAvailKgh, pipe50ALimitKgh, supplyBar, chillerAvailRt, ctAvailRt,
+        achievableWortC, wortTargetC, needsChillerWortBackup, wortBackupChillerRt,
+        globalSteamPeak, globalChillerPeak, globalCtPeak,
+        boilerRatio: +boilerRatio.toFixed(1), pipeRatio: +pipeRatio.toFixed(1),
+        chillerRatio: +chillerRatio.toFixed(1), ctRatio: +ctRatio.toFixed(1),
+        steamVerdict, chillerVerdict, ctVerdict, pheVerdict, mash63Verdict, overallVerdict,
+        worstPeakDayIdx, maxOvertimeDayIdx, maxOvertimeVal,
+        blockedDaysCount, weekendHoldEvents,
+        totalMashBatches, totalWashBatches, totalSpiritBatches,
+        days
+      };
+
+      if (state.selectedDayIdx >= simDays) state.selectedDayIdx = 0;
+      renderAllUI();
+    }
+
+    // =========================================================================
+    // 4. THREE.JS 1:1 METRIC 3D PLANT SCENE
+    // =========================================================================
+    let scene, camera, renderer, controls, raycaster, mouse;
+    const CEILING_H = 3.647;
+    const eqMap = new Map();
+    const pickables = [];
+    let ceilingGroup, mashAgitator, ctFan, leesCartGroup, leesFillMesh, cipCartGroup, selectionRing;
+    let workerAvatar, managerAvatar;
+    const flowBeads = [];
+    let camFlight = null;
+    let lastTeleUiTs = 0;
+
+    const CAM_PRESETS = {
+      overview: { pos: [-1.5, 16.5, 19.5], tgt: [-1.0, 1.2, 0.0] },
+      topdown:  { pos: [-1.0, 26.5, 0.01], tgt: [-1.0, 0.0, 0.0] },
+      exterior: { pos: [-18.5, 8.0, 8.5],  tgt: [-13.5, 1.4, 0.2] },
+      mashing:  { pos: [-7.5, 6.2, 8.2],   tgt: [-8.5, 1.3, 0.5] },
+      distill:  { pos: [5.5, 5.8, 6.8],    tgt: [5.0, 1.9, -2.0] },
+      ceiling:  { pos: [1.5, 4.4, 11.5],   tgt: [3.2, 3.3, -2.2] }
+    };
+
+    function flyTo(pos, tgt) {
+      camFlight = {
+        sPos: camera.position.clone(),
+        ePos: new THREE.Vector3(...pos),
+        sTgt: controls.target.clone(),
+        eTgt: new THREE.Vector3(...tgt),
+        p: 0
+      };
+    }
+
+    const MAT = {
+      sts: new THREE.MeshStandardMaterial({ color: 0xd8e0e8, metalness: 0.78, roughness: 0.24 }),
+      stsXray: new THREE.MeshPhysicalMaterial({ color: 0xcbd5e1, metalness: 0.25, roughness: 0.18, transparent: true, opacity: 0.26, depthWrite: false }),
+      stsDark: new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.72, roughness: 0.36 }),
+      copper: new THREE.MeshStandardMaterial({ color: 0xd97736, metalness: 0.88, roughness: 0.2 }),
+      copperXray: new THREE.MeshPhysicalMaterial({ color: 0xea8c4a, metalness: 0.35, roughness: 0.2, transparent: true, opacity: 0.28, depthWrite: false }),
+      brass: new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.85, roughness: 0.24 }),
+      blue: new THREE.MeshStandardMaterial({ color: 0x1d4ed8, metalness: 0.45, roughness: 0.45 }),
+      frp: new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.18, roughness: 0.55 }),
+      galv: new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.65, roughness: 0.4 }),
+      glass: new THREE.MeshPhysicalMaterial({ color: 0xe0f2fe, metalness: 0.05, roughness: 0.1, transparent: true, opacity: 0.4 }),
+      wort: new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.3, transparent: true, opacity: 0.88 }),
+      fermGold: new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.28, transparent: true, opacity: 0.88 }),
+      hotWater: new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.25, transparent: true, opacity: 0.86 }),
+      spirit: new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.2, transparent: true, opacity: 0.82 }),
+      stillAmber: new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.22, transparent: true, opacity: 0.86 }),
+      cipWater: new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.2, transparent: true, opacity: 0.84 }),
+      coolWater: new THREE.MeshStandardMaterial({ color: 0x0ea5e9, roughness: 0.2, transparent: true, opacity: 0.8 }),
+      maltGold: new THREE.MeshStandardMaterial({ color: 0xca8a04, roughness: 0.85 }),
+      grain: new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 })
+    };
+
+    function createLiquidCylinder(r, maxH, baseY, mat) {
+      const geo = new THREE.CylinderGeometry(r, r, maxH, 24);
+      geo.translate(0, maxH / 2, 0);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.y = baseY;
+      mesh.scale.y = 0.015;
+      return mesh;
+    }
+
+    function createLiquidBox(w, maxH, d, baseY, mat) {
+      const geo = new THREE.BoxGeometry(w, maxH, d);
+      geo.translate(0, maxH / 2, 0);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.position.y = baseY;
+      mesh.scale.y = 0.015;
+      return mesh;
+    }
+
+    function applyXrayMode(enabled) {
+      state.xrayMode = enabled;
+      eqMap.forEach(o => {
+        if (!o.shellMeshes) return;
+        o.shellMeshes.forEach(({ mesh, solidMat, xrayMat }) => {
+          mesh.material = enabled ? xrayMat : solidMat;
+          mesh.renderOrder = enabled ? 2 : 0;
+        });
+      });
+    }
+
+    function registerEquip(id, group, shortLabel, opts = {}) {
+      group.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(group);
+      const topPos = opts.labelPos
+        ? new THREE.Vector3(opts.labelPos.x, opts.labelPos.y, opts.labelPos.z)
+        : new THREE.Vector3((box.min.x + box.max.x) / 2, box.max.y + 0.25, (box.min.z + box.max.z) / 2);
+      const footPos = new THREE.Vector3((box.min.x + box.max.x) / 2, 0.03, (box.min.z + box.max.z) / 2);
+      const footRadius = Math.max(0.55, Math.hypot(box.max.x - box.min.x, box.max.z - box.min.z) * 0.42);
+
+      group.traverse(c => {
+        if (c.isMesh) {
+          c.castShadow = true;
+          c.receiveShadow = true;
+          c.userData.eqId = id;
+          pickables.push(c);
+        }
+      });
+      scene.add(group);
+
+      const div = document.createElement('div');
+      div.className = 'eq-label';
+      const dot = document.createElement('span');
+      dot.className = 'dot dot-idle';
+      const txt = document.createElement('span');
+      txt.textContent = shortLabel;
+      div.appendChild(dot);
+      div.appendChild(txt);
+      div.addEventListener('click', (e) => { e.stopPropagation(); selectEquipment(id); });
+      document.getElementById('labels-layer').appendChild(div);
+
+      eqMap.set(id, {
+        group, labelDiv: div, dotEl: dot, txtEl: txt, shortLabel, topPos, footPos, footRadius,
+        liquidMesh: opts.liquidMesh || null,
+        ringMesh: opts.ringMesh || null,
+        shellMeshes: opts.shellMeshes || []
+      });
+    }
+
+    function addLegs(g, r, h) {
+      for (let i = 0; i < 4; i++) {
+        const a = Math.PI / 4 + i * Math.PI / 2;
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, h, 8), MAT.stsDark);
+        leg.position.set(Math.cos(a) * r * 0.76, h / 2, Math.sin(a) * r * 0.76);
+        g.add(leg);
+      }
+    }
+
+    function addFlowPipe(points, colorHex, radius, flowKey, beadCount = 6) {
+      const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
+      const pipe = new THREE.Mesh(
+        new THREE.TubeGeometry(curve, 24, radius, 10, false),
+        new THREE.MeshStandardMaterial({ color: colorHex, metalness: 0.55, roughness: 0.35 })
+      );
+      scene.add(pipe);
+      const bGeo = new THREE.SphereGeometry(radius * 1.5, 8, 8);
+      const bMat = new THREE.MeshBasicMaterial({ color: colorHex });
+      for (let i = 0; i < beadCount; i++) {
+        const mesh = new THREE.Mesh(bGeo, bMat);
+        mesh.visible = false;
+        scene.add(mesh);
+        flowBeads.push({ mesh, curve, t: i / beadCount, speed: 0.45, key: flowKey });
+      }
+      return curve;
+    }
+
+    function init3D() {
+      const container = document.getElementById('viewport');
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x0b1120);
+      scene.fog = new THREE.FogExp2(0x0b1120, 0.01);
+
+      camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 140);
+      camera.position.set(-1.5, 16.5, 19.5);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.15;
+      container.appendChild(renderer.domElement);
+
+      controls = new OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.06;
+      controls.maxPolarAngle = Math.PI * 0.49;
+      controls.minDistance = 2.0;
+      controls.maxDistance = 55.0;
+      controls.target.set(-1.0, 1.2, 0);
+
+      raycaster = new THREE.Raycaster();
+      mouse = new THREE.Vector2();
+
+      scene.add(new THREE.HemisphereLight(0xe2e8f0, 0x1e293b, 0.95));
+      const dir = new THREE.DirectionalLight(0xffffff, 1.05);
+      dir.position.set(10, 24, 15);
+      dir.castShadow = true;
+      dir.shadow.mapSize.set(2048, 2048);
+      dir.shadow.camera.left = -20; dir.shadow.camera.right = 20;
+      dir.shadow.camera.top = 15; dir.shadow.camera.bottom = -15;
+      scene.add(dir);
+
+      const copperLight = new THREE.PointLight(0xffb775, 0.9, 14);
+      copperLight.position.set(5.2, 3.2, -2.5);
+      scene.add(copperLight);
+
+      buildArchitecture();
+      buildEquipment3D();
+      buildProcessPipes();
+      buildAvatars3D();
+
+      selectionRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.85, 1.02, 36),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide, transparent: true, opacity: 0.9 })
+      );
+      selectionRing.rotation.x = -Math.PI / 2;
+      selectionRing.visible = false;
+      scene.add(selectionRing);
+
+      applyXrayMode(state.xrayMode);
+
+      // Resize Handler
+      window.addEventListener('resize', () => {
+        const w = container.clientWidth, h = container.clientHeight;
+        if (w < 10 || h < 10) return;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+        renderUtilityCharts();
+      });
+
+      // Pointer Raycast Click Handler (distinguish drag vs click)
+      renderer.domElement.addEventListener('pointerdown', (e) => {
+        const sx = e.clientX, sy = e.clientY;
+        const onUp = (ue) => {
+          window.removeEventListener('pointerup', onUp);
+          if (Math.hypot(ue.clientX - sx, ue.clientY - sy) > 5) return;
+          const rect = renderer.domElement.getBoundingClientRect();
+          mouse.x = ((ue.clientX - rect.left) / rect.width) * 2 - 1;
+          mouse.y = -((ue.clientY - rect.top) / rect.height) * 2 + 1;
+          raycaster.setFromCamera(mouse, camera);
+          const hits = raycaster.intersectObjects(pickables, false);
+          if (hits.length && hits[0].object.userData.eqId) {
+            selectEquipment(hits[0].object.userData.eqId);
+          }
+        };
+        window.addEventListener('pointerup', onUp);
+      });
+    }
+
+    function buildArchitecture() {
+      const grid = new THREE.GridHelper(52, 52, 0x1e293b, 0x0f172a);
+      grid.position.y = -0.02;
+      scene.add(grid);
+
+      const floorMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85, metalness: 0.08 });
+      const floor = new THREE.Mesh(new THREE.BoxGeometry(24.0, 0.16, 8.5), floorMat);
+      floor.position.set(0.5, -0.08, 0);
+      floor.receiveShadow = true;
+      scene.add(floor);
+
+      // LEFT EXTERIOR UTILITY ZONE PAD (X: -16.8 to -11.5)
+      const extPad = new THREE.Mesh(
+        new THREE.BoxGeometry(5.3, 0.14, 8.5),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 })
+      );
+      extPad.position.set(-14.15, -0.07, 0);
+      extPad.receiveShadow = true;
+      scene.add(extPad);
+
+      const wallMat = new THREE.MeshPhysicalMaterial({
+        color: 0x94a3b8, roughness: 0.6, metalness: 0.15, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false
+      });
+      const addWall = (w, h, d, x, y, z) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
+        m.position.set(x, y, z);
+        scene.add(m);
+        const edges = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color: 0x475569, transparent: true, opacity: 0.55 }));
+        edges.position.copy(m.position);
+        scene.add(edges);
+      };
+      addWall(24.0, CEILING_H, 0.16, 0.5, CEILING_H / 2, -4.25);
+      addWall(0.16, CEILING_H, 8.5, -11.5, CEILING_H / 2, 0);
+      addWall(0.16, CEILING_H, 8.5, 12.5, CEILING_H / 2, 0);
+      addWall(0.16, CEILING_H, 1.35, 0, CEILING_H / 2, -3.575);
+      addWall(0.16, CEILING_H - 2.2, 1.4, 0, 2.2 + (CEILING_H - 2.2) / 2, -2.2);
+      addWall(0.16, CEILING_H, 5.75, 0, CEILING_H / 2, 1.375);
+
+      // Ceiling Reference Plane Y = 3.647m
+      ceilingGroup = new THREE.Group();
+      scene.add(ceilingGroup);
+      const cPlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(24.0, 8.5),
+        new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.06, side: THREE.DoubleSide, depthWrite: false })
+      );
+      cPlane.rotation.x = Math.PI / 2;
+      cPlane.position.set(0.5, CEILING_H, 0);
+      ceilingGroup.add(cPlane);
+      const pts = [];
+      for (let x = -11.5; x <= 12.5; x += 2.0) pts.push(new THREE.Vector3(x, CEILING_H, -4.25), new THREE.Vector3(x, CEILING_H, 4.25));
+      for (let z = -4.25; z <= 4.25; z += 2.125) pts.push(new THREE.Vector3(-11.5, CEILING_H, z), new THREE.Vector3(12.5, CEILING_H, z));
+      ceilingGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.34 })));
+    }
+
+    function buildDeck(x1, x2, z1, z2, h, mat, stairSide) {
+      const g = new THREE.Group();
+      const w = x2 - x1, d = z2 - z1, cx = (x1 + x2) / 2, cz = (z1 + z2) / 2;
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(w, 0.1, d), MAT.galv);
+      deck.position.set(cx, h - 0.05, cz); g.add(deck);
+      [[x1 + 0.1, z1 + 0.1], [x2 - 0.1, z1 + 0.1], [x1 + 0.1, z2 - 0.1], [x2 - 0.1, z2 - 0.1]].forEach(([px, pz]) => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, h, 0.08), mat);
+        leg.position.set(px, h / 2, pz); g.add(leg);
+      });
+      for (let i = 0; i < 6; i++) {
+        const t = (i + 0.5) / 6;
+        const st = stairSide === 'right'
+          ? new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.9), MAT.galv)
+          : new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.04, 0.2), MAT.galv);
+        if (stairSide === 'right') st.position.set(x2 + t * 1.15, h * (1 - t), z2 - 0.5);
+        else st.position.set(x2 - 0.5, h * (1 - t), z2 + t * 1.05);
+        g.add(st);
+      }
+      scene.add(g);
+    }
+
+    function buildEquipment3D() {
+      // === LEFT EXTERIOR UTILITY ZONE ===
+      // 1. SILO_2T
+      {
+        const g = new THREE.Group();
+        addLegs(g, 0.75, 0.65);
+        const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.14, 0.85, 24), MAT.sts);
+        cone.position.y = 1.075; g.add(cone);
+        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 1.65, 24), MAT.sts);
+        cyl.position.y = 2.325; g.add(cyl);
+        const liq = createLiquidCylinder(0.68, 1.55, 1.52, MAT.maltGold);
+        g.add(liq);
+        const top = new THREE.Mesh(new THREE.ConeGeometry(0.75, 0.3, 24), MAT.sts);
+        top.position.y = 3.3; g.add(top);
+        g.position.set(-13.2, 0, -3.1);
+        registerEquip('SILO_2T', g, '2T 사일로(외부)', {
+          liquidMesh: liq,
+          shellMeshes: [{ mesh: cyl, solidMat: MAT.sts, xrayMat: MAT.stsXray }]
+        });
+      }
+
+      // 2. DUST_1 (Dual-arm Dust Collector DB3000-2, Left Exterior)
+      {
+        const g = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.5, 0.95), MAT.blue);
+        body.position.y = 0.75; g.add(body);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.35, 16), MAT.stsDark);
+        cap.position.y = 1.68; g.add(cap);
+        g.position.set(-12.7, 0, -1.0);
+        registerEquip('DUST_1', g, '집진기(외부)');
+      }
+
+      // 3. CT_NEW_150 (CU-150RT Cooling Tower + 6T Tank + Skid, Left Exterior)
+      {
+        const g = new THREE.Group();
+        const skid = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.14, 4.5), MAT.stsDark);
+        skid.position.set(0, 0.07, 0); g.add(skid);
+        const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 2.3, 24), MAT.frp);
+        tower.position.set(0, 1.29, -1.05); g.add(tower);
+        ctFan = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.06, 0.18), MAT.stsDark);
+        ctFan.position.set(0, 2.52, -1.05); g.add(ctFan);
+        const tank = new THREE.Mesh(new THREE.BoxGeometry(1.85, 1.5, 1.85), MAT.sts);
+        tank.position.set(0, 0.89, 1.15); g.add(tank);
+        const liq = createLiquidBox(1.72, 1.38, 1.72, 0.18, MAT.coolWater);
+        liq.position.z = 1.15; g.add(liq);
+        const pump = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.45, 14), MAT.blue);
+        pump.rotation.z = Math.PI / 2; pump.position.set(0.7, 0.32, 0.05); g.add(pump);
+        g.position.set(-14.6, 0, 1.5);
+        registerEquip('CT_NEW_150', g, '교체 쿨링타워 150RT(외부)', {
+          liquidMesh: liq,
+          shellMeshes: [{ mesh: tank, solidMat: MAT.sts, xrayMat: MAT.stsXray }]
+        });
+      }
+
+      // === INSIDE LEFT ROOM: 당화·발효실 ===
+      buildDeck(-11.1, -8.8, -2.5, 1.6, 1.1, MAT.blue, 'bottom');
+
+      // MILL_1
+      {
+        const g = new THREE.Group();
+        const base = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.85, 0.65), MAT.stsDark);
+        base.position.y = 0.425; g.add(base);
+        const hop = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.15, 0.45, 4), MAT.sts);
+        hop.rotation.y = Math.PI / 4; hop.position.y = 1.12; g.add(hop);
+        g.position.set(-10.1, 0, -3.2);
+        registerEquip('MILL_1', g, '맥아 분쇄기');
+      }
+
+      // MASH_1
+      {
+        const g = new THREE.Group();
+        addLegs(g, 0.93, 0.6);
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.93, 0.93, 1.75, 32), MAT.sts);
+        body.position.y = 1.475; g.add(body);
+        const liq = createLiquidCylinder(0.85, 1.62, 0.64, MAT.wort);
+        g.add(liq);
+        const dome = new THREE.Mesh(new THREE.ConeGeometry(0.93, 0.3, 32), MAT.sts);
+        dome.position.y = 2.5; g.add(dome);
+        mashAgitator = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.4, 0.32), MAT.blue);
+        mashAgitator.position.y = 2.85; g.add(mashAgitator);
+        g.position.set(-9.9, 0, -1.2);
+        registerEquip('MASH_1', g, '2000L 당화조', {
+          liquidMesh: liq,
+          shellMeshes: [{ mesh: body, solidMat: MAT.sts, xrayMat: MAT.stsXray }]
+        });
+      }
+
+      // SURGE_1 + PUMP_WORT
+      {
+        const g = new THREE.Group();
+        addLegs(g, 0.75, 0.6);
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 1.55, 28), MAT.sts);
+        body.position.y = 1.375; g.add(body);
+        const liq = createLiquidCylinder(0.68, 1.42, 0.64, MAT.wort);
+        g.add(liq);
+        const top = new THREE.Mesh(new THREE.ConeGeometry(0.75, 0.28, 28), MAT.sts);
+        top.position.y = 2.29; g.add(top);
+        g.position.set(-9.9, 0, 0.8);
+        registerEquip('SURGE_1', g, '서지탱크', {
+          liquidMesh: liq,
+          shellMeshes: [{ mesh: body, solidMat: MAT.sts, xrayMat: MAT.stsXray }]
+        });
+      }
+      {
+        const g = new THREE.Group();
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.42, 14), MAT.blue);
+        m.rotation.z = Math.PI / 2; m.position.y = 0.24; g.add(m);
+        g.position.set(-8.4, 0, 0.8);
+        registerEquip('PUMP_WORT', g, '맥즙펌프');
+      }
+
+      // CART_LEES
+      {
+        leesCartGroup = new THREE.Group();
+        const tub = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.6, 0.72), MAT.sts);
+        tub.position.y = 0.48; leesCartGroup.add(tub);
+        leesFillMesh = createLiquidBox(0.92, 0.48, 0.62, 0.22, MAT.grain);
+        leesCartGroup.add(leesFillMesh);
+        [[-0.38, -0.26], [0.38, -0.26], [-0.38, 0.26], [0.38, 0.26]].forEach(([wx, wz]) => {
+          const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.06, 12), MAT.stsDark);
+          wh.rotation.x = Math.PI / 2; wh.position.set(wx, 0.09, wz); leesCartGroup.add(wh);
+        });
+        leesCartGroup.position.set(-8.1, 0, -1.2);
+        registerEquip('CART_LEES', leesCartGroup, '맥아박 카트', {
+          liquidMesh: leesFillMesh,
+          shellMeshes: [{ mesh: tub, solidMat: MAT.sts, xrayMat: MAT.stsXray }]
+        });
+      }
+
+      // PHE_1, HWT_4T, PUMP_HWT
+      {
+        const g = new THREE.Group();
+        const fr = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.1, 0.5), MAT.blue);
+        fr.position.y = 0.55; g.add(fr);
+        const pl = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.9, 0.55), MAT.sts);
+        pl.position.y = 0.55; g.add(pl);
+        g.position.set(-8.2, 0, 3.0);
+        registerEquip('PHE_1', g, '2단 열교환기');
+      }
+      {
+        const g = new THREE.Group();
+        addLegs(g, 0.93, 0.55);
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.93, 0.93, 1.85, 32), MAT.sts);
+        body.position.y = 1.475; g.add(body);
+        const liq = createLiquidCylinder(0.85, 1.72, 0.6, MAT.hotWater.clone());
+        g.add(liq);
+        const top = new THREE.Mesh(new THREE.ConeGeometry(0.93, 0.35, 32), MAT.sts);
+        top.position.y = 2.575; g.add(top);
+        g.position.set(-6.1, 0, 3.0);
+        registerEquip('HWT_4T', g, '4000L 온수조', {
+          liquidMesh: liq,
+          shellMeshes: [{ mesh: body, solidMat: MAT.sts, xrayMat: MAT.stsXray }]
+        });
+      }
+      {
+        const g = new THREE.Group();
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.4, 14), MAT.blue);
+        m.rotation.z = Math.PI / 2; m.position.y = 0.22; g.add(m);
+        g.position.set(-4.8, 0, 3.0);
+        registerEquip('PUMP_HWT', g, '온수펌프');
+      }
+
+      // CIP_200 & PLC Cabinet
+      {
+        cipCartGroup = new THREE.Group();
+        const b = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.12, 0.65), MAT.stsDark);
+        b.position.y = 0.06; cipCartGroup.add(b);
+        const tk = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 1.0, 18), MAT.sts);
+        tk.position.y = 0.62; cipCartGroup.add(tk);
+        const liq = createLiquidCylinder(0.27, 0.9, 0.15, MAT.cipWater);
+        cipCartGroup.add(liq);
+        cipCartGroup.position.set(-5.8, 0, -3.2);
+        registerEquip('CIP_200', cipCartGroup, '200L CIP', {
+          liquidMesh: liq,
+          shellMeshes: [{ mesh: tk, solidMat: MAT.sts, xrayMat: MAT.stsXray }]
+        });
+      }
+      const plc = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.85, 1.15), MAT.sts);
+      plc.position.set(-0.3, 0.925, -0.7);
+      scene.add(plc);
+
+      // L-Shaped 4 Fermenters
+      [
+        { id:'FERM_1', lbl:'발효조 #1', x:-3.6, z:3.1 },
+        { id:'FERM_2', lbl:'발효조 #2', x:-1.9, z:3.1 },
+        { id:'FERM_3', lbl:'발효조 #3', x:-1.1, z:1.4 },
+        { id:'FERM_4', lbl:'발효조 #4', x:-1.1, z:-0.2 }
+      ].forEach(f => {
+        const g = new THREE.Group();
+        addLegs(g, 0.7, 0.48);
+        const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.08, 0.62, 24), MAT.sts);
+        cone.position.y = 0.79; g.add(cone);
+        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 1.15, 24), MAT.sts);
+        cyl.position.y = 1.675; g.add(cyl);
+        const liq = createLiquidCylinder(0.63, 1.08, 1.12, MAT.fermGold.clone());
+        g.add(liq);
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(0.74, 0.04, 10, 28),
+          new THREE.MeshBasicMaterial({ color: 0x64748b })
+        );
+        ring.rotation.x = Math.PI / 2; ring.position.y = 2.26; g.add(ring);
+        const top = new THREE.Mesh(new THREE.ConeGeometry(0.7, 0.24, 24), MAT.sts);
+        top.position.y = 2.37; g.add(top);
+        g.position.set(f.x, 0, f.z);
+        registerEquip(f.id, g, f.lbl, {
+          liquidMesh: liq, ringMesh: ring,
+          shellMeshes: [{ mesh: cyl, solidMat: MAT.sts, xrayMat: MAT.stsXray }]
+        });
+      });
+
+      // PUMP_CART
+      {
+        const g = new THREE.Group();
+        g.add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.42, 0.42), MAT.blue));
+        g.position.set(-2.5, 0.21, 1.1);
+        registerEquip('PUMP_CART', g, '카트펌프');
+      }
+
+      // === INSIDE RIGHT ROOM: 증류실 ===
+      buildDeck(0.954, 9.108, -3.7, -1.1, 1.35, MAT.galv, 'right');
+
+      function makeStill(id, lbl, x, z, potR, peakY, condX) {
+        const g = new THREE.Group();
+        const baseY = 1.35;
+        const pts = [
+          new THREE.Vector2(potR * 0.75, 0.22), new THREE.Vector2(potR, 0.56),
+          new THREE.Vector2(potR * 0.92, 0.85), new THREE.Vector2(potR * 0.5, 1.15),
+          new THREE.Vector2(potR * 0.32, 1.45), new THREE.Vector2(potR * 0.15, peakY - baseY)
+        ];
+        const pot = new THREE.Mesh(new THREE.LatheGeometry(pts, 28), MAT.copper);
+        pot.position.y = baseY; g.add(pot);
+        const liq = createLiquidCylinder(potR * 0.82, 0.65, baseY + 0.24, MAT.stillAmber.clone());
+        g.add(liq);
+        const dx = condX - x;
+        const arm = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0, peakY, 0), new THREE.Vector3(dx * 0.5, peakY - 0.12, 0), new THREE.Vector3(dx, peakY - 0.28, 0)
+        ]);
+        g.add(new THREE.Mesh(new THREE.TubeGeometry(arm, 16, 0.08, 12, false), MAT.copper));
+        const c1 = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.35, 24), MAT.sts);
+        c1.position.set(dx, baseY + 0.95, 0); g.add(c1);
+        const c2 = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.85, 16), MAT.copper);
+        c2.rotation.z = Math.PI / 2; c2.position.set(dx, baseY + 0.22, 0.4); g.add(c2);
+        g.position.set(x, 0, z);
+        registerEquip(id, g, lbl, {
+          liquidMesh: liq,
+          shellMeshes: [{ mesh: pot, solidMat: MAT.copper, xrayMat: MAT.copperXray }]
+        });
+      }
+      makeStill('STILL_WASH', '2000L 워시스틸', 2.4, -2.4, 0.9, 3.45, 4.15);
+      makeStill('STILL_SPIRIT', '1200L 스피릿스틸', 7.6, -2.4, 0.74, 3.20, 5.95);
+
+      // SAFE_1
+      {
+        const g = new THREE.Group();
+        const st = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.1, 0.9, 12), MAT.brass);
+        st.position.y = 1.8; g.add(st);
+        const bx = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.5, 0.4), MAT.brass);
+        bx.position.y = 2.45; g.add(bx);
+        const gl = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.42, 0.42), MAT.glass);
+        gl.position.y = 2.45; g.add(gl);
+        g.position.set(5.05, 0, -1.5);
+        registerEquip('SAFE_1', g, '스피릿 세이프');
+      }
+
+      // 3 Receivers
+      [
+        { id:'REC_LOW', lbl:'로우와인 1200L', x:2.8, r:0.44, l:1.3 },
+        { id:'REC_HT', lbl:'초·후류 900L', x:4.8, r:0.4, l:1.15 },
+        { id:'REC_HEARTS', lbl:'본류 900L', x:6.6, r:0.4, l:1.15 }
+      ].forEach(rc => {
+        const g = new THREE.Group();
+        const b = new THREE.Mesh(new THREE.CylinderGeometry(rc.r, rc.r, rc.l, 22), MAT.sts);
+        b.rotation.z = Math.PI / 2; b.position.y = rc.r + 0.22; g.add(b);
+        const liq = createLiquidBox(rc.l * 0.88, rc.r * 1.55, rc.r * 1.4, 0.24, MAT.spirit);
+        g.add(liq);
+        g.position.set(rc.x, 0, -0.5);
+        registerEquip(rc.id, g, rc.lbl, {
+          liquidMesh: liq,
+          shellMeshes: [{ mesh: b, solidMat: MAT.sts, xrayMat: MAT.stsXray }]
+        });
+      });
+
+      // Right Room Pumps
+      {
+        const g = new THREE.Group();
+        const m = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.35, 0.35), MAT.blue);
+        m.position.y = 0.2; g.add(m);
+        g.position.set(8.6, 0, -0.5);
+        registerEquip('PUMP_ALC', g, '알코올펌프');
+      }
+
+      // Existing 6 Storage Tanks (Right-Bottom Row)
+      {
+        const g = new THREE.Group();
+        const xs = [1.4, 3.3, 5.2, 7.1, 9.0, 10.9];
+        const shells = [];
+        xs.forEach(tx => {
+          const sg = new THREE.Group();
+          addLegs(sg, 0.65, 0.42);
+          const body = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 1.55, 20), MAT.sts);
+          body.position.y = 1.2; sg.add(body);
+          const top = new THREE.Mesh(new THREE.ConeGeometry(0.65, 0.22, 20), MAT.sts);
+          top.position.y = 2.08; sg.add(top);
+          sg.position.set(tx, 0, 2.9);
+          g.add(sg);
+          shells.push({ mesh: body, solidMat: MAT.sts, xrayMat: MAT.stsXray });
+        });
+        registerEquip('EX_TANK_1_6', g, '기존 저장/제성 탱크 (6기)', {
+          labelPos: { x: 6.1, y: 2.6, z: 2.9 },
+          shellMeshes: shells
+        });
+      }
+    }
+
+    function buildProcessPipes() {
+      // Silo -> Mill -> Mash Tun (Flexible Screw Conveyors 1 & 2)
+      addFlowPipe([[-13.2, 0.65, -3.1], [-11.6, 0.85, -3.15], [-10.1, 1.35, -3.2]], 0xfacc15, 0.045, 'grain', 5);
+      addFlowPipe([[-10.1, 0.45, -3.2], [-10.0, 1.8, -2.3], [-9.9, 2.65, -1.2]], 0xfacc15, 0.045, 'grain', 5);
+      // Dust Collector Ducts (Exterior DB3000-2 -> Mill & Mash Hopper)
+      addFlowPipe([[-12.7, 1.75, -1.0], [-11.5, 2.35, -1.5], [-10.1, 1.4, -3.1]], 0x94a3b8, 0.055, 'dust', 4);
+      addFlowPipe([[-12.7, 1.75, -1.0], [-11.5, 2.55, -1.1], [-9.9, 2.6, -1.2]], 0x94a3b8, 0.055, 'dust', 4);
+      // Hot Water Supply (HWT -> Mash Tun)
+      addFlowPipe([[-6.1, 0.6, 3.0], [-4.8, 0.3, 3.0], [-7.5, 2.9, 1.0], [-9.9, 2.6, -1.2]], 0xf97316, 0.038, 'hwt', 6);
+      // Wort Cooling & Transfer (Surge -> PHE -> Fermenters)
+      addFlowPipe([[-9.9, 0.6, 0.8], [-8.4, 0.3, 0.8], [-8.2, 0.8, 3.0], [-3.6, 2.5, 3.1], [-1.1, 2.5, 1.4]], 0xd97706, 0.038, 'wort', 7);
+      // Fermenter -> Wash Still (Flexible Cart Pump Line)
+      addFlowPipe([[-2.5, 0.45, 1.1], [-0.4, 0.5, -2.2], [2.4, 2.3, -2.4]], 0xa855f7, 0.038, 'wash', 6);
+      // Wash Still -> Low Wines -> Spirit Still -> Receivers
+      addFlowPipe([[4.15, 1.5, -2.0], [2.8, 0.9, -0.5]], 0xf59e0b, 0.032, 'wash', 4);
+      addFlowPipe([[5.95, 1.5, -2.0], [5.05, 2.4, -1.5], [6.6, 0.9, -0.5]], 0xfef08a, 0.032, 'spirit', 5);
+      // Exterior CU-150RT Cooling Tower -> Right Room 1st-stage Condensers
+      addFlowPipe([[-14.6, 0.4, 1.5], [-11.8, 3.25, -4.05], [4.15, 3.25, -4.05], [4.15, 2.9, -2.4], [5.95, 2.9, -2.4]], 0x38bdf8, 0.05, 'ct150', 9);
+    }
+
+    function buildAvatars3D() {
+      function makeAvatar(shirtHex, hatHex) {
+        const g = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.85, 14), new THREE.MeshStandardMaterial({ color: shirtHex, roughness: 0.6 }));
+        body.position.y = 0.82; g.add(body);
+        const legs = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.42, 12), MAT.stsDark);
+        legs.position.y = 0.21; g.add(legs);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 14, 14), new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.6 }));
+        head.position.y = 1.42; g.add(head);
+        const hat = new THREE.Mesh(new THREE.SphereGeometry(0.165, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), new THREE.MeshStandardMaterial({ color: hatHex, roughness: 0.35 }));
+        hat.position.y = 1.46; g.add(hat);
+        scene.add(g);
+        return g;
+      }
+      workerAvatar = makeAvatar(0x0284c7, 0x38bdf8);
+      workerAvatar.position.set(-6.5, 0, -0.8);
+      managerAvatar = makeAvatar(0xd97706, 0xfef08a);
+      managerAvatar.position.set(-1.5, 0, -1.6);
+    }
+
+    // =========================================================================
+    // 5. LIVE TELEMETRY CALCULATOR & 3D SYNC WITH SELECTED DAY & MINUTE
+    // =========================================================================
+    function computeLiveTelemetry(id, day, m) {
+      const s = state.sim;
+      const p = state.params;
+      const eq = state.equipment.find(e => e.ID === id) || { Work_Vol_L: 0, Power_kW: 0 };
+      const cap = Number(eq.Work_Vol_L) || 0;
+      const pIdx = Math.max(0, Math.min(day.profile.length - 1, Math.floor((m - 420) / 5)));
+      const pt = day.profile[pIdx] || { steam: 0, chiller: 0, ct: 0, hwtTemp: 70, hwtVol: 3500 };
+      const active = day.tasks.filter(tk => m >= tk.start && m <= tk.end);
+      const myTask = active.find(tk => tk.equipId === id);
+
+      const res = {
+        status: '대기', badgeCls: 'bg-slate-800 text-slate-300 border-slate-700',
+        val: 0, cap, unit: 'L', pct: 0, flowText: '0 L/min',
+        steam: 0, chiller: 0, ct: 0, kw: 0,
+        details: []
+      };
+
+      if (id === 'SILO_2T') {
+        res.unit = 'kg'; res.cap = 2000;
+        const millTk = day.tasks.find(tk => tk.equipId === 'MILL_1');
+        if (millTk && m >= millTk.start && m <= millTk.end) {
+          const prog = (m - millTk.start) / Math.max(1, millTk.end - millTk.start);
+          res.val = Math.round(1600 - s.maltKg * prog);
+          res.status = '투입 중'; res.badgeCls = 'bg-amber-500/20 text-amber-300 border-amber-500/40';
+          res.flowText = `-${Math.round((Number(p.milling_rate_kgh) || 1000) / 60)} kg/min`;
+        } else if (millTk && m > millTk.end) {
+          res.val = Math.max(200, 1600 - s.maltKg);
+        } else {
+          res.val = 1600;
+        }
+        res.details.push(['자동 계량 설정', `${s.maltKg} kg / 배치`], ['맥아 온도', `${state.utility.ambient_malt_temp_c} ℃`]);
+      } else if (id === 'MASH_1') {
+        const preTk = day.tasks.find(tk => tk.equipId === 'PUMP_HWT' && tk.title.includes('선주수'));
+        const millTk = day.tasks.find(tk => tk.equipId === 'MILL_1');
+        const holdTk = day.tasks.find(tk => tk.equipId === 'MASH_1' && tk.type === 'physics');
+        const lautTk = day.tasks.find(tk => tk.equipId === 'SURGE_1');
+        const leesTk = day.tasks.find(tk => tk.equipId === 'CART_LEES');
+        const cipTk = day.tasks.find(tk => tk.equipId === 'CIP_200' && tk.type === 'cip');
+
+        let tempC = 22, stage = '대기', remLees = 0;
+        if (preTk && m >= preTk.start && m <= preTk.end) {
+          const prog = (m - preTk.start) / Math.max(1, preTk.end - preTk.start);
+          res.val = Math.round(s.preFillWaterL * prog); res.flowText = `+${p.pump_rate_lpm} L/min`;
+          res.status = '투입 중'; res.badgeCls = 'bg-orange-500/20 text-orange-300 border-orange-500/40';
+          tempC = s.strikeTempC; stage = '1차 선주수';
+        } else if (millTk && m >= millTk.start && m <= millTk.end) {
+          const prog = (m - millTk.start) / Math.max(1, millTk.end - millTk.start);
+          res.val = Math.round(s.preFillWaterL + (s.mash1WaterL - s.preFillWaterL) * prog);
+          res.flowText = `+${p.pump_rate_lpm} L/min`; res.kw = 2.2;
+          res.status = '투입 중'; res.badgeCls = 'bg-orange-500/20 text-orange-300 border-orange-500/40';
+          tempC = +(s.strikeTempC - (s.strikeTempC - s.mash1TargetC) * prog).toFixed(1);
+          stage = '분쇄+온수 동시 투입'; remLees = Math.round(s.wetLeesKg * prog);
+        } else if (holdTk && m >= holdTk.start && m <= holdTk.end) {
+          res.val = Math.min(2000, s.mash1WaterL + Math.round(s.maltKg * 0.7));
+          res.status = '가열/유지'; res.badgeCls = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+          res.steam = 65; res.kw = 2.2; tempC = s.mash1TargetC; stage = `1차 당화 유지 (${s.mash1TargetC}℃)`; remLees = s.wetLeesKg;
+        } else if (lautTk && m >= lautTk.start && m <= lautTk.end) {
+          const prog = (m - lautTk.start) / Math.max(1, lautTk.end - lautTk.start);
+          res.val = Math.round(1800 * (1 - prog * 0.85)); res.flowText = `-${p.pump_rate_lpm} L/min`;
+          res.status = '당화·여과'; res.badgeCls = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+          tempC = +(s.mash1TargetC + prog * 18).toFixed(1); stage = prog < 0.5 ? '2차 스파징/여과' : '3차 당화/여과'; remLees = s.wetLeesKg;
+        } else if (leesTk && m >= leesTk.start && m <= leesTk.end) {
+          const prog = (m - leesTk.start) / Math.max(1, leesTk.end - leesTk.start);
+          res.val = Math.round(250 * (1 - prog)); res.status = '배출 중'; res.badgeCls = 'bg-amber-500/20 text-amber-300 border-amber-500/40';
+          tempC = 58; stage = '측면 맨홀 맥아박 배출'; remLees = Math.round(s.wetLeesKg * (1 - prog));
+        } else if (cipTk && m >= cipTk.start && m <= cipTk.end) {
+          res.val = 200; res.status = 'CIP 세척'; res.badgeCls = 'bg-sky-500/20 text-sky-300 border-sky-500/40';
+          tempC = 70; stage = '200L CIP 순환 세척';
+        } else if (day.isBlocked) {
+          res.status = '탱크막힘'; res.badgeCls = 'bg-rose-500/25 text-rose-300 border-rose-500/50'; stage = '빈 발효조 없음(대기)';
+        }
+        res.details.push(
+          ['실시간 온도', `${tempC} ℃ (1차 목표 ${s.mash1TargetC}℃)`],
+          ['현재 당화 단계', stage],
+          ['잔여 습윤 맥아박', `${remLees} kg`],
+          ['63℃ 열수지/선주수', `스트라이크 ${s.strikeTempC}℃ · 선주수 ${s.preFillWaterL}L`]
+        );
+      } else if (id === 'SURGE_1') {
+        const lautTk = day.tasks.find(tk => tk.equipId === 'SURGE_1');
+        const pheTk = day.tasks.find(tk => tk.equipId === 'PHE_1');
+        let tempC = 25;
+        if (lautTk && m >= lautTk.start && m <= lautTk.end) {
+          const prog = (m - lautTk.start) / Math.max(1, lautTk.end - lautTk.start);
+          res.val = Math.round(2000 * prog); res.flowText = `+${p.pump_rate_lpm} L/min`;
+          res.status = '투입 중'; res.badgeCls = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'; tempC = 76;
+        } else if (pheTk && m >= pheTk.start && m <= pheTk.end) {
+          const prog = (m - pheTk.start) / Math.max(1, pheTk.end - pheTk.start);
+          res.val = Math.round(2000 * (1 - prog)); res.flowText = `-${p.phe_cool_rate_lpm} L/min`;
+          res.status = '배출 중'; res.badgeCls = 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'; tempC = 74;
+        }
+        res.details.push(['맥즙 온도', `${tempC} ℃`], ['탱크 구조', '단층(무보온·무자켓)']);
+      } else if (id === 'HWT_4T') {
+        res.val = pt.hwtVol;
+        let mode = '대기/보온';
+        if (myTask) {
+          mode = myTask.title;
+          res.status = myTask.title.includes('보온') ? '보온 유지' : '가열/승온';
+          res.badgeCls = 'bg-orange-500/20 text-orange-300 border-orange-500/40';
+          res.steam = myTask.title.includes('보온') ? 35 : 150;
+        }
+        if (active.some(tk => tk.equipId === 'PUMP_HWT')) { res.flowText = `-${p.pump_rate_lpm} L/min`; mode = '당화수 공급 중'; }
+        else if (active.some(tk => tk.equipId === 'PHE_1')) { res.flowText = `+${p.phe_cool_rate_lpm} L/min`; mode = '열교환기 1단 열회수'; }
+        res.details.push(
+          ['실시간 수온', `${pt.hwtTemp} ℃`],
+          ['운전 모드', mode],
+          ['목표 온도 단계', `1차 ${s.strikeTempC}℃ → 2차 ${p.mash2_temp_c}℃ → 3차 ${p.mash3_temp_c}℃`],
+          ['3차 후 보온 설정', `${p.hwt_hold_temp_c} ℃ (80mm 보온)`]
+        );
+      } else if (id.startsWith('FERM_')) {
+        const fState = day.fermStartState.find(f => f.id === id) || { status: 'EMPTY', hoursElapsed: 0, batchNo: 0 };
+        const pheTk = day.tasks.find(tk => tk.equipId === 'PHE_1' && tk.targetFerm === id);
+        const xferTk = day.tasks.find(tk => tk.equipId === 'PUMP_CART' && tk.srcFerm === id);
+        const targetH = Number(p.ferm_hours) || 72;
+        const hrsToday = Math.max(0, (m - s.workStart) / 60);
+        let elapsed = fState.hoursElapsed + (fState.status !== 'EMPTY' ? hrsToday : 0);
+        let tempC = 20, nextPlan = '빈 탱크 (다음 당화 투입 대기)';
+
+        if (pheTk && m >= pheTk.start && m <= pheTk.end) {
+          const prog = (m - pheTk.start) / Math.max(1, pheTk.end - pheTk.start);
+          res.val = Math.round(2000 * prog); res.flowText = `+${p.phe_cool_rate_lpm} L/min`;
+          res.status = '투입 중'; res.badgeCls = 'bg-orange-500/20 text-orange-300 border-orange-500/40';
+          tempC = s.achievableWortC; nextPlan = '냉각 맥즙 투입 후 효모 접종';
+        } else if (xferTk && m >= xferTk.start && m <= xferTk.end) {
+          const prog = (m - xferTk.start) / Math.max(1, xferTk.end - xferTk.start);
+          res.val = Math.round(2000 * (1 - prog)); res.flowText = `-${p.pump_rate_lpm} L/min`;
+          res.status = '배출 중'; res.badgeCls = 'bg-purple-500/20 text-purple-300 border-purple-500/40';
+          tempC = 18; nextPlan = '2,000L 워시 스틸로 발효액 이송 중';
+        } else if (xferTk && m > xferTk.end) {
+          res.val = 0; res.status = '대기'; nextPlan = '1차 증류 투입 완료 (비워짐)';
+        } else if (pheTk && m > pheTk.end) {
+          res.val = 2000; elapsed = (m - pheTk.end) / 60;
+          res.status = '발효 중'; res.badgeCls = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+          res.chiller = 0.8; tempC = 24.5; nextPlan = `${targetH}h 발효 후 1차 워시 증류 예정`;
+        } else if (fState.status === 'FERMENTING') {
+          res.val = 2000; res.status = '발효 중'; res.badgeCls = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+          res.chiller = 0.8; tempC = 26.0;
+          const remDays = Math.max(1, Math.ceil((targetH - elapsed) / 24));
+          nextPlan = `약 Day ${day.dayNum + remDays} 1차 워시 증류 예정`;
+        } else if (fState.status === 'HOLD') {
+          res.val = 2000; res.status = '주말 홀딩'; res.badgeCls = 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40';
+          res.chiller = 0.3; tempC = 14.0;
+          nextPlan = '다음 영업일(월) 09:00 1차 증류 자동 순연';
+        } else if (fState.status === 'READY') {
+          res.val = 2000; res.status = '증류 대기'; res.badgeCls = 'bg-amber-500/20 text-amber-300 border-amber-500/40';
+          res.chiller = 0.3; tempC = 16.0; nextPlan = '1차 워시 스틸 대기열 (FIFO)';
+        }
+
+        const holdExtra = Math.max(0, +(elapsed - targetH).toFixed(1));
+        res.details.push(
+          ['투입 배치', fState.batchNo ? `Batch #${fState.batchNo}` : (pheTk ? '금일 신규 배치' : '-')],
+          ['발효 경과 / 목표', `${elapsed.toFixed(1)}h / ${targetH}h${holdExtra > 0 ? ` (홀딩 +${holdExtra}h)` : ''}`],
+          ['발효조 온도', `${tempC} ℃`],
+          ['다음 예정 공정', nextPlan]
+        );
+      } else if (id === 'STILL_WASH' || id === 'STILL_SPIRIT') {
+        const isWash = id === 'STILL_WASH';
+        const distTk = day.tasks.find(tk => tk.equipId === id && tk.type === 'distill');
+        const xferTk = isWash ? day.tasks.find(tk => tk.equipId === 'PUMP_CART' && tk.type === 'theory') : null;
+        let stage = '대기', abv = 0, condOutC = 20;
+        if (xferTk && m >= xferTk.start && m <= xferTk.end) {
+          const prog = (m - xferTk.start) / Math.max(1, xferTk.end - xferTk.start);
+          res.val = Math.round(cap * prog); res.flowText = `+${p.pump_rate_lpm} L/min`;
+          res.status = '투입 중'; res.badgeCls = 'bg-purple-500/20 text-purple-300 border-purple-500/40';
+          stage = '발효액 이송 중'; abv = 8.0;
+        } else if (distTk && m >= distTk.start && m <= distTk.end) {
+          const prog = (m - distTk.start) / Math.max(1, distTk.end - distTk.start);
+          res.val = Math.round(cap * (1 - prog * 0.32));
+          res.status = '증류 중'; res.badgeCls = 'bg-purple-500/25 text-purple-200 border-purple-400/50';
+          res.steam = isWash ? (prog < 0.2 ? 240 : 185) : (prog < 0.2 ? 155 : 120);
+          res.ct = prog > 0.12 ? (isWash ? 36 : 22) : 0;
+          res.chiller = prog > 0.12 ? (isWash ? 3.2 : 2.2) : 0;
+          condOutC = prog > 0.12 ? 20.5 : 22;
+          if (prog < 0.18) { stage = '스팀 승온 예열'; abv = isWash ? 8.0 : 25.0; }
+          else if (!isWash && prog < 0.28) { stage = '초류(Heads) 컷팅'; abv = +(78 - (prog - 0.18) * 40).toFixed(1); }
+          else if (!isWash && prog < 0.72) { stage = '본류(Hearts) 채취'; abv = +(74 - (prog - 0.28) * 32).toFixed(1); }
+          else if (!isWash) { stage = '후류(Tails) 컷팅'; abv = +(60 - (prog - 0.72) * 140).toFixed(1); }
+          else { stage = '1차 조류(Low Wines) 증류'; abv = +(52 - (prog - 0.18) * 48).toFixed(1); }
+          res.flowText = prog > 0.18 ? `-${isWash ? 1.8 : 1.1} L/min` : '0 L/min';
+        }
+        res.details.push(
+          ['현재 증류 단계', stage],
+          ['L-DENS 7400 도수', `${Math.max(0, abv)} % ABV`],
+          ['2단 콘덴서 출구온도', `${condOutC} ℃ (칠러 7℃)`]
+        );
+      } else if (id === 'REC_LOW' || id === 'REC_HT' || id === 'REC_HEARTS') {
+        const lowPer = Math.max(1, Number(p.low_wines_per_spirit) || 2);
+        if (id === 'REC_LOW') {
+          res.val = Math.min(cap, day.lowWinesEnd * 580);
+          res.status = day.lowWinesEnd >= lowPer ? '2차 증류 대기' : (day.lowWinesEnd > 0 ? '저장 중' : '대기');
+          res.details.push(['누적 조류 배치', `${day.lowWinesEnd} / ${lowPer} 배치`], ['추정 도수', '약 24~26 % ABV']);
+        } else if (id === 'REC_HEARTS') {
+          res.val = day.doSpirit ? 320 : 180;
+          res.status = day.doSpirit ? '본류 채취 중' : '저장 중';
+          res.details.push(['추정 도수 (New Make)', '약 68~70 % ABV'], ['최종 견적 용량', '900 L 확정']);
+        } else {
+          res.val = day.doSpirit ? 260 : 120;
+          res.status = day.doSpirit ? '초·후류 회수' : '저장 중';
+          res.details.push(['추정 도수', '초류 76% / 후류 35%'], ['최종 견적 용량', '900 L 확정']);
+        }
+      } else if (id === 'CART_LEES') {
+        res.unit = 'kg'; res.cap = Number(p.lees_cart_cap_kg) || 250;
+        const leesTk = day.tasks.find(tk => tk.equipId === 'CART_LEES');
+        let tripInfo = '대기 (당화 완료 후 가동)';
+        if (leesTk && m >= leesTk.start && m <= leesTk.end) {
+          const prog = (m - leesTk.start) / Math.max(1, leesTk.end - leesTk.start);
+          const trips = leesTk.leesTrips || 1;
+          const curTrip = Math.min(trips, Math.floor(prog * trips) + 1);
+          const sub = (prog * trips) % 1;
+          res.val = sub < 0.5 ? res.cap : 0;
+          res.status = '배출 중'; res.badgeCls = 'bg-amber-500/20 text-amber-300 border-amber-500/40';
+          tripInfo = `${curTrip} / ${trips}회 외부 반출 왕복 중`;
+        }
+        res.details.push(['습윤 맥아박 총량', `${s.wetLeesKg} kg`], ['왕복 진행 상태', tripInfo]);
+      } else if (id === 'CIP_200') {
+        res.val = myTask ? 180 : 120;
+        if (myTask) { res.status = 'CIP 세척'; res.badgeCls = 'bg-sky-500/20 text-sky-300 border-sky-500/40'; res.kw = 1.5; res.flowText = '50 L/min 순환'; }
+        res.details.push(['세척수 온도', myTask ? '70 ℃ (가열 순환)' : '25 ℃ 대기']);
+      } else if (id === 'CT_NEW_150') {
+        res.val = 5400;
+        if (pt.ct > 0) { res.status = '가동 중'; res.badgeCls = 'bg-blue-500/20 text-blue-300 border-blue-500/40'; res.ct = pt.ct; res.kw = 4.5; res.flowText = '순환 가동'; }
+        res.details.push(['6T 수조 수위', '5,400 / 6,000 L (90%)'], ['공급 수온(하절기)', `${state.utility.ct_supply_temp_c} ℃`], ['배치 위치', '당화조 왼편 외부 스키드']);
+      } else if (myTask) {
+        res.status = '가동 중'; res.badgeCls = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+        res.kw = Number(eq.Power_kW) || 0;
+        res.details.push(['현재 수행 공정', myTask.title]);
+      } else {
+        res.details.push(['현재 상태', '대기 중']);
+      }
+
+      res.pct = res.cap > 0 ? Math.max(0, Math.min(100, Math.round((res.val / res.cap) * 100))) : 0;
+      return res;
+    }
+
+    function updateTelemetryPanel(id, day, m) {
+      if (!id || !day) return;
+      const t = computeLiveTelemetry(id, day, m);
+      const eq = state.equipment.find(e => e.ID === id);
+      document.getElementById('tele-zone').textContent = eq ? `${eq.Zone} · ${eq.ID}` : id;
+      const badge = document.getElementById('tele-status-badge');
+      badge.textContent = t.status;
+      badge.className = `px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${t.badgeCls}`;
+
+      document.getElementById('tele-level-text').textContent = t.cap > 0
+        ? `${t.val.toLocaleString()} / ${t.cap.toLocaleString()} ${t.unit} (${t.pct}%)`
+        : '비저장 설비 (펌프/열교환/유틸)';
+      document.getElementById('tele-level-bar').style.width = `${t.pct}%`;
+      document.getElementById('tele-flow-rate').textContent = t.flowText;
+
+      document.getElementById('tele-u-steam').textContent = `${t.steam}`;
+      document.getElementById('tele-u-chiller').textContent = `${t.chiller}`;
+      document.getElementById('tele-u-ct').textContent = `${t.ct}`;
+      document.getElementById('tele-u-kw').textContent = `${t.kw}kW`;
+
+      document.getElementById('tele-custom-box').innerHTML = t.details
+        .map(([k, v]) => `<div class="flex items-center justify-between gap-2"><span class="text-slate-400 shrink-0">${k}</span><span class="text-slate-100 font-semibold text-right">${v}</span></div>`)
+        .join('');
+    }
+
+    function update3DFrame(dt) {
+      if (!state.sim) return;
+      const day = state.sim.days[state.selectedDayIdx];
+      if (!day) return;
+
+      if (state.isPlaying) {
+        state.curMin += dt * (state.speed / 60);
+        if (state.curMin > 1260) state.curMin = 420;
+        document.getElementById('time-scrubber').value = Math.round(state.curMin);
+      }
+
+      const m = state.curMin;
+      document.getElementById('hud-clock').textContent = fmtHHMM(m);
+
+      // Update Gantt playhead if present
+      const ph = document.getElementById('gantt-playhead');
+      if (ph) {
+        const pct = Math.max(0, Math.min(100, ((m - 420) / (1260 - 420)) * 100));
+        ph.style.left = `${pct}%`;
+      }
+
+      // Live Utility & HWT HUD pills from 5-min profile
+      const pIdx = Math.max(0, Math.min(day.profile.length - 1, Math.floor((m - 420) / 5)));
+      const pt = day.profile[pIdx];
+      if (pt) {
+        document.getElementById('pill-hwt').textContent = `온수조: ${pt.hwtTemp}℃ / ${pt.hwtVol}L`;
+        document.getElementById('pill-steam').textContent = `스팀: ${pt.steam} kg/h`;
+        document.getElementById('pill-chiller').textContent = `칠러: ${pt.chiller} RT`;
+        document.getElementById('pill-ct').textContent = `CT150: ${pt.ct} RT`;
+      }
+
+      const active = day.tasks.filter(tk => m >= tk.start && m <= tk.end);
+      const activeIds = new Set(active.map(tk => tk.equipId));
+
+      // Rotors
+      if (mashAgitator && (activeIds.has('MASH_1') || activeIds.has('MILL_1'))) {
+        mashAgitator.rotation.y += dt * 4.5;
+      }
+      if (ctFan && pt && pt.ct > 0) {
+        ctFan.rotation.y += dt * 8.0;
+      }
+
+      // Spent Grain Cart movement ONLY during CART_LEES task (strictly after 3rd mash)
+      const leesTk = active.find(tk => tk.equipId === 'CART_LEES');
+      if (leesCartGroup) {
+        if (leesTk) {
+          const prog = (m - leesTk.start) / Math.max(1, leesTk.end - leesTk.start);
+          const trips = leesTk.leesTrips || 1;
+          const phase = (prog * trips) % 1;
+          const outFactor = phase < 0.5 ? phase * 2 : (1 - phase) * 2;
+          const cx = THREE.MathUtils.lerp(-8.7, -12.8, outFactor);
+          const cz = THREE.MathUtils.lerp(-1.2, 3.2, outFactor);
+          leesCartGroup.position.set(cx, 0, cz);
+          if (leesFillMesh) leesFillMesh.scale.y = phase < 0.5 ? 0.95 : 0.05;
+        } else {
+          leesCartGroup.position.lerp(new THREE.Vector3(-8.1, 0, -1.2), 0.08);
+          if (leesFillMesh) leesFillMesh.scale.y = 0.02;
+        }
+        const o = eqMap.get('CART_LEES');
+        if (o) o.topPos.set(leesCartGroup.position.x, 1.05, leesCartGroup.position.z);
+      }
+
+      // CIP Cart positioning
+      if (cipCartGroup) {
+        const cipTarget = activeIds.has('CIP_200') ? new THREE.Vector3(-8.2, 0, -2.0) : new THREE.Vector3(-5.8, 0, -3.2);
+        cipCartGroup.position.lerp(cipTarget, 0.08);
+        const o = eqMap.get('CIP_200');
+        if (o) o.topPos.set(cipCartGroup.position.x, 1.35, cipCartGroup.position.z);
+      }
+
+      // Worker & Manager Avatars move to active manual task equipment
+      const wTask = active.find(tk => tk.role === 'worker');
+      const mTask = active.find(tk => tk.role === 'manager');
+      const wTarget = wTask && eqMap.get(wTask.equipId)
+        ? eqMap.get(wTask.equipId).footPos.clone().add(new THREE.Vector3(0.9, 0, 0.7))
+        : new THREE.Vector3(-6.5, 0, -0.8);
+      const mTarget = mTask && eqMap.get(mTask.equipId)
+        ? eqMap.get(mTask.equipId).footPos.clone().add(new THREE.Vector3(-0.8, 0, 0.8))
+        : new THREE.Vector3(-1.2, 0, -1.2);
+      if (mTask && mTask.equipId === 'SAFE_1') mTarget.set(5.05, 1.35, -1.05);
+      else mTarget.y = 0;
+      wTarget.y = 0;
+      if (workerAvatar) workerAvatar.position.lerp(wTarget, Math.min(1, dt * 4));
+      if (managerAvatar) managerAvatar.position.lerp(mTarget, Math.min(1, dt * 4));
+
+      // Flow Beads Activation
+      const activeFlows = {
+        grain: activeIds.has('MILL_1'),
+        dust: activeIds.has('DUST_1'),
+        hwt: activeIds.has('PUMP_HWT'),
+        wort: activeIds.has('PHE_1') || activeIds.has('SURGE_1'),
+        wash: activeIds.has('PUMP_CART') || activeIds.has('STILL_WASH'),
+        spirit: activeIds.has('STILL_SPIRIT'),
+        ct150: pt && pt.ct > 0
+      };
+      flowBeads.forEach(b => {
+        const on = !!activeFlows[b.key];
+        b.mesh.visible = on;
+        if (on) {
+          b.t = (b.t + dt * b.speed) % 1;
+          b.mesh.position.copy(b.curve.getPointAt(b.t));
+        }
+      });
+
+      // Fermenter Ring Colors & All Label Status Dots
+      eqMap.forEach((o, id) => {
+        if (id.startsWith('FERM_')) {
+          const tl = computeLiveTelemetry(id, day, m);
+          if (tl.status === '발효 중') {
+            o.dotEl.className = 'dot dot-run';
+            if (o.ringMesh) o.ringMesh.material.color.setHex(0x10b981);
+          } else if (tl.status === '주말 홀딩') {
+            o.dotEl.className = 'dot dot-hold';
+            if (o.ringMesh) o.ringMesh.material.color.setHex(0x06b6d4);
+          } else if (tl.status === '증류 대기') {
+            o.dotEl.className = 'dot dot-ready';
+            if (o.ringMesh) o.ringMesh.material.color.setHex(0xf59e0b);
+          } else if (tl.status === '투입 중' || tl.status === '배출 중') {
+            o.dotEl.className = 'dot dot-cip';
+            if (o.ringMesh) o.ringMesh.material.color.setHex(0x38bdf8);
+          } else {
+            o.dotEl.className = 'dot dot-idle';
+            if (o.ringMesh) o.ringMesh.material.color.setHex(0x64748b);
+          }
+        } else if (id === 'MASH_1' && day.isBlocked) {
+          o.dotEl.className = 'dot dot-block';
+        } else if (id === 'CIP_200' && activeIds.has('CIP_200')) {
+          o.dotEl.className = 'dot dot-cip';
+        } else if (activeIds.has(id) || (id === 'CT_NEW_150' && pt && pt.ct > 0)) {
+          o.dotEl.className = 'dot dot-run';
+        } else {
+          o.dotEl.className = 'dot dot-idle';
+        }
+      });
+
+      // Sync all 3D internal liquid meshes with live telemetry
+      ['SILO_2T', 'MASH_1', 'SURGE_1', 'HWT_4T', 'FERM_1', 'FERM_2', 'FERM_3', 'FERM_4',
+       'STILL_WASH', 'STILL_SPIRIT', 'REC_LOW', 'REC_HT', 'REC_HEARTS', 'CIP_200', 'CT_NEW_150'].forEach(tid => {
+        const o = eqMap.get(tid);
+        if (!o || !o.liquidMesh) return;
+        const tl = computeLiveTelemetry(tid, day, m);
+        o.liquidMesh.scale.y = Math.max(0.015, tl.pct / 100);
+        if (tid === 'HWT_4T' && pt) {
+          const hotRatio = Math.max(0, Math.min(1, (pt.hwtTemp - 40) / 50));
+          o.liquidMesh.material.color.setRGB(0.96, 0.55 - hotRatio * 0.32, 0.12);
+        }
+      });
+
+      // Refresh Live Telemetry Inspector Card (throttled ~150ms)
+      const nowMs = performance.now();
+      if (state.selectedEquipId && nowMs - lastTeleUiTs > 150) {
+        lastTeleUiTs = nowMs;
+        updateTelemetryPanel(state.selectedEquipId, day, m);
+      }
+
+      // Pulse Selection Ring
+      if (selectionRing && selectionRing.visible) {
+        const baseR = selectionRing.userData.baseR || 1;
+        const pulse = 1 + Math.sin(nowMs * 0.006) * 0.06;
+        selectionRing.scale.set(baseR * pulse, baseR * pulse, 1);
+      }
+    }
+
+    // =========================================================================
+    // 6. GOOGLE SHEETS BI-DIRECTIONAL SYNC (APPS SCRIPT v2.1)
+    // =========================================================================
+    async function loadFromSheet(url) {
+      const clean = (url || '').trim();
+      if (!clean) return;
+      const pill = document.getElementById('sync-status-pill');
+      pill.textContent = '● 동기화 중...';
+      try {
+        const res = await fetch(clean, { method: 'GET' });
+        const json = await res.json();
+        if (!json.ok) throw new Error(json.error || '응답 오류');
+
+        if (Array.isArray(json.equipment) && json.equipment.length) state.equipment = json.equipment;
+        if (Array.isArray(json.utility) && json.utility.length) state.utilityList = json.utility;
+        if (Array.isArray(json.params) && json.params.length) state.paramsList = json.params;
+        if (Array.isArray(json.checklist) && json.checklist.length) state.checklist = json.checklist;
+        if (Array.isArray(json.logs)) state.logs = json.logs;
+
+        rebuildMaps();
+        state.gasUrl = clean;
+        state.isConnected = true;
+        localStorage.setItem('distillery_gas_url_v2', clean);
+        pill.textContent = '● 구글시트 연동됨';
+        pill.className = 'hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+
+        renderSidebarInputs();
+        renderSpecList();
+        renderChecklist();
+        runSimulation();
+        showToast('✅ 구글시트 5개 탭 데이터를 성공적으로 불러왔습니다.', 'ok');
+      } catch (err) {
+        pill.textContent = '● 연동 실패(로컬)';
+        showToast(`구글시트 연동 오류: ${err.message}`, 'err');
+      }
+    }
+
+    async function postToSheet(payload, successMsg) {
+      if (!state.gasUrl) {
+        showToast('먼저 상단 [구글시트 연동]에서 웹 앱 URL을 연결해 주세요.', 'err');
+        return false;
+      }
+      try {
+        const res = await fetch(state.gasUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        const json = await res.json();
+        if (!json.ok) throw new Error(json.error || '저장 실패');
+        showToast(`✅ ${successMsg || json.message}`, 'ok');
+        return true;
+      } catch (err) {
+        showToast(`시트 저장 오류: ${err.message}`, 'err');
+        return false;
+      }
+    }
+
+    // =========================================================================
+    // 7. UI RENDERERS (CALENDAR, GANTT, CHARTS, SIDEBAR, REPORT)
+    // =========================================================================
+    function renderAllUI() {
+      if (!state.sim) return;
+      const day = state.sim.days[state.selectedDayIdx];
+      document.getElementById('hud-day-badge').textContent = `Day ${day.dayNum} (${day.weekNum}주차 ${day.dowKo}${day.isWeekend ? '·휴무' : ''})`;
+      document.getElementById('bottom-summary-strip').innerHTML = `
+        <span>종합판정: <strong class="${state.sim.overallVerdict === 'PASS' ? 'text-emerald-400' : (state.sim.overallVerdict === '주의' ? 'text-amber-400' : 'text-rose-400')}">${state.sim.overallVerdict}</strong></span>
+        <span>당화 ${state.sim.totalMashBatches} · 1차 ${state.sim.totalWashBatches} · 2차 ${state.sim.totalSpiritBatches}</span>
+        <span>최대연장 <strong class="font-mono-num text-amber-300">+${state.sim.maxOvertimeVal}분</strong></span>
+      `;
+      renderCalendar();
+      renderGantt();
+      renderUtilityCharts();
+      renderUtilityVerdictCards();
+      if (state.selectedEquipId) {
+        updateTelemetryPanel(state.selectedEquipId, day, state.curMin);
+      }
+    }
+
+    function renderCalendar() {
+      const grid = document.getElementById('calendar-grid');
+      grid.innerHTML = '';
+      state.sim.days.forEach(d => {
+        const selected = d.dayIdx === state.selectedDayIdx;
+        const card = document.createElement('button');
+        card.className = `text-left p-1.5 rounded-lg border transition flex flex-col gap-1 ${
+          selected ? 'bg-sky-500/20 border-sky-400 ring-1 ring-sky-400/60'
+            : (d.isWeekend ? 'bg-slate-900/40 border-slate-800/70 hover:border-slate-600' : 'bg-slate-900/90 border-slate-800 hover:border-slate-600')
+        }`;
+
+        const tags = [];
+        if (d.doMash) tags.push('<span class="px-1 rounded bg-orange-500/25 text-orange-300 text-[9px] font-bold">당화</span>');
+        if (d.doWash) tags.push('<span class="px-1 rounded bg-purple-500/25 text-purple-300 text-[9px] font-bold">1차증류</span>');
+        if (d.doSpirit) tags.push('<span class="px-1 rounded bg-amber-500/25 text-amber-300 text-[9px] font-bold">2차증류</span>');
+        if (d.isBlocked) tags.push('<span class="px-1 rounded bg-rose-600 text-white text-[9px] font-bold">막힘!</span>');
+        if (d.isWeekend) tags.push('<span class="px-1 rounded bg-slate-800 text-slate-400 text-[9px]">휴무</span>');
+
+        const fermDots = d.fermEndState.map(f => {
+          const c = f.status === 'FERMENTING' ? 'bg-emerald-400' : (f.status === 'HOLD' ? 'bg-cyan-400' : (f.status === 'READY' ? 'bg-amber-400' : 'bg-slate-700'));
+          return `<span class="w-2 h-2 rounded-full ${c}" title="${f.name}: ${f.status}"></span>`;
+        }).join('');
+
+        card.innerHTML = `
+          <div class="flex items-center justify-between w-full">
+            <span class="font-mono-num text-[10px] font-bold ${selected ? 'text-white' : 'text-slate-300'}">D${d.dayNum}</span>
+            ${d.overtimeMin > 0 ? `<span class="font-mono-num text-[9px] text-amber-400">+${d.overtimeMin}m</span>` : ''}
+          </div>
+          <div class="flex flex-wrap gap-0.5 min-h-[15px]">${tags.join('')}</div>
+          <div class="flex items-center justify-between w-full pt-0.5 border-t border-slate-800/80">
+            <div class="flex items-center gap-0.5">${fermDots}</div>
+            <span class="font-mono-num text-[8.5px] text-slate-500">${d.daySteamPeak}kg</span>
+          </div>
+        `;
+        card.addEventListener('click', () => {
+          state.selectedDayIdx = d.dayIdx;
+          state.curMin = state.sim.workStart;
+          document.getElementById('time-scrubber').value = state.curMin;
+          renderAllUI();
+        });
+        grid.appendChild(card);
+      });
+    }
+
+    function renderGantt() {
+      const day = state.sim.days[state.selectedDayIdx];
+      const info = document.getElementById('gantt-header-info');
+      const box = document.getElementById('gantt-container');
+
+      info.innerHTML = `
+        <div class="flex items-center gap-2">
+          <span class="font-bold text-white">Day ${day.dayNum} (${day.weekNum}주차 ${day.dowKo})</span>
+          <span class="text-slate-400">근무 ${state.params.work_start}~${state.params.work_end} · 점심 ${state.params.lunch_start}~${state.params.lunch_end}</span>
+        </div>
+        <div class="flex items-center gap-2 font-mono-num text-[10.5px]">
+          <span class="text-slate-300">작업 종료: <strong class="text-white">${fmtHHMM(day.maxHumanEnd)}</strong></span>
+          <span class="${day.overtimeMin > 0 ? 'text-rose-400 font-bold' : 'text-emerald-400'}">${day.overtimeMin > 0 ? `연장 +${day.overtimeMin}분` : '정시 완료'}</span>
+        </div>
+      `;
+
+      const lanes = ['설비/공정', '작업자(1명)', '관리자(1명)'];
+      const minStart = 420, minEnd = 1260, span = minEnd - minStart;
+      const toPct = (m) => Math.max(0, Math.min(100, ((m - minStart) / span) * 100));
+
+      const colorFor = (tk) => {
+        if (tk.equipId === 'CART_LEES') return 'bg-amber-600 border-amber-400';
+        if (tk.type === 'cip') return 'bg-sky-600 border-sky-400';
+        if (tk.type === 'distill') return 'bg-purple-600 border-purple-400';
+        if (tk.type === 'hwt') return 'bg-orange-600/80 border-orange-400';
+        if (tk.type === 'ct') return 'bg-blue-700/80 border-blue-400';
+        if (tk.role === 'worker') return 'bg-sky-700 border-sky-400';
+        if (tk.role === 'manager') return 'bg-amber-700 border-amber-400';
+        return 'bg-emerald-700 border-emerald-400';
+      };
+
+      const hoursHeader = [7, 9, 11, 13, 15, 17, 19, 21].map(h =>
+        `<span style="left:${toPct(h * 60)}%" class="absolute -translate-x-1/2 text-[9px] font-mono-num text-slate-500">${String(h).padStart(2, '0')}:00</span>`
+      ).join('');
+
+      const workStartPct = toPct(state.sim.workStart);
+      const workEndPct = toPct(state.sim.workEnd);
+      const lunchStartPct = toPct(state.sim.lunchStart);
+      const lunchWidthPct = toPct(state.sim.lunchEnd) - lunchStartPct;
+
+      const laneRows = lanes.map(ln => {
+        const lTasks = day.tasks.filter(t => t.lane === ln);
+        const bars = lTasks.map(tk => {
+          const left = toPct(tk.start);
+          const width = Math.max(1.2, toPct(tk.end) - left);
+          return `<div style="left:${left}%;width:${width}%;" title="${tk.title} (${fmtHHMM(tk.start)}~${fmtHHMM(tk.end)})"
+            class="absolute top-1 bottom-1 rounded px-1 border text-[9.5px] font-semibold text-white truncate flex items-center cursor-pointer ${colorFor(tk)}"
+            data-eq="${tk.equipId}">${tk.title}</div>`;
+        }).join('');
+        return `
+          <div class="flex items-center border-b border-slate-800/90">
+            <div class="w-24 shrink-0 text-[10.5px] font-semibold text-slate-300 pr-2 py-2">${ln}</div>
+            <div class="flex-1 relative h-9 bg-slate-900/70 overflow-hidden">
+              <div style="left:${lunchStartPct}%;width:${lunchWidthPct}%;" class="absolute inset-y-0 bg-slate-700/25 pointer-events-none" title="점심시간"></div>
+              <div style="left:${workStartPct}%" class="absolute inset-y-0 w-px bg-emerald-500/50 pointer-events-none"></div>
+              <div style="left:${workEndPct}%" class="absolute inset-y-0 w-px bg-rose-500/70 pointer-events-none"></div>
+              ${bars}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      box.innerHTML = `
+        <div class="flex items-center mb-1">
+          <div class="w-24 shrink-0"></div>
+          <div class="flex-1 relative h-4">${hoursHeader}</div>
+        </div>
+        <div class="relative border-t border-slate-800">
+          ${laneRows}
+          <div class="flex pointer-events-none absolute inset-0">
+            <div class="w-24 shrink-0"></div>
+            <div class="flex-1 relative">
+              <div id="gantt-playhead" style="left:${toPct(state.curMin)}%" class="absolute inset-y-0 w-0.5 bg-cyan-400 shadow-[0_0_8px_#22d3ee]"></div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      box.querySelectorAll('[data-eq]').forEach(el => {
+        el.addEventListener('click', () => selectEquipment(el.dataset.eq, true));
+      });
+    }
+
+    function renderUtilityCharts() {
+      if (!state.sim) return;
+      const day = state.sim.days[state.selectedDayIdx];
+      document.getElementById('chart-util-note').textContent = `스팀피크 ${day.daySteamPeak}kg/h · 칠러 ${day.dayChillerPeak}RT · CT ${day.dayCtPeak}RT`;
+      document.getElementById('chart-hwt-note').textContent = `1차 스트라이크 ${state.sim.strikeTempC}℃ · 보온 ${state.params.hwt_hold_temp_c}℃`;
+
+      const c1 = document.getElementById('canvas-util');
+      if (c1 && c1.clientWidth > 10 && c1.clientHeight > 10) {
+        c1.width = c1.clientWidth * 2; c1.height = c1.clientHeight * 2;
+        const ctx = c1.getContext('2d');
+        ctx.scale(2, 2);
+        const W = c1.clientWidth, H = c1.clientHeight, pad = 22;
+        ctx.clearRect(0, 0, W, H);
+
+        const limitY = pad + (H - pad * 2) * 0.2;
+        ctx.strokeStyle = 'rgba(244,63,94,0.5)'; ctx.setLineDash([4, 4]);
+        ctx.beginPath(); ctx.moveTo(pad, limitY); ctx.lineTo(W - 8, limitY); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#fda4af'; ctx.font = '9px Noto Sans KR';
+        ctx.fillText('100% 한계선', pad + 4, limitY - 4);
+
+        const drawLine = (getter, maxVal, color) => {
+          ctx.strokeStyle = color; ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          day.profile.forEach((pt, idx) => {
+            const x = pad + (idx / Math.max(1, day.profile.length - 1)) * (W - pad - 8);
+            const ratio = Math.min(1.25, getter(pt) / Math.max(1, maxVal));
+            const y = (H - pad) - (ratio / 1.25) * (H - pad * 2);
+            if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          });
+          ctx.stroke();
+        };
+        drawLine(pt => pt.steam, state.sim.pipe50ALimitKgh, '#fb7185');
+        drawLine(pt => pt.chiller, state.sim.chillerAvailRt, '#22d3ee');
+        drawLine(pt => pt.ct, state.sim.ctAvailRt, '#60a5fa');
+
+        ctx.fillStyle = '#94a3b8'; ctx.font = '9px JetBrains Mono';
+        ctx.fillText('07:00', pad, H - 6); ctx.fillText('14:00', W / 2 - 12, H - 6); ctx.fillText('21:00', W - 36, H - 6);
+      }
+
+      const c2 = document.getElementById('canvas-hwt');
+      if (c2 && c2.clientWidth > 10 && c2.clientHeight > 10) {
+        c2.width = c2.clientWidth * 2; c2.height = c2.clientHeight * 2;
+        const ctx = c2.getContext('2d');
+        ctx.scale(2, 2);
+        const W = c2.clientWidth, H = c2.clientHeight, pad = 22;
+        ctx.clearRect(0, 0, W, H);
+
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.18)';
+        ctx.beginPath();
+        day.profile.forEach((pt, idx) => {
+          const x = pad + (idx / Math.max(1, day.profile.length - 1)) * (W - pad - 8);
+          const y = (H - pad) - (pt.hwtVol / 4000) * (H - pad * 2);
+          if (idx === 0) { ctx.moveTo(x, H - pad); ctx.lineTo(x, y); } else ctx.lineTo(x, y);
+        });
+        ctx.lineTo(W - 8, H - pad); ctx.closePath(); ctx.fill();
+
+        ctx.strokeStyle = '#fb923c'; ctx.lineWidth = 2;
+        ctx.beginPath();
+        day.profile.forEach((pt, idx) => {
+          const x = pad + (idx / Math.max(1, day.profile.length - 1)) * (W - pad - 8);
+          const y = (H - pad) - ((pt.hwtTemp - 20) / 80) * (H - pad * 2);
+          if (idx === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        ctx.fillStyle = '#fdba74'; ctx.font = '9px Noto Sans KR';
+        ctx.fillText('주황선: 온도(℃) / 파랑영역: 수위(L)', pad + 4, 14);
+        ctx.fillStyle = '#94a3b8'; ctx.font = '9px JetBrains Mono';
+        ctx.fillText('07:00', pad, H - 6); ctx.fillText('14:00', W / 2 - 12, H - 6); ctx.fillText('21:00', W - 36, H - 6);
+      }
+    }
+
+    function renderUtilityVerdictCards() {
+      const s = state.sim;
+      const badge = (v) => v === 'PASS'
+        ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold text-[10px]">PASS</span>`
+        : (v === '주의'
+          ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold text-[10px]">주의</span>`
+          : `<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 font-bold text-[10px]">용량부족</span>`);
+
+      document.getElementById('util-verdict-cards').innerHTML = `
+        <div class="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 space-y-1">
+          <div class="flex justify-between items-center"><span class="font-bold text-orange-300">1. 1차 당화 ${s.mash1TargetC}℃ &amp; 펌프 동기화</span>${badge(s.mash63Verdict)}</div>
+          <div class="text-[10.5px] text-slate-300">분쇄 ${s.millingMin}분 중 온수펌프 최대 ${s.maxSyncWaterL}L 공급 → ${s.preFillWaterL > 0 ? `<strong class="text-amber-300">선주수 ${s.preFillWaterL}L(${s.preFillMin}분) 필요</strong>` : '동시 투입 가능'}</div>
+          <div class="text-[10.5px] text-slate-400">필요 온수조 스트라이크 온도: <strong class="text-white">${s.strikeTempC}℃</strong> (맥아 ${state.utility.ambient_malt_temp_c}℃ 기준)</div>
+        </div>
+        <div class="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 space-y-1">
+          <div class="flex justify-between items-center"><span class="font-bold text-rose-300">2. 보일러(1.5T×3) &amp; 50A 배관</span>${badge(s.steamVerdict)}</div>
+          <div class="text-[10.5px] text-slate-300">최악 피크 <strong class="font-mono-num text-white">${s.globalSteamPeak} kg/h</strong> (보일러 여유 ${s.boilerAvailKgh}kg/h · ${s.boilerRatio}%)</div>
+          <div class="text-[10.5px] text-slate-400">50A 주관(${s.supplyBar}bar) 한계 ${s.pipe50ALimitKgh}kg/h (${s.pipeRatio}%) — 40A 직전 감압 필수</div>
+        </div>
+        <div class="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 space-y-1">
+          <div class="flex justify-between items-center"><span class="font-bold text-cyan-300">3. 기존 칠러 (30HP / ${state.utility.chiller_rt}RT)</span>${badge(s.chillerVerdict)}</div>
+          <div class="text-[10.5px] text-slate-300">최악 피크 <strong class="font-mono-num text-white">${s.globalChillerPeak} RT</strong> / 가용 ${s.chillerAvailRt} RT (${s.chillerRatio}%)</div>
+        </div>
+        <div class="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 space-y-1">
+          <div class="flex justify-between items-center"><span class="font-bold text-blue-300">4. 교체 쿨링타워 (CU-150RT)</span>${badge(s.ctVerdict)}</div>
+          <div class="text-[10.5px] text-slate-300">최악 피크 <strong class="font-mono-num text-white">${s.globalCtPeak} RT</strong> / 가용 ${s.ctAvailRt} RT (${s.ctRatio}%)</div>
+        </div>
+        <div class="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 space-y-1">
+          <div class="flex justify-between items-center"><span class="font-bold text-emerald-300">5. 지하수 2단 열교환기(8+8㎡)</span>${badge(s.pheVerdict)}</div>
+          <div class="text-[10.5px] text-slate-300">도달 맥즙온도 <strong class="text-white">${s.achievableWortC}℃</strong> (목표 ${s.wortTargetC}℃) ${s.needsChillerWortBackup ? `→ 칠러 백업 +${s.wortBackupChillerRt}RT 반영` : '→ 지하수 단독 냉각 가능'}</div>
+        </div>
+      `;
+    }
+
+    function renderSidebarInputs() {
+      const p = state.params;
+      document.getElementById('inp-start-cold').value = String(p.start_cold);
+      document.getElementById('inp-sim-days').value = String(p.sim_days);
+      document.getElementById('inp-work-start').value = p.work_start || '09:00';
+      document.getElementById('inp-work-end').value = p.work_end || '18:00';
+      document.getElementById('inp-lunch-start').value = p.lunch_start || '12:00';
+      document.getElementById('inp-lunch-end').value = p.lunch_end || '13:00';
+      document.getElementById('inp-worker-cnt').value = p.worker_count || 1;
+      document.getElementById('inp-mgr-cnt').value = p.manager_count || 1;
+      document.getElementById('inp-mgr-assist').checked = Number(p.manager_assist) === 1;
+
+      const daySet = new Set(String(p.mash_days || 'MON,TUE').split(',').map(s => s.trim().toUpperCase()));
+      document.querySelectorAll('.mash-day-chk').forEach(chk => { chk.checked = daySet.has(chk.value); });
+
+      const mashGrid = document.getElementById('mash-params-grid');
+      const manGrid = document.getElementById('manual-params-grid');
+      mashGrid.innerHTML = ''; manGrid.innerHTML = '';
+
+      state.paramsList.forEach(item => {
+        const html = `<div>
+          <label class="block text-[10px] text-slate-400 truncate" title="${item.Label}">${item.Label} (${item.Unit})</label>
+          <input data-pkey="${item.Param_Key}" type="number" step="any" value="${item.Value}"
+            class="dyn-param w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-100 font-mono-num text-[11px]" />
+        </div>`;
+        if (item.Category === '당화/온수열수지') mashGrid.insertAdjacentHTML('beforeend', html);
+        else if (['작업자수동', '관리자수동'].includes(item.Category) || ['lees_cart_cap_kg', 'wet_lees_ratio'].includes(item.Param_Key)) {
+          manGrid.insertAdjacentHTML('beforeend', html);
+        }
+      });
+
+      const utilGrid = document.getElementById('util-inputs-grid');
+      utilGrid.innerHTML = '';
+      state.utilityList.forEach(item => {
+        utilGrid.insertAdjacentHTML('beforeend', `<div>
+          <label class="block text-[10px] text-slate-400 truncate" title="${item.Label}">${item.Label} (${item.Unit})</label>
+          <input data-ukey="${item.Util_Key}" type="number" step="any" value="${item.Value}"
+            class="dyn-util w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-100 font-mono-num text-[11px]" />
+        </div>`);
+      });
+
+      document.querySelectorAll('.dyn-param').forEach(inp => {
+        inp.addEventListener('input', () => {
+          const k = inp.dataset.pkey;
+          state.params[k] = Number(inp.value) || 0;
+          const obj = state.paramsList.find(x => x.Param_Key === k);
+          if (obj) obj.Value = state.params[k];
+          runSimulation();
+        });
+      });
+
+      document.querySelectorAll('.dyn-util').forEach(inp => {
+        inp.addEventListener('input', () => {
+          const k = inp.dataset.ukey;
+          state.utility[k] = Number(inp.value) || 0;
+          const obj = state.utilityList.find(x => x.Util_Key === k);
+          if (obj) obj.Value = state.utility[k];
+          runSimulation();
+        });
+      });
+    }
+
+    function renderSpecList(q = '') {
+      const box = document.getElementById('spec-list');
+      const kw = q.trim().toLowerCase();
+      box.innerHTML = '';
+      state.equipment
+        .filter(e => !kw || `${e.ID} ${e.Name} ${e.Zone}`.toLowerCase().includes(kw))
+        .forEach(e => {
+          const btn = document.createElement('button');
+          btn.className = 'w-full text-left px-2 py-1.5 rounded bg-slate-950/70 hover:bg-slate-800 border border-slate-800 flex items-center justify-between gap-2';
+          btn.innerHTML = `<div class="truncate"><div class="text-[11px] font-semibold text-slate-100 truncate">${e.Name}</div><div class="text-[9.5px] text-slate-400">${e.Zone} · ${e.ID}</div></div>
+            <span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-800 text-sky-300 shrink-0">${e.Status}</span>`;
+          btn.addEventListener('click', () => selectEquipment(e.ID, true));
+          box.appendChild(btn);
+        });
+    }
+
+    function renderChecklist() {
+      const box = document.getElementById('checklist-box');
+      box.innerHTML = '';
+      const opts = ['미확인', '확인중', '확정완료', '추가발주필요'];
+      state.checklist.forEach(item => {
+        const targetId = CHECKLIST_TARGET[item.Check_ID] || 'MASH_1';
+        const div = document.createElement('div');
+        div.className = 'p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 space-y-1.5';
+        div.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-bold text-amber-400">${item.Check_ID} · ${item.Category}</span>
+            <button class="btn-focus px-2 py-0.5 rounded bg-sky-600/30 hover:bg-sky-600/50 text-sky-200 text-[10px]">3D 이동</button>
+          </div>
+          <div class="font-bold text-slate-100 text-[11.5px]">${item.Issue_Title}</div>
+          <div class="text-[10px] text-slate-400">${item.Check_Point}</div>
+          <div class="flex items-center gap-1 pt-0.5">
+            <select class="chk-st px-1.5 py-1 rounded bg-slate-900 border border-slate-700 text-[10px] text-slate-100">
+              ${opts.map(o => `<option value="${o}" ${item.Status === o ? 'selected' : ''}>${o}</option>`).join('')}
+            </select>
+            <input type="text" class="chk-mm flex-1 px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[10px] text-slate-100" value="${item.Owner_Memo || ''}" placeholder="메모..." />
+            <button class="btn-save-chk px-2 py-1 rounded bg-emerald-700 hover:bg-emerald-600 text-white text-[10px] font-semibold">시트반영</button>
+          </div>
+        `;
+        div.querySelector('.btn-focus').addEventListener('click', () => selectEquipment(targetId, true));
+        div.querySelector('.btn-save-chk').addEventListener('click', async () => {
+          item.Status = div.querySelector('.chk-st').value;
+          item.Owner_Memo = div.querySelector('.chk-mm').value;
+          await postToSheet({ action: 'update_checklist', checkId: item.Check_ID, status: item.Status, memo: item.Owner_Memo }, `${item.Check_ID} 점검표 반영 완료`);
+        });
+        box.appendChild(div);
+      });
+    }
+
+    function buildReportHTML() {
+      const s = state.sim;
+      const nowStr = new Date().toLocaleString('ko-KR');
+      return `
+        <div style="border-bottom:2px solid #0f172a;padding-bottom:8px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:flex-end;">
+          <div>
+            <h1 style="font-size:18px;font-weight:800;margin:0;color:#0f172a;">2,000L 위스키 증류소 유틸리티 적정성 및 공정 검증 보고서</h1>
+            <p style="font-size:11px;color:#475569;margin:3px 0 0;">종합 판정: <strong>${s.overallVerdict}</strong> · 시뮬레이션 기간 ${s.simDays}일 (${state.params.mash_days})</p>
+          </div>
+          <div style="font-size:10px;color:#64748b;text-align:right;">생성일시: ${nowStr}<br/>Digital Twin v2.2</div>
+        </div>
+
+        <h3 style="font-size:13px;font-weight:700;margin:10px 0 4px;">1. 운영 조건 및 1차 당화 63℃ 열수지·동기화 판정</h3>
+        <table style="width:100%;border-collapse:collapse;margin-bottom:12px;">
+          <tr><th style="border:1px solid #cbd5e1;padding:5px;background:#f1f5f9;">당화 요일 / 근무</th><td style="border:1px solid #cbd5e1;padding:5px;">${state.params.mash_days} (토·일 휴무 순연) / ${state.params.work_start}~${state.params.work_end} (작업자 ${state.params.worker_count} + 관리자 ${state.params.manager_count})</td>
+              <th style="border:1px solid #cbd5e1;padding:5px;background:#f1f5f9;">배치당 맥아 / 맥아박</th><td style="border:1px solid #cbd5e1;padding:5px;">${s.maltKg} kg / 습윤 ${s.wetLeesKg} kg (카트 ${s.leesTrips}회 왕복, ${s.leesTotalMin}분)</td></tr>
+          <tr><th style="border:1px solid #cbd5e1;padding:5px;background:#f1f5f9;">분쇄-온수 동기화</th><td style="border:1px solid #cbd5e1;padding:5px;">분쇄 ${s.millingMin}분 동안 온수 최대 ${s.maxSyncWaterL}L → <strong>${s.preFillWaterL > 0 ? `선주수 ${s.preFillWaterL}L(${s.preFillMin}분) 필요` : '동시 투입 가능'}</strong></td>
+              <th style="border:1px solid #cbd5e1;padding:5px;background:#f1f5f9;">1차 ${s.mash1TargetC}℃ 스트라이크</th><td style="border:1px solid #cbd5e1;padding:5px;">온수조 필요 온도 <strong>${s.strikeTempC}℃</strong> (판정: ${s.mash63Verdict})</td></tr>
+        </table>
+
+        <h3 style="font-size:13px;font-weight:700;margin:10px 0 4px;">2. 4대 유틸리티 적정성 판정표 (${s.simDays}일 최악 피크일: Day ${s.worstPeakDayIdx + 1})</h3>
+        <table style="width:100%;border-collapse:collapse;margin-bottom:12px;">
+          <thead><tr style="background:#f1f5f9;">
+            <th style="border:1px solid #cbd5e1;padding:5px;">유틸리티</th><th style="border:1px solid #cbd5e1;padding:5px;">보유/교체 가용 스펙</th>
+            <th style="border:1px solid #cbd5e1;padding:5px;">최악 피크 부하</th><th style="border:1px solid #cbd5e1;padding:5px;">부하율</th><th style="border:1px solid #cbd5e1;padding:5px;">판정</th>
+          </tr></thead>
+          <tbody>
+            <tr><td style="border:1px solid #cbd5e1;padding:5px;">스팀 보일러 (1.5T×3)</td><td style="border:1px solid #cbd5e1;padding:5px;">여유 ${s.boilerAvailKgh} kg/h (50A ${s.supplyBar}bar 한계 ${s.pipe50ALimitKgh} kg/h)</td><td style="border:1px solid #cbd5e1;padding:5px;">${s.globalSteamPeak} kg/h</td><td style="border:1px solid #cbd5e1;padding:5px;">보일러 ${s.boilerRatio}% / 배관 ${s.pipeRatio}%</td><td style="border:1px solid #cbd5e1;padding:5px;font-weight:700;">${s.steamVerdict}</td></tr>
+            <tr><td style="border:1px solid #cbd5e1;padding:5px;">기존 칠러 (30HP)</td><td style="border:1px solid #cbd5e1;padding:5px;">가용 ${s.chillerAvailRt} RT (타라인 ${state.utility.chiller_existing_load_pct}% 제외)</td><td style="border:1px solid #cbd5e1;padding:5px;">${s.globalChillerPeak} RT</td><td style="border:1px solid #cbd5e1;padding:5px;">${s.chillerRatio}%</td><td style="border:1px solid #cbd5e1;padding:5px;font-weight:700;">${s.chillerVerdict}</td></tr>
+            <tr><td style="border:1px solid #cbd5e1;padding:5px;">교체 쿨링타워 (CU-150RT)</td><td style="border:1px solid #cbd5e1;padding:5px;">가용 ${s.ctAvailRt} RT (하절기 ${state.utility.ct_supply_temp_c}℃ 보정)</td><td style="border:1px solid #cbd5e1;padding:5px;">${s.globalCtPeak} RT</td><td style="border:1px solid #cbd5e1;padding:5px;">${s.ctRatio}%</td><td style="border:1px solid #cbd5e1;padding:5px;font-weight:700;">${s.ctVerdict}</td></tr>
+            <tr><td style="border:1px solid #cbd5e1;padding:5px;">지하수 2단 열교환기</td><td style="border:1px solid #cbd5e1;padding:5px;">지하수 ${state.utility.gw_temp_c}℃ / ${state.utility.gw_flow_lpm} L/min</td><td style="border:1px solid #cbd5e1;padding:5px;">출구 ${s.achievableWortC}℃ (목표 ${s.wortTargetC}℃)</td><td style="border:1px solid #cbd5e1;padding:5px;">백업 +${s.wortBackupChillerRt} RT</td><td style="border:1px solid #cbd5e1;padding:5px;font-weight:700;">${s.pheVerdict}</td></tr>
+          </tbody>
+        </table>
+
+        <h3 style="font-size:13px;font-weight:700;margin:10px 0 4px;">3. ${s.simDays}일 누적 운영 요약</h3>
+        <p style="margin:0 0 10px;">총 당화 <strong>${s.totalMashBatches}회</strong> · 1차 증류 <strong>${s.totalWashBatches}회</strong> · 2차 증류 <strong>${s.totalSpiritBatches}회</strong> · 탱크 막힘 <strong>${s.blockedDaysCount}일</strong> · 주말 냉각 홀딩 <strong>${s.weekendHoldEvents}건</strong> · 최대 연장근무 <strong>+${s.maxOvertimeVal}분 (Day ${s.maxOvertimeDayIdx + 1})</strong></p>
+
+        <h3 style="font-size:13px;font-weight:700;margin:10px 0 4px;">4. 견적·설치 9대 누락 점검표 현황</h3>
+        <table style="width:100%;border-collapse:collapse;">
+          <thead><tr style="background:#f1f5f9;"><th style="border:1px solid #cbd5e1;padding:4px;">ID</th><th style="border:1px solid #cbd5e1;padding:4px;">점검 항목</th><th style="border:1px solid #cbd5e1;padding:4px;">상태</th><th style="border:1px solid #cbd5e1;padding:4px;">메모</th></tr></thead>
+          <tbody>
+            ${state.checklist.map(c => `<tr><td style="border:1px solid #cbd5e1;padding:4px;">${c.Check_ID}</td><td style="border:1px solid #cbd5e1;padding:4px;">${c.Issue_Title}</td><td style="border:1px solid #cbd5e1;padding:4px;font-weight:700;">${c.Status}</td><td style="border:1px solid #cbd5e1;padding:4px;">${c.Owner_Memo || '-'}</td></tr>`).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    // =========================================================================
+    // 8. EQUIPMENT SELECTION & INSPECTOR
+    // =========================================================================
+    function selectEquipment(id, moveCam = false) {
+      state.selectedEquipId = id;
+      eqMap.forEach((o, k) => o.labelDiv.classList.toggle('selected', k === id));
+
+      document.querySelectorAll('.stab-btn').forEach(x => x.classList.toggle('active', x.dataset.stab === 'spec'));
+      document.querySelectorAll('.stab-pane').forEach(p => p.classList.toggle('hidden', p.id !== 'stab-spec'));
+
+      const eqObj = eqMap.get(id);
+      if (selectionRing && eqObj) {
+        selectionRing.position.copy(eqObj.footPos);
+        selectionRing.userData.baseR = eqObj.footRadius;
+        selectionRing.scale.set(eqObj.footRadius, eqObj.footRadius, 1);
+        selectionRing.visible = true;
+      }
+
+      const eq = state.equipment.find(e => e.ID === id);
+      if (eq) {
+        document.getElementById('spec-title').textContent = `${eq.Name} (${eq.ID})`;
+        document.getElementById('spec-notes').textContent = eq.Notes || '-';
+        document.getElementById('spec-live-status').textContent = eq.Status;
+        document.getElementById('spec-meta-grid').innerHTML = `
+          <div class="bg-slate-900 p-1.5 rounded border border-slate-800"><span class="text-slate-500 block text-[9px]">구역</span>${eq.Zone}</div>
+          <div class="bg-slate-900 p-1.5 rounded border border-slate-800"><span class="text-slate-500 block text-[9px]">작업/전체 용량</span>${eq.Work_Vol_L}L / ${eq.Total_Vol_L}L</div>
+          <div class="bg-slate-900 p-1.5 rounded border border-slate-800"><span class="text-slate-500 block text-[9px]">처리능력/전력</span>${eq.Capacity_Rate} ${eq.Rate_Unit} · ${eq.Power_kW}kW</div>
+          <div class="bg-slate-900 p-1.5 rounded border border-slate-800"><span class="text-slate-500 block text-[9px]">규격/재질</span>${eq.Dim_mm} · ${eq.Material}</div>
+        `;
+      }
+      if (state.sim) {
+        updateTelemetryPanel(id, state.sim.days[state.selectedDayIdx], state.curMin);
+      }
+      if (moveCam && eqObj) {
+        const c = eqObj.topPos;
+        flyTo([c.x + 2.8, Math.max(3.5, c.y + 2.0), c.z + 4.2], [c.x, Math.max(0.8, c.y - 0.8), c.z]);
+      }
+    }
+
+    // =========================================================================
+    // 9. EVENT BINDINGS & MAIN LOOP
+    // =========================================================================
+    function bindUI() {
+      // Camera Presets
+      document.querySelectorAll('[data-cam]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('[data-cam]').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          const p = CAM_PRESETS[btn.dataset.cam];
+          if (p) flyTo(p.pos, p.tgt);
+        });
+      });
+
+      // Bottom & Sidebar Tabs
+      document.querySelectorAll('.btab-btn').forEach(b => b.addEventListener('click', () => {
+        document.querySelectorAll('.btab-btn').forEach(x => x.classList.toggle('active', x === b));
+        document.querySelectorAll('.btab-pane').forEach(p => p.classList.toggle('hidden', p.id !== `btab-${b.dataset.btab}`));
+        if (b.dataset.btab === 'utility') setTimeout(renderUtilityCharts, 30);
+      }));
+      document.querySelectorAll('.stab-btn').forEach(b => b.addEventListener('click', () => {
+        document.querySelectorAll('.stab-btn').forEach(x => x.classList.toggle('active', x === b));
+        document.querySelectorAll('.stab-pane').forEach(p => p.classList.toggle('hidden', p.id !== `stab-${b.dataset.stab}`));
+      }));
+
+      // Sidebar Collapse
+      let sideOpen = true;
+      document.getElementById('btn-toggle-sidebar').addEventListener('click', (e) => {
+        sideOpen = !sideOpen;
+        document.getElementById('right-sidebar').style.display = sideOpen ? 'flex' : 'none';
+        e.target.textContent = sideOpen ? '패널 ❯' : '❮ 패널';
+        setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
+      });
+
+      // Playback & Toggles
+      const btnPlay = document.getElementById('btn-play');
+      btnPlay.addEventListener('click', () => {
+        state.isPlaying = !state.isPlaying;
+        btnPlay.textContent = state.isPlaying ? '⏸ 일시정지' : '▶ 재생';
+      });
+      document.getElementById('btn-reset-day').addEventListener('click', () => {
+        state.curMin = state.sim.workStart;
+        document.getElementById('time-scrubber').value = state.curMin;
+      });
+      document.getElementById('time-scrubber').addEventListener('input', (e) => {
+        state.curMin = Number(e.target.value);
+      });
+      document.querySelectorAll('.spd-btn').forEach(b => b.addEventListener('click', () => {
+        document.querySelectorAll('.spd-btn').forEach(x => x.classList.remove('active'));
+        b.classList.add('active');
+        state.speed = Number(b.dataset.spd);
+      }));
+      document.getElementById('chk-xray').addEventListener('change', e => { applyXrayMode(e.target.checked); });
+      document.getElementById('chk-ceiling').addEventListener('change', e => { ceilingGroup.visible = e.target.checked; });
+      document.getElementById('chk-labels').addEventListener('change', e => { document.getElementById('labels-layer').style.display = e.target.checked ? 'block' : 'none'; });
+
+      // Worst-case & Max-Overtime Jump
+      document.getElementById('btn-jump-peak').addEventListener('click', () => {
+        state.selectedDayIdx = state.sim.worstPeakDayIdx;
+        state.curMin = state.sim.workStart + 120;
+        renderAllUI();
+        showToast(`⚡ 최악 유틸리티 피크일(Day ${state.selectedDayIdx + 1})로 이동했습니다.`);
+      });
+      document.getElementById('btn-jump-overtime').addEventListener('click', () => {
+        state.selectedDayIdx = state.sim.maxOvertimeDayIdx;
+        state.curMin = state.sim.workEnd;
+        renderAllUI();
+        showToast(`⏱ 최대 연장근무일(Day ${state.selectedDayIdx + 1}, +${state.sim.maxOvertimeVal}분)로 이동했습니다.`);
+      });
+
+      // Schedule & Shift Inputs
+      const setP = (k, val) => {
+        state.params[k] = val;
+        const o = state.paramsList.find(x => x.Param_Key === k);
+        if (o) o.Value = val;
+        runSimulation();
+      };
+      document.getElementById('inp-start-cold').addEventListener('change', e => setP('start_cold', Number(e.target.value)));
+      document.getElementById('inp-sim-days').addEventListener('change', e => setP('sim_days', Number(e.target.value)));
+      document.getElementById('inp-work-start').addEventListener('change', e => setP('work_start', e.target.value));
+      document.getElementById('inp-work-end').addEventListener('change', e => setP('work_end', e.target.value));
+      document.getElementById('inp-lunch-start').addEventListener('change', e => setP('lunch_start', e.target.value));
+      document.getElementById('inp-lunch-end').addEventListener('change', e => setP('lunch_end', e.target.value));
+      document.getElementById('inp-worker-cnt').addEventListener('input', e => setP('worker_count', Number(e.target.value) || 1));
+      document.getElementById('inp-mgr-cnt').addEventListener('input', e => setP('manager_count', Number(e.target.value) || 1));
+      document.getElementById('inp-mgr-assist').addEventListener('change', e => setP('manager_assist', e.target.checked ? 1 : 0));
+
+      const syncMashDays = () => {
+        const picked = [...document.querySelectorAll('.mash-day-chk')].filter(c => c.checked).map(c => c.value);
+        setP('mash_days', picked.join(','));
+      };
+      document.querySelectorAll('.mash-day-chk').forEach(c => c.addEventListener('change', syncMashDays));
+      document.querySelectorAll('.preset-day-btn').forEach(b => b.addEventListener('click', () => {
+        const set = new Set(b.dataset.preset.split(','));
+        document.querySelectorAll('.mash-day-chk').forEach(c => { c.checked = set.has(c.value); });
+        syncMashDays();
+      }));
+
+      document.getElementById('spec-search').addEventListener('input', e => renderSpecList(e.target.value));
+
+      // Save Config Buttons
+      const saveAllConfig = () => postToSheet({ action: 'save_all_config', params: state.params, utility: state.utility }, '공정 및 유틸리티 설정을 시트에 저장했습니다.');
+      document.getElementById('btn-save-config-1').addEventListener('click', saveAllConfig);
+      document.getElementById('btn-save-config-2').addEventListener('click', saveAllConfig);
+
+      // Google Sheet Modal
+      const sModal = document.getElementById('sheet-modal');
+      document.getElementById('btn-open-sheet-modal').addEventListener('click', () => {
+        document.getElementById('modal-gas-url').value = state.gasUrl;
+        sModal.classList.remove('hidden');
+      });
+      document.getElementById('btn-close-sheet-modal').addEventListener('click', () => sModal.classList.add('hidden'));
+      document.getElementById('btn-connect-sheet').addEventListener('click', async () => {
+        await loadFromSheet(document.getElementById('modal-gas-url').value);
+        sModal.classList.add('hidden');
+      });
+      document.getElementById('btn-disconnect-sheet').addEventListener('click', () => {
+        localStorage.removeItem('distillery_gas_url_v2');
+        state.gasUrl = ''; state.isConnected = false;
+        document.getElementById('sync-status-pill').textContent = '● 로컬 기본값';
+        sModal.classList.add('hidden');
+        showToast('구글시트 연동이 해제되었습니다.');
+      });
+
+      // Printable Report Modal
+      const rModal = document.getElementById('report-modal');
+      document.getElementById('btn-open-report').addEventListener('click', () => {
+        const html = buildReportHTML();
+        document.getElementById('report-preview-body').innerHTML = html;
+        document.getElementById('print-report-root').innerHTML = html;
+        rModal.classList.remove('hidden');
+      });
+      document.getElementById('btn-close-report').addEventListener('click', () => rModal.classList.add('hidden'));
+      document.getElementById('btn-print-report').addEventListener('click', () => window.print());
+      document.getElementById('btn-save-report-log').addEventListener('click', async () => {
+        const s = state.sim;
+        await postToSheet({
+          action: 'save_log',
+          log: {
+            scenarioName: `${state.params.mash_days} · ${s.maltKg}kg · ${s.overallVerdict}`,
+            mashDays: state.params.mash_days,
+            maltKg: s.maltKg,
+            mash1StrikeC: s.strikeTempC,
+            steamPeakKgh: s.globalSteamPeak,
+            chillerPeakRt: s.globalChillerPeak,
+            ctPeakRt: s.globalCtPeak,
+            utilityVerdict: s.overallVerdict,
+            maxWorkEnd: fmtHHMM(s.days[s.maxOvertimeDayIdx].maxHumanEnd),
+            overtimeMin: s.maxOvertimeVal,
+            bottleneckNode: s.blockedDaysCount > 0 ? `탱크막힘 ${s.blockedDaysCount}일` : (s.maxOvertimeVal > 0 ? `연장 +${s.maxOvertimeVal}분` : '없음'),
+            notes: `선주수 ${s.preFillWaterL}L, 최악피크 Day ${s.worstPeakDayIdx + 1}`
+          }
+        }, '검증 보고서가 Sim_Log에 저장되었습니다.');
+      });
+    }
+
+    let lastTs = performance.now();
+    function animate() {
+      requestAnimationFrame(animate);
+      const now = performance.now();
+      const dt = Math.min(0.1, (now - lastTs) / 1000);
+      lastTs = now;
+
+      if (camFlight) {
+        camFlight.p = Math.min(1, camFlight.p + 0.05);
+        const e = 1 - Math.pow(1 - camFlight.p, 3);
+        camera.position.lerpVectors(camFlight.sPos, camFlight.ePos, e);
+        controls.target.lerpVectors(camFlight.sTgt, camFlight.eTgt, e);
+        if (camFlight.p >= 1) camFlight = null;
+      }
+
+      update3DFrame(dt);
+      controls.update();
+
+      const vp = document.getElementById('viewport');
+      const w = vp.clientWidth, h = vp.clientHeight;
+      const tv = new THREE.Vector3();
+      eqMap.forEach(o => {
+        tv.copy(o.topPos).project(camera);
+        if (tv.z > 1) o.labelDiv.style.display = 'none';
+        else {
+          o.labelDiv.style.display = 'flex';
+          o.labelDiv.style.left = `${(tv.x * 0.5 + 0.5) * w}px`;
+          o.labelDiv.style.top = `${(-tv.y * 0.5 + 0.5) * h}px`;
+        }
+      });
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('load', () => {
+      init3D();
+      renderSidebarInputs();
+      renderSpecList();
+      renderChecklist();
+      runSimulation();
+      bindUI();
+      selectEquipment('MASH_1', false);
+      if (state.gasUrl) loadFromSheet(state.gasUrl);
+      animate();
+    });
+  </script>
+</body>
+</html>
