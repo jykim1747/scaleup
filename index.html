@@ -656,14 +656,14 @@
       { Param_Key:'mash3_temp_c', Category:'당화/온수열수지', Label:'3차 온수 목표', Value:85, Unit:'℃' },
       { Param_Key:'hwt_hold_temp_c', Category:'당화/온수열수지', Label:'3차후 온수조 보온', Value:75, Unit:'℃' },
       { Param_Key:'wort_vol_per_batch', Category:'당화/온수열수지', Label:'배치당 맥즙량', Value:2000, Unit:'L' },
-      { Param_Key:'hwt_steam_kgh', Category:'당화/온수열수지', Label:'온수조 가열스팀', Value:250, Unit:'kg/h' },
-      { Param_Key:'wash_heat_steam_kgh', Category:'당화/온수열수지', Label:'1차 예열 풀스팀', Value:350, Unit:'kg/h' },
-      { Param_Key:'wash_foam_steam_kgh', Category:'당화/온수열수지', Label:'1차 거품제어(15분)', Value:160, Unit:'kg/h' },
-      { Param_Key:'wash_run_steam_kgh', Category:'당화/온수열수지', Label:'1차 본증류 풀스팀', Value:280, Unit:'kg/h' },
-      { Param_Key:'spirit_heat_steam_kgh', Category:'당화/온수열수지', Label:'2차 예열 스팀', Value:220, Unit:'kg/h' },
-      { Param_Key:'spirit_heads_steam_kgh', Category:'당화/온수열수지', Label:'2차 초류컷 스팀', Value:100, Unit:'kg/h' },
-      { Param_Key:'spirit_hearts_steam_kgh', Category:'당화/온수열수지', Label:'2차 본류컷 스팀', Value:130, Unit:'kg/h' },
-      { Param_Key:'spirit_tails_steam_kgh', Category:'당화/온수열수지', Label:'2차 후류 풀스팀', Value:240, Unit:'kg/h' },
+      { Param_Key:'hwt_steam_bar', Category:'당화/온수열수지', Label:'온수조 가열압력', Value:1.8, Unit:'bar' },
+      { Param_Key:'wash_heat_steam_bar', Category:'당화/온수열수지', Label:'1차 예열 풀스팀압', Value:2.5, Unit:'bar' },
+      { Param_Key:'wash_foam_steam_bar', Category:'당화/온수열수지', Label:'1차 거품제어(15분)', Value:0.8, Unit:'bar' },
+      { Param_Key:'wash_run_steam_bar', Category:'당화/온수열수지', Label:'1차 본증류 풀스팀압', Value:2.5, Unit:'bar' },
+      { Param_Key:'spirit_heat_steam_bar', Category:'당화/온수열수지', Label:'2차 예열 압력', Value:2.0, Unit:'bar' },
+      { Param_Key:'spirit_heads_steam_bar', Category:'당화/온수열수지', Label:'2차 초류컷 압력', Value:0.6, Unit:'bar' },
+      { Param_Key:'spirit_hearts_steam_bar', Category:'당화/온수열수지', Label:'2차 본류컷 압력', Value:0.8, Unit:'bar' },
+      { Param_Key:'spirit_tails_steam_bar', Category:'당화/온수열수지', Label:'2차 후류 풀스팀압', Value:2.5, Unit:'bar' },
       { Param_Key:'milling_rate_kgh', Category:'설비이론', Label:'분쇄 처리량', Value:1000, Unit:'kg/h' },
       { Param_Key:'pump_rate_lpm', Category:'설비이론', Label:'온수/이송 펌프', Value:50, Unit:'L/min' },
       { Param_Key:'phe_cool_rate_lpm', Category:'설비이론', Label:'열교환기 유량', Value:45, Unit:'L/min' },
@@ -751,6 +751,7 @@
     }
 
     function rebuildMaps() {
+      state.paramsList = state.paramsList.filter(x => !x.Param_Key.endsWith('_steam_kgh'));
       DEFAULT_PARAMS.forEach(dp => {
         if (!state.paramsList.some(x => x.Param_Key === dp.Param_Key)) state.paramsList.push({ ...dp });
       });
@@ -849,17 +850,35 @@
      const lowPerSpirit = Math.max(1, Math.round(Number(p.low_wines_per_spirit) || 1));
 
       // 열역학 자동 소요시간 산출 (스팀 0.25MPa 잠열 2,150 kJ/kg × 열효율 90% = 1,935 kJ/kg)
+     // 게이지 압력(bar, <=3.0 bar) → 포화증기 온도(℃) & 전열량 기반 스팀 소비량(kg/h) 자동 환산
       const EFF_STEAM_KJ = 2150 * 0.90;
-      const hwtSteamKgh = Math.max(50, Number(p.hwt_steam_kgh) || 250);
-      const washHeatSteam = Math.max(80, Number(p.wash_heat_steam_kgh) || 350);
-      const washFoamSteam = Math.max(50, Number(p.wash_foam_steam_kgh) || 160);
-      const washFoamMin = 15; // 끓기 직전 15분 거품 넘침 방지 감속 구간
-      const washRunSteam = Math.max(80, Number(p.wash_run_steam_kgh) || 280);
+      const clampBar = (v, fb) => Math.min(3.0, Math.max(0.2, Number(v) || fb));
+      const barToKgh = (pBar, uaKwK, tLiqC) => {
+        const pAbs = clampBar(pBar, 1.5) + 1.01325;
+        const lnp = Math.log(pAbs);
+        const tSat = 99.97 + 28.15 * lnp + 1.65 * (lnp * lnp);
+        const effHfg = (2257.0 - 2.85 * (tSat - 100.0)) * 0.90;
+        const dT = Math.max(4.0, tSat - tLiqC);
+        return Math.round(((uaKwK * dT) * 3600) / effHfg);
+      };
 
-      const spiritHeatSteam = Math.max(60, Number(p.spirit_heat_steam_kgh) || 220);
-      const spiritHeadsSteam = Math.max(40, Number(p.spirit_heads_steam_kgh) || 100);
-      const spiritHeartsSteam = Math.max(50, Number(p.spirit_hearts_steam_kgh) || 130);
-      const spiritTailsSteam = Math.max(80, Number(p.spirit_tails_steam_kgh) || 240);
+      const hwtSteamBar = clampBar(p.hwt_steam_bar, 1.8);
+      const washHeatBar = clampBar(p.wash_heat_steam_bar, 2.5);
+      const washFoamBar = clampBar(p.wash_foam_steam_bar, 0.8);
+      const washRunBar = clampBar(p.wash_run_steam_bar, 2.5);
+      const spiritHeatBar = clampBar(p.spirit_heat_steam_bar, 2.0);
+      const spiritHeadsBar = clampBar(p.spirit_heads_steam_bar, 0.6);
+      const spiritHeartsBar = clampBar(p.spirit_hearts_steam_bar, 0.8);
+      const spiritTailsBar = clampBar(p.spirit_tails_steam_bar, 2.5);
+
+      const hwtSteamKgh = barToKgh(hwtSteamBar, 2.2, 65);
+      const washHeatSteam = barToKgh(washHeatBar, 3.2, 60);
+      const washFoamSteam = barToKgh(washFoamBar, 3.2, 93);
+      const washRunSteam = barToKgh(washRunBar, 3.2, 94);
+      const spiritHeatSteam = barToKgh(spiritHeatBar, 2.3, 55);
+      const spiritHeadsSteam = barToKgh(spiritHeadsBar, 2.3, 81);
+      const spiritHeartsSteam = barToKgh(spiritHeartsBar, 2.3, 84);
+      const spiritTailsSteam = barToKgh(spiritTailsBar, 2.3, 92);
 
       const calcHwtHeatMin = (volL, fromC, toC) =>
         Math.max(15, Math.round((volL * 4.186 * Math.max(5, toC - fromC)) / (hwtSteamKgh * EFF_STEAM_KJ) * 60));
@@ -1252,6 +1271,8 @@
       const hwtWkMin = calcHwtHeatMin(mash2WaterL + mash3WaterL, 62, mash2TempC);
    
       state.sim = {
+        hwtSteamBar, washHeatBar, washFoamBar, washRunBar,
+        spiritHeatBar, spiritHeadsBar, spiritHeartsBar, spiritTailsBar,
         hwtSteamKgh, hwtColdMin, hwtMonMin, hwtWkMin,
         washHeatSteam, washFoamSteam, washFoamMin, washFullHeatMin, washRunSteam, washHeatMin, washRunMin, washStillMin,
         spiritHeatSteam, spiritHeadsSteam, spiritHeartsSteam, spiritTailsSteam,
@@ -2726,9 +2747,9 @@
       document.getElementById('util-verdict-cards').innerHTML = `
        <div class="p-2.5 rounded-lg bg-slate-950/80 border border-sky-500/40 space-y-1">
           <div class="flex justify-between items-center"><span class="font-bold text-sky-400">0. 열역학 자동 산출 소요시간 (스팀 연동)</span><span class="text-[9.5px] text-slate-400">0.25MPa·효율90%</span></div>
-          <div class="text-[10.5px] text-slate-300">온수조(${s.hwtSteamKgh}kg/h): 평일 <strong class="text-white">${s.hwtWkMin}분</strong> · 월요일 <strong class="text-white">${s.hwtMonMin}분</strong> · 냉수 <strong class="text-amber-300">${s.hwtColdMin}분</strong></div>
-         <div class="text-[10.5px] text-slate-300">1차 워시(${s.washHeatSteam}/${s.washFoamSteam}/${s.washRunSteam}kg/h): 예열${s.washFullHeatMin}+거품${s.washFoamMin}+증류${s.washRunMin}분 = <strong class="text-white">${Math.floor(s.washStillMin/60)}h ${s.washStillMin%60}m</strong></div>
-          <div class="text-[10.5px] text-slate-300">2차 스피릿(${s.spiritHeatSteam}/초${s.spiritHeadsSteam}/본${s.spiritHeartsSteam}/후${s.spiritTailsSteam}): 예${s.spiritHeatMin}+초${s.spiritHeadsMin}+본${s.spiritHeartsMin}+후${s.spiritTailsMin}분 = <strong class="text-white">${Math.floor(s.spiritStillMin/60)}h ${s.spiritStillMin%60}m</strong></div>
+         <div class="text-[10.5px] text-slate-300">온수조(${s.hwtSteamBar}bar → ${s.hwtSteamKgh}kg/h): 평일 <strong class="text-white">${s.hwtWkMin}분</strong> · 월요일 <strong class="text-white">${s.hwtMonMin}분</strong> · 냉수 <strong class="text-amber-300">${s.hwtColdMin}분</strong></div>
+          <div class="text-[10.5px] text-slate-300">1차 워시(${s.washHeatBar}/${s.washFoamBar}/${s.washRunBar}bar): 예열${s.washFullHeatMin}+거품${s.washFoamMin}+증류${s.washRunMin}분 = <strong class="text-white">${Math.floor(s.washStillMin/60)}h ${s.washStillMin%60}m</strong></div>
+          <div class="text-[10.5px] text-slate-300">2차 스피릿(${s.spiritHeatBar}/초${s.spiritHeadsBar}/본${s.spiritHeartsBar}/후${s.spiritTailsBar}bar): 예${s.spiritHeatMin}+초${s.spiritHeadsMin}+본${s.spiritHeartsMin}+후${s.spiritTailsMin}분 = <strong class="text-white">${Math.floor(s.spiritStillMin/60)}h ${s.spiritStillMin%60}m</strong></div>
         </div>
         <div class="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 space-y-1">
           <div class="flex justify-between items-center"><span class="font-bold text-orange-300">1. 1차 당화 ${s.mash1TargetC}℃ &amp; 펌프 동기화</span>${badge(s.mash63Verdict)}</div>
