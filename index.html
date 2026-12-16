@@ -3,9 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>2,000L 위스키 증류소 3D 공정·병목 시뮬레이터</title>
+  <title>2,000L 위스키 증류소 3D 공정 &amp; 유틸리티 검증 시뮬레이터 (v2.2)</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
   <script type="importmap">
     {
       "imports": {
@@ -15,1795 +16,274 @@
     }
   </script>
   <style>
-    * { box-sizing: border-box; font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif; }
-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #090e1a; color: #e2e8f0; }
-    #viewport { position: fixed; inset: 0; width: 100%; height: 100%; }
-    canvas { display: block; width: 100%; height: 100%; outline: none; }
+    * { box-sizing: border-box; font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif; }
+    .font-mono-num { font-family: 'JetBrains Mono', monospace; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0b1120; color: #f1f5f9; }
 
-    .scada-panel {
-      background: rgba(13, 20, 36, 0.86);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
+    /* Glass & Industrial Panels */
+    .panel-dark {
+      background: rgba(15, 23, 42, 0.9);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
       border: 1px solid rgba(148, 163, 184, 0.18);
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
     }
-    .tab-btn.active {
-      background: rgba(14, 165, 233, 0.22);
-      color: #38bdf8;
-      border-bottom: 2px solid #38bdf8;
+    .btn-cam {
+      transition: all 0.15s ease;
+      border: 1px solid rgba(148, 163, 184, 0.22);
     }
-    .speed-btn.active, .cam-btn.active {
-      background: rgba(14, 165, 233, 0.28);
-      border-color: #38bdf8;
-      color: #ffffff;
-    }
+    .btn-cam:hover { background: rgba(56, 189, 248, 0.18); border-color: rgba(56, 189, 248, 0.55); color: #fff; }
+    .btn-cam.active { background: rgba(14, 165, 233, 0.3); border-color: #38bdf8; color: #fff; }
 
-    /* Floating 3D Labels */
-    #labels-layer { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 10; }
+    .tab-btn { border-bottom: 2px solid transparent; transition: all 0.15s ease; }
+    .tab-btn.active { border-bottom-color: #38bdf8; color: #38bdf8; background: rgba(56, 189, 248, 0.08); }
+
+    /* 3D Floating HTML Labels */
+    #labels-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 10; }
     .eq-label {
       position: absolute;
       transform: translate(-50%, -100%);
-      background: rgba(15, 23, 42, 0.88);
-      border: 1px solid rgba(56, 189, 248, 0.45);
+      background: rgba(2, 6, 23, 0.86);
+      border: 1px solid rgba(148, 163, 184, 0.35);
       color: #e2e8f0;
-      padding: 2px 7px;
+      padding: 2px 6px;
       border-radius: 5px;
       font-size: 10px;
       font-weight: 600;
       white-space: nowrap;
       pointer-events: auto;
       cursor: pointer;
-      transition: transform 0.12s ease, background 0.12s ease;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
     }
     .eq-label:hover, .eq-label.selected {
       background: rgba(2, 132, 199, 0.95);
       border-color: #bae6fd;
       color: #fff;
-      transform: translate(-50%, -108%) scale(1.06);
-      z-index: 30;
+      z-index: 25;
     }
-    .eq-label.status-blocked { border-color: #ef4444; background: rgba(127, 29, 29, 0.92); color: #fecaca; }
-    .eq-label.status-wait { border-color: #f59e0b; background: rgba(120, 53, 15, 0.92); color: #fef3c7; }
-    .eq-label.status-active { border-color: #10b981; }
-    .eq-label.status-cip { border-color: #06b6d4; }
-
-    /* Custom Scrollbar */
-    ::-webkit-scrollbar { width: 5px; height: 5px; }
-    ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.28); border-radius: 99px; }
-    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.48); }
+    .dot { width: 6px; height: 6px; border-radius: 999px; display: inline-block; flex-shrink: 0; }
+    .dot-idle { background: #64748b; }
+    .dot-run { background: #10b981; box-shadow: 0 0 6px #10b981; }
+    .dot-hold { background: #06b6d4; box-shadow: 0 0 6px #06b6d4; }
+    .dot-ready { background: #f59e0b; box-shadow: 0 0 6px #f59e0b; }
+    .dot-block { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
+    .dot-cip { background: #38bdf8; box-shadow: 0 0 6px #38bdf8; }
 
     /* Toast */
     #toast-box {
-      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(80px);
-      z-index: 100; transition: all 0.25s ease; opacity: 0; pointer-events: none;
+      position: fixed; top: 56px; left: 50%; transform: translateX(-50%);
+      z-index: 90; display: flex; flex-direction: column; gap: 6px; pointer-events: none;
     }
-    #toast-box.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+    .toast {
+      background: rgba(15, 23, 42, 0.96); border: 1px solid #38bdf8; color: #f8fafc;
+      padding: 8px 14px; border-radius: 8px; font-size: 12px; font-weight: 500;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.6);
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.28); border-radius: 99px; }
+
+    /* Formal A4 Print Report Styling */
+    #print-report-root { display: none; }
+    @media print {
+      html, body { height: auto !important; overflow: visible !important; background: #ffffff !important; color: #0f172a !important; }
+      #app-shell, #sheet-modal, #report-modal, #toast-box { display: none !important; }
+      #print-report-root {
+        display: block !important;
+        padding: 12mm 10mm;
+        background: #ffffff;
+        color: #0f172a;
+        font-size: 10.5pt;
+        line-height: 1.45;
+      }
+      #print-report-root table { width: 100%; border-collapse: collapse; margin-top: 6px; margin-bottom: 12px; font-size: 9pt; }
+      #print-report-root th, #print-report-root td { border: 1px solid #cbd5e1; padding: 5px 7px; text-align: left; }
+      #print-report-root th { background: #f1f5f9 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; font-weight: 700; }
+      .page-break { page-break-before: always; }
+    }
   </style>
 </head>
 <body>
+  <div id="toast-box"></div>
 
-  <!-- 3D Canvas Viewport -->
-  <div id="viewport"></div>
-  <div id="labels-layer"></div>
+  <!-- =======================================================================
+       MAIN APP SHELL
+       ======================================================================= -->
+  <div id="app-shell" class="w-full h-full flex flex-col overflow-hidden">
 
-  <!-- Top SCADA Header Bar -->
-  <header class="fixed top-2.5 left-2.5 right-2.5 z-30 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-    <!-- Brand & Sim Clock -->
-    <div class="scada-panel rounded-xl px-3.5 py-2 pointer-events-auto flex items-center gap-3">
-      <div class="flex items-center gap-2">
-        <span id="sim-live-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
-        <div>
-          <h1 class="text-xs sm:text-sm font-bold text-white tracking-tight">2,000L 위스키 증류소 3D 공정·병목 시뮬레이터</h1>
-          <div class="flex items-center gap-2 text-[10px] text-slate-400">
-            <span id="sim-clock-text" class="font-mono text-sky-300 font-semibold">Day 1 · 08:00</span>
-            <span>|</span>
-            <span id="sim-phase-badge" class="text-emerald-300">대기 / 준비</span>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Playback Controls -->
-    <div class="scada-panel rounded-xl px-2.5 py-1.5 pointer-events-auto flex items-center gap-1.5">
-      <button id="btn-play" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold flex items-center gap-1 transition">
-        <span id="play-icon">▶</span><span id="play-label">재생</span>
-      </button>
-      <button id="btn-reset" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 transition">
-        ↺ 리셋
-      </button>
-      <div class="h-4 w-px bg-slate-700 mx-0.5"></div>
-      <div class="flex items-center gap-1">
-        <button data-speed="10" class="speed-btn px-2 py-1 rounded text-[11px] font-mono border border-slate-700 text-slate-300">10x</button>
-        <button data-speed="60" class="speed-btn active px-2 py-1 rounded text-[11px] font-mono border border-slate-700 text-slate-300">60x</button>
-        <button data-speed="300" class="speed-btn px-2 py-1 rounded text-[11px] font-mono border border-slate-700 text-slate-300">300x</button>
-        <button data-speed="600" class="speed-btn px-2 py-1 rounded text-[11px] font-mono border border-slate-700 text-slate-300">600x</button>
-      </div>
-    </div>
-
-    <!-- Google Sheets Sync & Right Panel Toggle -->
-    <div class="scada-panel rounded-xl px-2.5 py-1.5 pointer-events-auto flex items-center gap-2">
-      <span id="sheet-status-pill" class="px-2 py-1 rounded-md text-[10px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30">
-        ● 로컬 기본값
-      </span>
-      <button id="btn-open-sync" class="px-2.5 py-1.5 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-xs font-semibold transition">
-        구글시트 연동
-      </button>
-      <button id="btn-toggle-right" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700">
-        패널 접기
-      </button>
-    </div>
-  </header>
-
-  <!-- Left Floating HUD: Camera Presets, Toggles & Live SCADA Mini Gauges -->
-  <aside class="fixed top-20 left-2.5 z-20 flex flex-col gap-2 w-56 pointer-events-none hidden sm:flex">
-    <!-- Camera Presets -->
-    <div class="scada-panel rounded-xl p-2.5 pointer-events-auto">
-      <div class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1.5">카메라 뷰 프리셋</div>
-      <div class="grid grid-cols-1 gap-1">
-        <button data-cam="overview" class="cam-btn active text-left px-2.5 py-1.5 rounded-lg text-[11px] font-medium border border-transparent hover:bg-slate-800 text-slate-200">1. 전체 조감도</button>
-        <button data-cam="topdown" class="cam-btn text-left px-2.5 py-1.5 rounded-lg text-[11px] font-medium border border-transparent hover:bg-slate-800 text-slate-200">2. 평면 배치도 대조</button>
-        <button data-cam="mashing" class="cam-btn text-left px-2.5 py-1.5 rounded-lg text-[11px] font-medium border border-transparent hover:bg-slate-800 text-slate-200">3. 당화·발효실</button>
-        <button data-cam="distillation" class="cam-btn text-left px-2.5 py-1.5 rounded-lg text-[11px] font-medium border border-transparent hover:bg-slate-800 text-slate-200">4. 증류 데크</button>
-        <button data-cam="eyelevel" class="cam-btn text-left px-2.5 py-1.5 rounded-lg text-[11px] font-medium border border-transparent hover:bg-slate-800 text-slate-200">5. 작업자 눈높이</button>
-      </div>
-    </div>
-
-    <!-- Visual Toggles -->
-    <div class="scada-panel rounded-xl p-2.5 pointer-events-auto space-y-1.5 text-[11px]">
-      <div class="text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">시각화 옵션</div>
-      <label class="flex items-center justify-between cursor-pointer text-slate-200">
-        <span>천장고 3,647mm 기준면</span>
-        <input id="chk-ceiling" type="checkbox" checked class="accent-amber-400 rounded cursor-pointer" />
-      </label>
-      <label class="flex items-center justify-between cursor-pointer text-slate-200">
-        <span>설비 이름표 표시</span>
-        <input id="chk-labels" type="checkbox" checked class="accent-sky-400 rounded cursor-pointer" />
-      </label>
-      <label class="flex items-center justify-between cursor-pointer text-slate-200">
-        <span>배관 흐름 애니메이션</span>
-        <input id="chk-pipes" type="checkbox" checked class="accent-emerald-400 rounded cursor-pointer" />
-      </label>
-      <label class="flex items-center justify-between cursor-pointer text-slate-200">
-        <span>하단 간트 차트 표시</span>
-        <input id="chk-gantt" type="checkbox" checked class="accent-sky-400 rounded cursor-pointer" />
-      </label>
-    </div>
-
-    <!-- Live SCADA Mini Gauges (Anton Paar L-DENS 7400 + 150RT Cooling) -->
-    <div class="scada-panel rounded-xl p-2.5 pointer-events-auto space-y-2.5">
-      <div>
-        <div class="flex items-center justify-between text-[10px]">
-          <span class="text-slate-400 font-semibold">Anton Paar L-DENS 7400</span>
-          <span id="gauge-cut-badge" class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-bold">대기</span>
-        </div>
-        <div class="flex items-baseline justify-between mt-0.5">
-          <span id="gauge-abv" class="text-lg font-bold font-mono text-amber-300">0.0%</span>
-          <span class="text-[10px] text-slate-400">실시간 ABV</span>
-        </div>
-        <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mt-1">
-          <div id="gauge-abv-bar" class="h-full bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-400 transition-all duration-200" style="width: 0%"></div>
+    <!-- TOP HEADER -->
+    <header class="h-12 shrink-0 bg-slate-950/95 border-b border-slate-800 px-3 flex items-center justify-between gap-2 z-40">
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-amber-500 to-orange-700 flex items-center justify-center text-sm shrink-0">🥃</div>
+        <div class="truncate">
+          <h1 class="text-xs sm:text-sm font-bold text-white truncate">2,000L 위스키 증류소 3D 공정 &amp; 유틸리티 검증 시뮬레이터</h1>
+          <p class="text-[10px] text-slate-400 hidden sm:block">v2.2 · 탱크 투시 수위 · 실시간 현황(Telemetry) · 교체 150RT/집진기 외부 · 28일 누적 · 유틸 역산</p>
         </div>
       </div>
 
-      <div class="pt-2 border-t border-slate-700/70">
-        <div class="flex items-center justify-between text-[10px]">
-          <span class="text-slate-400 font-semibold">쿨링타워 CU-150RT 부하</span>
-          <span id="gauge-cool-pct" class="font-mono text-sky-300 font-bold">0%</span>
-        </div>
-        <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden mt-1">
-          <div id="gauge-cool-bar" class="h-full bg-sky-400 transition-all duration-200" style="width: 0%"></div>
-        </div>
+      <!-- Camera Presets -->
+      <div class="hidden xl:flex items-center gap-1">
+        <button data-cam="overview" class="btn-cam active px-2 py-1 rounded text-[11px] text-slate-200">전체 조감</button>
+        <button data-cam="topdown" class="btn-cam px-2 py-1 rounded text-[11px] text-slate-200">평면 대조</button>
+        <button data-cam="exterior" class="btn-cam px-2 py-1 rounded text-[11px] text-slate-200">외부 150RT/집진</button>
+        <button data-cam="mashing" class="btn-cam px-2 py-1 rounded text-[11px] text-slate-200">당화·온수</button>
+        <button data-cam="distill" class="btn-cam px-2 py-1 rounded text-[11px] text-slate-200">증류 데크</button>
+        <button data-cam="ceiling" class="btn-cam px-2 py-1 rounded text-[11px] text-slate-200">천장고</button>
       </div>
 
-      <!-- Status Ring Legend -->
-      <div class="pt-1.5 border-t border-slate-700/70 grid grid-cols-2 gap-1 text-[10px] text-slate-300">
-        <div class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>정상 가동</div>
-        <div class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span>작업자 대기</div>
-        <div class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span>병목/만수</div>
-        <div class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-cyan-400"></span>CIP 세척</div>
+      <!-- Right Actions -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <span id="sync-status-pill" class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-800 text-slate-300 border border-slate-700">
+          ● 로컬 기본값
+        </span>
+        <button id="btn-open-sheet-modal" class="px-2.5 py-1 rounded-md bg-sky-700 hover:bg-sky-600 text-white text-[11px] font-semibold transition">
+          구글시트 연동
+        </button>
+        <button id="btn-open-report" class="px-2.5 py-1 rounded-md bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-semibold transition">
+          📄 검증 보고서(PDF)
+        </button>
+        <button id="btn-toggle-sidebar" class="px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] border border-slate-700">
+          패널 ❯
+        </button>
       </div>
-    </div>
-  </aside>
-
-  <!-- Right Docked Panel (~385px) with 4 Tabs -->
-  <aside id="right-panel" class="fixed top-16 right-2.5 bottom-2.5 z-30 w-[385px] max-w-[calc(100vw-20px)] scada-panel rounded-xl flex flex-col overflow-hidden transition-transform duration-200">
-    <!-- 4 Tab Headers -->
-    <div class="grid grid-cols-4 border-b border-slate-700/80 text-[11px] font-semibold bg-slate-900/60 shrink-0">
-      <button data-tab="sim" class="tab-btn active py-2.5 text-center transition">시뮬레이션</button>
-      <button data-tab="spec" class="tab-btn py-2.5 text-center text-slate-400 hover:text-slate-200 transition">설비 스펙</button>
-      <button data-tab="check" class="tab-btn py-2.5 text-center text-slate-400 hover:text-slate-200 transition">누락 점검표</button>
-      <button data-tab="log" class="tab-btn py-2.5 text-center text-slate-400 hover:text-slate-200 transition">실행 기록</button>
-    </div>
-
-    <!-- Tab 1: Simulation Controls & Bottleneck KPIs -->
-    <div id="tab-sim" class="tab-content flex-1 overflow-y-auto p-3 space-y-3">
-      <!-- Primary KPI Cards -->
-      <div class="grid grid-cols-2 gap-2">
-        <div class="p-2.5 rounded-lg bg-slate-800/75 border border-slate-700/60">
-          <div class="text-[10px] text-slate-400">설비 이론 시간</div>
-          <div id="kpi-equip-min" class="text-base font-bold font-mono text-sky-300 mt-0.5">-</div>
-        </div>
-        <div class="p-2.5 rounded-lg bg-slate-800/75 border border-slate-700/60">
-          <div class="text-[10px] text-slate-400">작업자 수동 총 시간</div>
-          <div id="kpi-worker-min" class="text-base font-bold font-mono text-amber-300 mt-0.5">-</div>
-        </div>
-        <div class="p-2.5 rounded-lg bg-slate-800/75 border border-slate-700/60">
-          <div class="text-[10px] text-slate-400">병렬 하루 총 소요</div>
-          <div id="kpi-parallel-min" class="text-base font-bold font-mono text-white mt-0.5">-</div>
-          <div id="kpi-overtime" class="text-[10px] font-semibold mt-0.5">-</div>
-        </div>
-        <div class="p-2.5 rounded-lg bg-slate-800/75 border border-slate-700/60">
-          <div class="text-[10px] text-slate-400">발효조(4기) 가동률</div>
-          <div id="kpi-ferm-util" class="text-base font-bold font-mono text-emerald-300 mt-0.5">-</div>
-          <div id="kpi-lees-trips" class="text-[10px] text-slate-400 mt-0.5">-</div>
-        </div>
-      </div>
-
-      <!-- Bottleneck Alert Banner -->
-      <div id="kpi-bottleneck-box" class="p-2.5 rounded-lg bg-rose-950/50 border border-rose-500/40">
-        <div class="text-[10px] font-semibold text-rose-300 uppercase">핵심 병목 분석 (Bottleneck)</div>
-        <div id="kpi-bottleneck-text" class="text-xs font-bold text-white mt-0.5">계산 중...</div>
-        <div id="kpi-bottleneck-detail" class="text-[11px] text-slate-300 mt-1 leading-snug"></div>
-      </div>
-
-      <!-- Core Scenario Inputs -->
-      <div class="p-3 rounded-lg bg-slate-800/50 border border-slate-700/60 space-y-2.5">
-        <div class="text-xs font-bold text-slate-200 flex items-center justify-between">
-          <span>기본 시나리오 조건</span>
-          <span class="text-[10px] text-slate-400 font-normal">변경 시 즉시 재계산</span>
-        </div>
-
-        <div class="grid grid-cols-2 gap-2 text-xs">
-          <label class="block">
-            <span class="text-[10px] text-slate-400">배치당 맥아량 (kg)</span>
-            <input id="inp-malt_kg_per_batch" type="number" min="100" max="600" step="10" class="param-input mt-0.5 w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-white font-mono text-xs" />
-          </label>
-          <label class="block">
-            <span class="text-[10px] text-slate-400">일일 당화 배치 (회/일)</span>
-            <input id="inp-batches_per_day" type="number" min="1" max="3" step="1" class="param-input mt-0.5 w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-white font-mono text-xs" />
-          </label>
-          <label class="block">
-            <span class="text-[10px] text-slate-400">투입 작업자 수 (명)</span>
-            <input id="inp-worker_count" type="number" min="1" max="3" step="1" class="param-input mt-0.5 w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-white font-mono text-xs" />
-          </label>
-          <label class="block">
-            <span class="text-[10px] text-slate-400">정규 근무시간 (시간)</span>
-            <input id="inp-work_hours_per_day" type="number" min="4" max="16" step="1" class="param-input mt-0.5 w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-white font-mono text-xs" />
-          </label>
-          <label class="block col-span-2">
-            <span class="text-[10px] text-slate-400">발효 소요 시간 (시간)</span>
-            <input id="inp-ferm_hours" type="number" min="24" max="144" step="6" class="param-input mt-0.5 w-full px-2.5 py-1.5 rounded bg-slate-900 border border-slate-700 text-white font-mono text-xs" />
-          </label>
-        </div>
-      </div>
-
-      <!-- Collapsible Manual Worker Times (8 items) -->
-      <details class="rounded-lg bg-slate-800/50 border border-slate-700/60" open>
-        <summary class="px-3 py-2 text-xs font-bold text-amber-300 cursor-pointer select-none">
-          작업자 수동 시간 입력 (8항목 · 분)
-        </summary>
-        <div id="manual-params-grid" class="px-3 pb-3 grid grid-cols-2 gap-2 text-xs"></div>
-      </details>
-
-      <!-- Collapsible Theory & Physical Times -->
-      <details class="rounded-lg bg-slate-800/50 border border-slate-700/60">
-        <summary class="px-3 py-2 text-xs font-bold text-sky-300 cursor-pointer select-none">
-          설비 이론·물리 시간 스펙 편집
-        </summary>
-        <div id="theory-params-grid" class="px-3 pb-3 grid grid-cols-2 gap-2 text-xs"></div>
-      </details>
-
-      <!-- Save Actions to Google Sheets -->
-      <div class="pt-1 space-y-2">
-        <input id="inp-scenario-name" type="text" placeholder="시나리오 이름 (예: 400kg 1배치 1인)" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white" />
-        <div class="grid grid-cols-2 gap-2">
-          <button id="btn-save-params" class="py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold transition">
-            시트에 파라미터 저장
-          </button>
-          <button id="btn-save-log" class="py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition">
-            현재 결과 Sim_Log 저장
-          </button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Tab 2: Equipment Spec Inspector -->
-    <div id="tab-spec" class="tab-content hidden flex-1 overflow-y-auto p-3 space-y-3">
-      <div id="spec-detail-card" class="p-3 rounded-lg bg-slate-800/80 border border-sky-500/40">
-        <div class="flex items-center justify-between">
-          <span id="spec-zone" class="px-2 py-0.5 rounded text-[10px] font-semibold bg-sky-500/20 text-sky-300">설비 선택</span>
-          <span id="spec-status" class="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-700 text-slate-300">-</span>
-        </div>
-        <h3 id="spec-name" class="text-sm font-bold text-white mt-1.5">3D 설비를 클릭하세요</h3>
-        <div class="grid grid-cols-2 gap-1.5 mt-2.5 text-[11px]">
-          <div class="p-2 rounded bg-slate-900/80"><span class="text-slate-400 block text-[10px]">작업/전체 용량</span><span id="spec-vol" class="font-mono text-white">-</span></div>
-          <div class="p-2 rounded bg-slate-900/80"><span class="text-slate-400 block text-[10px]">처리 능력</span><span id="spec-rate" class="font-mono text-sky-300">-</span></div>
-          <div class="p-2 rounded bg-slate-900/80"><span class="text-slate-400 block text-[10px]">소비전력</span><span id="spec-power" class="font-mono text-amber-300">-</span></div>
-          <div class="p-2 rounded bg-slate-900/80"><span class="text-slate-400 block text-[10px]">외형 치수 / 재질</span><span id="spec-dim" class="font-mono text-slate-200">-</span></div>
-        </div>
-        <p id="spec-notes" class="mt-2.5 text-[11px] text-slate-300 leading-relaxed bg-slate-900/60 p-2 rounded">
-          화면의 탱크, 증류기, 펌프, 카트를 클릭하면 사양서 상세 제원이 표시됩니다.
-        </p>
-      </div>
-
-      <div>
-        <input id="spec-search" type="text" placeholder="설비명 또는 구역 검색..." class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white mb-2" />
-        <div id="spec-list" class="space-y-1.5"></div>
-      </div>
-    </div>
-
-    <!-- Tab 3: Risk Checklist (CHK-01 ~ CHK-07) -->
-    <div id="tab-check" class="tab-content hidden flex-1 overflow-y-auto p-3 space-y-2.5">
-      <div class="text-[11px] text-slate-400 bg-slate-800/60 p-2 rounded-lg border border-slate-700/60">
-        항목을 클릭하면 3D 카메라가 해당 설비로 자동 이동합니다. 상태와 메모를 수정 후 <b class="text-sky-300">시트 반영</b>을 누르세요.
-      </div>
-      <div id="checklist-container" class="space-y-2.5"></div>
-    </div>
-
-    <!-- Tab 4: Simulation Logs -->
-    <div id="tab-log" class="tab-content hidden flex-1 overflow-y-auto p-3 space-y-2.5">
-      <div class="flex items-center justify-between">
-        <span class="text-xs font-bold text-slate-200">저장된 시뮬레이션 기록 (Sim_Log)</span>
-        <button id="btn-refresh-logs" class="text-[11px] text-sky-400 hover:underline">새로고침</button>
-      </div>
-      <div id="logs-container" class="space-y-2"></div>
-    </div>
-  </aside>
-
-  <!-- Bottom Collapsible Parallel Gantt Timeline -->
-  <section id="gantt-panel" class="fixed bottom-2.5 left-2.5 right-[405px] z-20 scada-panel rounded-xl p-2.5 hidden sm:block transition-all">
-    <div class="flex items-center justify-between mb-1.5">
-      <div class="flex items-center gap-2">
-        <span class="text-[11px] font-bold text-white">병렬 공정 간트 타임라인 (1일 가동 스케줄)</span>
-        <span id="gantt-span-label" class="text-[10px] font-mono text-slate-400">08:00 ~ 18:00</span>
-      </div>
-      <div class="flex items-center gap-3 text-[10px] text-slate-300">
-        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-sm bg-sky-500"></span>당화/분쇄</span>
-        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-sm bg-amber-500"></span>증류 라인</span>
-        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-sm bg-emerald-500"></span>작업자 수동</span>
-        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-sm bg-rose-500"></span>대기/충돌</span>
-      </div>
-    </div>
-    <div id="gantt-chart" class="relative space-y-1 text-[10px]"></div>
-  </section>
-
-  <!-- Google Sheets Sync Modal -->
-  <div id="sync-modal" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4">
-    <div class="scada-panel rounded-2xl w-full max-w-lg p-5 space-y-4">
-      <div class="flex items-center justify-between border-b border-slate-700 pb-3">
-        <h2 class="text-base font-bold text-white">구글시트 (Apps Script) 웹 앱 연동</h2>
-        <button id="btn-close-sync" class="text-slate-400 hover:text-white text-lg">✕</button>
-      </div>
-      <div class="space-y-2 text-xs text-slate-300">
-        <p>Apps Script 배포 후 발급된 <b>웹 앱 URL</b>을 붙여 넣으세요. 브라우저(localStorage)에 저장되어 다음 접속 시 자동으로 불러옵니다.</p>
-        <input id="inp-gas-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-white font-mono text-xs" />
-      </div>
-      <div class="flex items-center justify-between pt-2">
-        <button id="btn-clear-url" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs">연동 해제(로컬)</button>
-        <div class="flex gap-2">
-          <button id="btn-sync-now" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">저장 및 불러오기(Sync)</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Toast Notification -->
-  <div id="toast-box" class="scada-panel px-4 py-2.5 rounded-xl text-xs font-semibold text-white border-sky-500/50"></div>
-
-  <script type="module">
-    import * as THREE from 'three';
-    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-
-    // =========================================================================
-    // 1. EMBEDDED DEFAULT DATA (EXACT MATCH TO USER'S GOOGLE SHEETS 4 TABS)
-    // =========================================================================
-    const GAS_STORAGE_KEY = 'distillery_gas_url';
-
-    const DEFAULT_EQUIPMENT = [
-      { ID: 'SILO_2T', Zone: '원료/분쇄', Name: '2T Grain Silo', Status: '신규', Work_Vol_L: 2000, Total_Vol_L: 2000, Capacity_Rate: 400, Rate_Unit: 'kg/batch', Power_kW: 0, Dim_mm: 'Ø1500', Material: 'SUS304 (3mm)', Notes: '로드셀 4점식, 공압 배출밸브(배치당 400kg 자동계량)' },
-      { ID: 'CONV_1', Zone: '원료/분쇄', Name: 'Flexible Screw Conveyor 1', Status: '신규', Work_Vol_L: 0, Total_Vol_L: 0, Capacity_Rate: 1000, Rate_Unit: 'kg/h', Power_kW: 2.2, Dim_mm: 'Ø89', Material: 'SUS304', Notes: '사일로 → 분쇄기 호퍼 이송' },
-      { ID: 'MILL_1', Zone: '원료/분쇄', Name: 'Double Roller Malt Mill', Status: '신규', Work_Vol_L: 0, Total_Vol_L: 0, Capacity_Rate: 1000, Rate_Unit: 'kg/h', Power_kW: 3.0, Dim_mm: '-', Material: 'SUS304', Notes: '2단 롤러 간격 조절식 맥아 분쇄기' },
-      { ID: 'CONV_2', Zone: '원료/분쇄', Name: 'Flexible Screw Conveyor 2', Status: '신규', Work_Vol_L: 0, Total_Vol_L: 0, Capacity_Rate: 1000, Rate_Unit: 'kg/h', Power_kW: 2.2, Dim_mm: 'Ø89', Material: 'SUS304', Notes: '분쇄기 → 당화조 호퍼 이송' },
-      { ID: 'DUST_1', Zone: '원료/분쇄', Name: 'Dual-arm Dust Collector', Status: '신규', Work_Vol_L: 0, Total_Vol_L: 0, Capacity_Rate: 20, Rate_Unit: '㎡(여과)', Power_kW: 1.5, Dim_mm: '650×950×1500', Material: 'Polyester', Notes: '모델 DB3000-2, 필터 2개 (220V 3상)' },
-      { ID: 'MASH_1', Zone: '당화/발효실', Name: 'Mash Lauter Tun', Status: '신규', Work_Vol_L: 2000, Total_Vol_L: 2800, Capacity_Rate: 400, Rate_Unit: 'kg/batch', Power_kW: 2.2, Dim_mm: 'Ø1860×H3050', Material: 'SUS304 (3/2mm)', Notes: '스팀 자켓(보온 80mm), 인버터 교반기, 역회전 측면 맥아박 배출' },
-      { ID: 'SURGE_1', Zone: '당화/발효실', Name: 'Weak Wort / Surge Tank', Status: '신규', Work_Vol_L: 2000, Total_Vol_L: 2800, Capacity_Rate: 0, Rate_Unit: '-', Power_kW: 0, Dim_mm: 'Ø1500×H2530', Material: 'SUS304 (3mm)', Notes: '단층 탱크, 상부 CIP볼, 레벨게이지' },
-      { ID: 'PUMP_WORT', Zone: '당화/발효실', Name: 'Wort Delivery Pump', Status: '신규', Work_Vol_L: 0, Total_Vol_L: 0, Capacity_Rate: 3, Rate_Unit: 'T/H', Power_kW: 2.2, Dim_mm: '양정 30m', Material: 'SUS304', Notes: '위생 원심펌프, 인버터 제어 (50L/min)' },
-      { ID: 'PHE_1', Zone: '당화/발효실', Name: 'Plate Heat Exchanger (2단)', Status: '신규', Work_Vol_L: 0, Total_Vol_L: 0, Capacity_Rate: 16, Rate_Unit: '㎡(8+8)', Power_kW: 0, Dim_mm: 'Ø51 포트', Material: 'SUS316L/304', Notes: '1단: 온수조 열회수 / 2단: 냉각수(지하수) 맥즙 냉각' },
-      { ID: 'HWT_4T', Zone: '당화/발효실', Name: '4000L Hot Water Tank', Status: '신규', Work_Vol_L: 4000, Total_Vol_L: 4400, Capacity_Rate: 0, Rate_Unit: '-', Power_kW: 0, Dim_mm: 'Ø1860×H2890', Material: 'SUS304 (3/2mm)', Notes: '스팀 가열(보온 80mm), 11월 제작도면 H2890(견적서 H3300 확인필요)' },
-      { ID: 'PUMP_HWT', Zone: '당화/발효실', Name: 'Hot Water Pump', Status: '신규', Work_Vol_L: 0, Total_Vol_L: 0, Capacity_Rate: 3, Rate_Unit: 'T/H', Power_kW: 2.2, Dim_mm: '양정 30m', Material: 'SUS304', Notes: '당화/스파징 온수 공급 펌프 (50L/min)' },
-      { ID: 'CART_LEES', Zone: '당화/발효실', Name: 'Wheat Lees Cart (맥아박 카트)', Status: '이동식', Work_Vol_L: 500, Total_Vol_L: 600, Capacity_Rate: 1, Rate_Unit: '대', Power_kW: 0, Dim_mm: '4바퀴 수동', Material: 'SUS304 (3mm)', Notes: '400kg 투입 시 습윤 맥아박 약 500kg 발생, 수동 배출 왕복' },
-      { ID: 'FERM_1', Zone: '당화/발효실', Name: 'Fermenter #1 (FST01)', Status: '신규', Work_Vol_L: 2000, Total_Vol_L: 2800, Capacity_Rate: 0, Rate_Unit: '-', Power_kW: 0, Dim_mm: 'Ø1400×H2550', Material: 'SUS304 (3/2mm)', Notes: '냉각 자켓+PU 50mm, 2.0S 배기배관, 상부 작업대 제외(사다리 접근)' },
-      { ID: 'FERM_2', Zone: '당화/발효실', Name: 'Fermenter #2 (FST02)', Status: '신규', Work_Vol_L: 2000, Total_Vol_L: 2800, Capacity_Rate: 0, Rate_Unit: '-', Power_kW: 0, Dim_mm: 'Ø1400×H2550', Material: 'SUS304 (3/2mm)', Notes: '냉각 자켓+PU 50mm, 2.0S 배기배관' },
-      { ID: 'FERM_3', Zone: '당화/발효실', Name: 'Fermenter #3 (FST03)', Status: '신규', Work_Vol_L: 2000, Total_Vol_L: 2800, Capacity_Rate: 0, Rate_Unit: '-', Power_kW: 0, Dim_mm: 'Ø1400×H2550', Material: 'SUS304 (3/2mm)', Notes: '냉각 자켓+PU 50mm, 2.0S 배기배관' },
-      { ID: 'FERM_4', Zone: '당화/발효실', Name: 'Fermenter #4 (FST04)', Status: '신규', Work_Vol_L: 2000, Total_Vol_L: 2800, Capacity_Rate: 0, Rate_Unit: '-', Power_kW: 0, Dim_mm: 'Ø1400×H2550', Material: 'SUS304 (3/2mm)', Notes: '냉각 자켓+PU 50mm, 2.0S 배기배관' },
-      { ID: 'PUMP_CART', Zone: '당화/발효실', Name: 'Mobile Cart Pump', Status: '이동식', Work_Vol_L: 0, Total_Vol_L: 0, Capacity_Rate: 3, Rate_Unit: 'T/H', Power_kW: 2.2, Dim_mm: '코드 25m', Material: 'SUS304', Notes: '식품용 호스(6m×2, 8m×2), 발효액→워시스틸 이송 수동 체결' },
-      { ID: 'CIP_200', Zone: '당화/발효실', Name: '200L Mobile CIP Cart', Status: '이동식', Work_Vol_L: 200, Total_Vol_L: 200, Capacity_Rate: 3, Rate_Unit: 'T/H', Power_kW: 1.5, Dim_mm: '이동식 카트', Material: 'SUS304', Notes: '단일 탱크 가열식 이동형 CIP' },
-      { ID: 'STILL_WASH', Zone: '증류실', Name: '2000L Wash Still (1차 증류기)', Status: '신규', Work_Vol_L: 2000, Total_Vol_L: 3200, Capacity_Rate: 0, Rate_Unit: '-', Power_kW: 0, Dim_mm: 'H~3450(스완넥)', Material: 'T2 적동(5/3mm)', Notes: '스팀 ≤0.3MPa, 1단 웜코일(15회,Ø1300)+2단 냉수콘덴서, L-DENS 7400' },
-      { ID: 'STILL_SPIRIT', Zone: '증류실', Name: '1200L Spirit Still (2차 증류기)', Status: '신규', Work_Vol_L: 1200, Total_Vol_L: 1700, Capacity_Rate: 0, Rate_Unit: '-', Power_kW: 0, Dim_mm: 'H~3200', Material: 'T2 적동(5/3mm)', Notes: '스팀 ≤0.3MPa, 1단 웜코일(15회,Ø1300)+2단 냉수콘덴서, L-DENS 7400' },
-      { ID: 'SAFE_1', Zone: '증류실', Name: 'Spirit Safe', Status: '신규', Work_Vol_L: 0, Total_Vol_L: 0, Capacity_Rate: 0, Rate_Unit: '-', Power_kW: 0, Dim_mm: '오픈커버형', Material: 'SUS304/아크릴', Notes: '초류/본류/후류 수동 컷팅 조작 및 비중/도수 확인' },
-      { ID: 'REC_LOW', Zone: '증류실', Name: 'Low Wines Receiver', Status: '신규', Work_Vol_L: 1200, Total_Vol_L: 1200, Capacity_Rate: 0, Rate_Unit: '-', Power_kW: 0, Dim_mm: '-', Material: 'SUS304 (3mm)', Notes: '1차 조류액(Low Wines) 저장' },
-      { ID: 'REC_HT', Zone: '증류실', Name: 'Heads & Tails Receiver', Status: '신규', Work_Vol_L: 900, Total_Vol_L: 900, Capacity_Rate: 0, Rate_Unit: '-', Power_kW: 0, Dim_mm: '-', Material: 'SUS304 (3mm)', Notes: '초류/후류 저장 (P&ID 800L → 최종견적 900L 확정)' },
-      { ID: 'REC_HEARTS', Zone: '증류실', Name: 'Hearts Receiver Tank', Status: '신규', Work_Vol_L: 900, Total_Vol_L: 900, Capacity_Rate: 0, Rate_Unit: '-', Power_kW: 0, Dim_mm: '-', Material: 'SUS304 (3mm)', Notes: '본류(New Make) 저장 (P&ID 800L → 최종견적 900L 확정)' },
-      { ID: 'PUMP_CIP_DIST', Zone: '증류실', Name: 'Distillation CIP / H&T Pump', Status: '신규', Work_Vol_L: 0, Total_Vol_L: 0, Capacity_Rate: 3, Rate_Unit: 'T/H', Power_kW: 2.2, Dim_mm: '방폭형', Material: 'SUS304', Notes: '증류기 CIP 순환 및 초·후류 이송 겸용' },
-      { ID: 'PUMP_ALC', Zone: '증류실', Name: 'Alcohol Cart Pump', Status: '이동식', Work_Vol_L: 0, Total_Vol_L: 0, Capacity_Rate: 3, Rate_Unit: 'T/H', Power_kW: 0.75, Dim_mm: '방폭형', Material: 'SUS304', Notes: '본류(Hearts) 이송용 이동식 방폭 펌프' },
-      { ID: 'EX_TANK_1_6', Zone: '증류실', Name: '기존 저장/제성 탱크 (6기)', Status: '기존연동', Work_Vol_L: 2000, Total_Vol_L: 2000, Capacity_Rate: 6, Rate_Unit: '기', Power_kW: 0, Dim_mm: '우측 하단 배치', Material: 'SUS304', Notes: '기존 설비 연동 (제성실 스텐레스 라이닝 구역)' },
-      { ID: 'CT_150', Zone: '유틸리티', Name: 'Cooling Tower (CU-150RT)', Status: '신규', Work_Vol_L: 6000, Total_Vol_L: 6000, Capacity_Rate: 150, Rate_Unit: 'RT', Power_kW: 0, Dim_mm: '수조 2×2×1.5m', Material: 'FRP/STS', Notes: '신규 냉각탑 + 냉각수 탱크 6T + 펌프(DP125-114)' },
-      { ID: 'EX_UTILITY', Zone: '유틸리티', Name: '기존 유틸리티 (칠러·보일러·에어·지하수)', Status: '기존연동', Work_Vol_L: 0, Total_Vol_L: 0, Capacity_Rate: 1, Rate_Unit: '식', Power_kW: 0, Dim_mm: '천장고 3647mm', Material: 'STS/배관', Notes: '스팀 50A/40A, 에어 15A, 지하수 1.5S, 증류폐액 50A 폐수장 직결' }
-    ];
-
-    const DEFAULT_PARAMS = [
-      { Param_Key: 'malt_kg_per_batch', Category: '기본입력', Label: '배치당 맥아 투입량', Value: 400, Unit: 'kg' },
-      { Param_Key: 'wort_vol_per_batch', Category: '기본입력', Label: '배치당 맥즙 생산량', Value: 2000, Unit: 'L' },
-      { Param_Key: 'batches_per_day', Category: '기본입력', Label: '일일 당화 배치 횟수', Value: 1, Unit: '회/일' },
-      { Param_Key: 'worker_count', Category: '기본입력', Label: '현장 투입 작업자 수', Value: 1, Unit: '명' },
-      { Param_Key: 'work_hours_per_day', Category: '기본입력', Label: '1일 정규 근무 시간', Value: 8, Unit: '시간' },
-      { Param_Key: 'wet_lees_ratio', Category: '기본입력', Label: '습윤 맥아박 환산 배수', Value: 1.25, Unit: '배' },
-      { Param_Key: 'milling_rate_kgh', Category: '설비이론', Label: '분쇄/컨베이어 처리량', Value: 1000, Unit: 'kg/h' },
-      { Param_Key: 'pump_rate_lpm', Category: '설비이론', Label: '표준 이송 펌프 유량', Value: 50, Unit: 'L/min' },
-      { Param_Key: 'phe_cool_rate_lpm', Category: '설비이론', Label: '열교환기 맥즙 냉각 유량', Value: 45, Unit: 'L/min' },
-      { Param_Key: 'lees_cart_cap_kg', Category: '설비이론', Label: '맥아박 카트 1회 적재 한계', Value: 250, Unit: 'kg' },
-      { Param_Key: 'mash_in_hold_min', Category: '공정물리', Label: '당화(Mashing) 유지 시간', Value: 90, Unit: '분' },
-      { Param_Key: 'lauter_sparge_min', Category: '공정물리', Label: '여과 및 스파징 시간', Value: 90, Unit: '분' },
-      { Param_Key: 'ferm_hours', Category: '공정물리', Label: '발효 소요 시간', Value: 72, Unit: '시간' },
-      { Param_Key: 'wash_still_min', Category: '공정물리', Label: '1차 워시 증류 시간', Value: 360, Unit: '분' },
-      { Param_Key: 'spirit_still_min', Category: '공정물리', Label: '2차 스피릿 증류 시간', Value: 480, Unit: '분' },
-      { Param_Key: 'cip_cycle_min', Category: '공정물리', Label: 'CIP 세척 순환 시간', Value: 40, Unit: '분' },
-      { Param_Key: 'man_silo_load_min', Category: '작업자수동', Label: '사일로 원료 투입/준비', Value: 25, Unit: '분' },
-      { Param_Key: 'man_mash_setup_min', Category: '작업자수동', Label: '당화수 확인 및 교반 세팅', Value: 15, Unit: '분' },
-      { Param_Key: 'man_lees_per_trip_min', Category: '작업자수동', Label: '맥아박 카트 1회 배출/왕복', Value: 25, Unit: '분' },
-      { Param_Key: 'man_yeast_pitch_min', Category: '작업자수동', Label: '발효조 상부 효모 투입/점검', Value: 20, Unit: '분' },
-      { Param_Key: 'man_hose_connect_min', Category: '작업자수동', Label: '이동식 펌프/호스 체결·해체', Value: 20, Unit: '분' },
-      { Param_Key: 'man_cip_move_min', Category: '작업자수동', Label: 'CIP 카트 이동 및 호스 체결', Value: 25, Unit: '분' },
-      { Param_Key: 'man_still_cut_min', Category: '작업자수동', Label: '스피릿 세이프 컷팅/감시', Value: 35, Unit: '분' },
-      { Param_Key: 'man_still_finish_min', Category: '작업자수동', Label: '증류 폐액 배출 확인/마무리', Value: 25, Unit: '분' }
-    ];
-
-    const CHECKLIST_TARGET_MAP = {
-      'CHK-01': 'CT_150',
-      'CHK-02': 'SILO_2T',
-      'CHK-03': 'FERM_1',
-      'CHK-04': 'CART_LEES',
-      'CHK-05': 'MASH_1',
-      'CHK-06': 'STILL_WASH',
-      'CHK-07': 'HWT_4T'
-    };
-
-    const DEFAULT_CHECKLIST = [
-      { Check_ID: 'CHK-01', Category: '유틸리티', Issue_Title: '기존 칠러(냉동기) 용량 연동 확인', Current_Spec: '신규 150RT 쿨링타워 + 지하수 1.5S 배관 (칠러 제외)', Check_Point: '여름철 발효조 4기 자켓 + 증류기 2단 냉수 콘덴서 동시 가동 시 기존 칠러 여유 용량 충분 여부', Status: '미확인', Owner_Memo: '기존 설비 연동 확정(용량 체크)' },
-      { Check_ID: 'CHK-02', Category: '원료/동선', Issue_Title: '2T 사일로 상부 원료 투입 수단', Current_Spec: '컨베이어 1·2만 포함 (사일로 상부 호이스트/리프트 없음)', Check_Point: '외부에서 사일로 상부로 맥아 포대/톤백을 올릴 지게차·호이스트 동선 및 공간 확보 여부', Status: '미확인', Owner_Memo: '' },
-      { Check_ID: 'CHK-03', Category: '안전/작업성', Issue_Title: '발효조 상부 작업대 삭제(removed)', Current_Spec: '발효조 높이 2,550mm, 4기 연결 데크 견적 제외', Check_Point: '효모 투입·상부 맨홀·CIP 점검을 이동식 사다리로 처리 가능한지(천장고 3,647mm 고려)', Status: '미확인', Owner_Memo: '' },
-      { Check_ID: 'CHK-04', Category: '폐기물/병목', Issue_Title: '맥아박 카트 1대 용량 및 하중', Current_Spec: '수동 4바퀴 카트 1대 (400kg 투입 시 습윤 맥아박 ~500kg)', Check_Point: '1회 적재 한계 초과로 배출 중 교반기 중단 및 2~3회 왕복 필요 여부, 1인 이동 하중 점검', Status: '미확인', Owner_Memo: '' },
-      { Check_ID: 'CHK-05', Category: '자동화/계약', Issue_Title: '스팀 밸브 자동/수동 표기 모순', Current_Spec: '견적 8번 제목 Automatic vs 세부내역 Manual steam valves', Check_Point: 'PLC 자동 온도 제어를 위한 공압/비례제어 자동밸브 포함인지 단순 오기인지 발주처 확정 필요', Status: '미확인', Owner_Memo: '' },
-      { Check_ID: 'CHK-06', Category: '전기/방폭', Issue_Title: '전기 2차 배선 및 방폭 시공 경계', Current_Spec: '보벤 10번(전원/신호선) 제외, 국내 견적 전기 1차 및 HMI', Check_Point: '제어반→각 모터·센서 2차 배선 및 증류실 방폭 전선관 공사가 국내 견적에 포함인지 확인', Status: '미확인', Owner_Memo: '' },
-      { Check_ID: 'CHK-07', Category: '치수/정합성', Issue_Title: '도면-견적 간 치수·용량 불일치', Current_Spec: '리시버(P&ID 800L vs 견적 900L), 온수조(도면 H2890 vs 견적 H3300)', Check_Point: '최종 제작 도면 기준으로 천장고(3,647mm) 간섭 및 배관 높이 재검토', Status: '미확인', Owner_Memo: '' }
-    ];
-
-    // App State
-    const state = {
-      gasUrl: localStorage.getItem(GAS_STORAGE_KEY) || '',
-      isConnected: false,
-      equipment: structuredClone(DEFAULT_EQUIPMENT),
-      paramsList: structuredClone(DEFAULT_PARAMS),
-      params: {},
-      checklist: structuredClone(DEFAULT_CHECKLIST),
-      logs: [],
-      simResult: null,
-      // Playback
-      isPlaying: true,
-      speed: 60, // 60x: 1 real sec = 1 sim min
-      simMin: 0, // minutes since 08:00 of Day 1
-      selectedEqId: null
-    };
-
-    function syncParamsMap() {
-      state.params = {};
-      state.paramsList.forEach(p => { state.params[p.Param_Key] = Number(p.Value); });
-    }
-    syncParamsMap();
-
-    // =========================================================================
-    // 2. TOAST & GOOGLE SHEETS API LAYER
-    // =========================================================================
-    let toastTimer = null;
-    function showToast(msg, isError = false) {
-      const box = document.getElementById('toast-box');
-      box.textContent = msg;
-      box.style.borderColor = isError ? 'rgba(239,68,68,0.7)' : 'rgba(56,189,248,0.6)';
-      box.classList.add('show');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => box.classList.remove('show'), 3200);
-    }
-
-    function updateConnectionBadge(connected) {
-      state.isConnected = connected;
-      const pill = document.getElementById('sheet-status-pill');
-      if (connected) {
-        pill.textContent = '● 구글시트 연동됨';
-        pill.className = 'px-2 py-1 rounded-md text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
-      } else {
-        pill.textContent = '● 로컬 기본값';
-        pill.className = 'px-2 py-1 rounded-md text-[10px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30';
-      }
-    }
-
-    async function fetchFromGoogleSheets(silent = false) {
-      if (!state.gasUrl) {
-        updateConnectionBadge(false);
-        return;
-      }
-      try {
-        if (!silent) showToast('구글시트 데이터 불러오는 중...');
-        const res = await fetch(state.gasUrl, { method: 'GET' });
-        const data = await res.json();
-        if (!data.ok) throw new Error(data.error || '응답 오류');
-
-        if (Array.isArray(data.equipment) && data.equipment.length) state.equipment = data.equipment;
-        if (Array.isArray(data.params) && data.params.length) {
-          state.paramsList = data.params;
-          syncParamsMap();
-        }
-        if (Array.isArray(data.checklist) && data.checklist.length) state.checklist = data.checklist;
-        if (Array.isArray(data.logs)) state.logs = data.logs;
-
-        updateConnectionBadge(true);
-        renderAllUI();
-        recomputeSimulation();
-        if (!silent) showToast('✅ 구글시트 4개 탭 동기화 완료!');
-      } catch (err) {
-        updateConnectionBadge(false);
-        if (!silent) showToast(`연동 실패(로컬 기본값 사용): ${err.message}`, true);
-      }
-    }
-
-    async function postToGoogleSheets(payload) {
-      if (!state.gasUrl) {
-        showToast('먼저 상단 [구글시트 연동]에서 웹 앱 URL을 등록하세요.', true);
-        return false;
-      }
-      try {
-        const res = await fetch(state.gasUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(payload)
-        });
-        const data = await res.json();
-        if (!data.ok) throw new Error(data.error || '저장 실패');
-        showToast(`✅ ${data.message || '구글시트에 저장되었습니다.'}`);
-        return true;
-      } catch (err) {
-        showToast(`저장 오류: ${err.message}`, true);
-        return false;
-      }
-    }
-
-    // =========================================================================
-    // 3. DISCRETE-EVENT PROCESS ENGINE & BOTTLENECK CALCULATOR
-    // =========================================================================
-    function recomputeSimulation() {
-      const p = state.params;
-      const maltKg = Math.max(50, p.malt_kg_per_batch || 400);
-      const wortVol = Math.max(500, p.wort_vol_per_batch || 2000);
-      const batches = Math.max(1, Math.round(p.batches_per_day || 1));
-      const workers = Math.max(1, Math.min(3, Math.round(p.worker_count || 1)));
-      const workHours = Math.max(4, p.work_hours_per_day || 8);
-      const fermHours = Math.max(24, p.ferm_hours || 72);
-
-      // 1) Equipment Theory Times (per batch)
-      const millMin = Math.round((maltKg / Math.max(100, p.milling_rate_kgh || 1000)) * 60);
-      const pumpWortMin = Math.round(wortVol / Math.max(10, p.pump_rate_lpm || 50));
-      const pheCoolMin = Math.round(wortVol / Math.max(10, p.phe_cool_rate_lpm || 45));
-      const mashHold = p.mash_in_hold_min || 90;
-      const lauterMin = p.lauter_sparge_min || 90;
-      const washStillMin = p.wash_still_min || 360;
-      const spiritStillMin = p.spirit_still_min || 480;
-      const cipMin = p.cip_cycle_min || 40;
-
-      const mashLineTheoryPerBatch = millMin + mashHold + lauterMin + pumpWortMin + pheCoolMin;
-      const equipTheoryMin = Math.round(mashLineTheoryPerBatch * batches + washStillMin + spiritStillMin);
-
-      // 2) Wet Lees & Cart Trips
-      const wetLeesKg = Math.round(maltKg * (p.wet_lees_ratio || 1.25));
-      const leesTrips = Math.max(1, Math.ceil(wetLeesKg / Math.max(50, p.lees_cart_cap_kg || 250)));
-
-      // 3) Worker Manual Times
-      const manSilo = p.man_silo_load_min || 25;
-      const manMash = p.man_mash_setup_min || 15;
-      const manLeesTotal = (p.man_lees_per_trip_min || 25) * leesTrips;
-      const manYeast = p.man_yeast_pitch_min || 20;
-      const manHose = p.man_hose_connect_min || 20;
-      const manCip = p.man_cip_move_min || 25;
-      const manCut = p.man_still_cut_min || 35;
-      const manFinish = p.man_still_finish_min || 25;
-
-      const workerManualPerMashBatch = manSilo + manMash + manLeesTotal + manYeast + manCip;
-      const workerManualDistill = manHose + manCut + manFinish;
-      const workerManualMin = Math.round(workerManualPerMashBatch * batches + workerManualDistill);
-
-      // 4) Parallel Schedule Engine (Finite Worker Pool)
-      const workerFreeAt = new Array(workers).fill(0);
-      const workerTasks = Array.from({ length: workers }, () => []);
-      const machineTasks = [];
-      let totalWorkerWaitMin = 0;
-
-      function assignWorker(desiredStart, duration, label, zoneKey, color) {
-        let bestIdx = 0;
-        for (let i = 1; i < workers; i++) {
-          if (workerFreeAt[i] < workerFreeAt[bestIdx]) bestIdx = i;
-        }
-        const actualStart = Math.max(desiredStart, workerFreeAt[bestIdx]);
-        const wait = Math.max(0, actualStart - desiredStart);
-        totalWorkerWaitMin += wait;
-        const end = actualStart + duration;
-        workerFreeAt[bestIdx] = end;
-        workerTasks[bestIdx].push({ start: actualStart, end, label, zoneKey, color, wait });
-        return { actualStart, end, wait, workerIdx: bestIdx };
-      }
-
-      // Schedule Mash Batches sequentially on Mash Line
-      let mashCursor = 0;
-      for (let b = 0; b < batches; b++) {
-        const tag = batches > 1 ? `#${b + 1} ` : '';
-        const wSilo = assignWorker(mashCursor, manSilo, `${tag}사일로 투입`, 'SILO_2T', '#10b981');
-        const millStart = wSilo.end;
-        const millEnd = millStart + millMin;
-        machineTasks.push({ track: '분쇄/당화', start: millStart, end: millEnd, label: `${tag}분쇄(${millMin}m)`, color: '#0ea5e9', phase: 'milling' });
-
-        const wMash = assignWorker(millEnd, manMash, `${tag}당화 세팅`, 'MASH_1', '#10b981');
-        const mashStart = wMash.end;
-        const mashEnd = mashStart + mashHold + lauterMin;
-        machineTasks.push({ track: '분쇄/당화', start: mashStart, end: mashEnd, label: `${tag}당화·여과(${mashHold + lauterMin}m)`, color: '#0284c7', phase: 'mashing' });
-
-        const coolStart = mashEnd;
-        const coolEnd = coolStart + pheCoolMin;
-        machineTasks.push({ track: '분쇄/당화', start: coolStart, end: coolEnd, label: `${tag}열교환 냉각(${pheCoolMin}m)`, color: '#38bdf8', phase: 'cooling' });
-
-        const wYeast = assignWorker(coolEnd, manYeast, `${tag}효모 투입(사다리)`, 'FERM_1', '#10b981');
-        const wLees = assignWorker(coolStart + 10, manLeesTotal, `${tag}맥아박(${leesTrips}회)`, 'CART_LEES', leesTrips >= 2 ? '#f59e0b' : '#10b981');
-        const wCip = assignWorker(Math.max(wLees.end, wYeast.end), manCip, `${tag}CIP 연결`, 'CIP_200', '#06b6d4');
-        machineTasks.push({ track: 'CIP/맥아박', start: wCip.end, end: wCip.end + cipMin, label: `${tag}CIP 세척(${cipMin}m)`, color: '#06b6d4', phase: 'cip' });
-
-        mashCursor = wCip.end + cipMin;
-      }
-
-      // Schedule Parallel Distillation Line (runs simultaneously from morning using fermented wash)
-      const wHose = assignWorker(10, manHose, '펌프/호스 체결', 'PUMP_CART', '#10b981');
-      const washTransferEnd = wHose.end + pumpWortMin;
-      machineTasks.push({ track: '1차 워시스틸', start: wHose.end, end: washTransferEnd, label: `발효액 이송(${pumpWortMin}m)`, color: '#fb923c', phase: 'wash_fill' });
-      const washEnd = washTransferEnd + washStillMin;
-      machineTasks.push({ track: '1차 워시스틸', start: washTransferEnd, end: washEnd, label: `워시 증류(${washStillMin}m)`, color: '#f97316', phase: 'wash_distill' });
-
-      // Spirit Still (2nd Distillation) runs in parallel with Low Wines from previous batch
-      const spiritStart = 30;
-      const spiritEnd = spiritStart + spiritStillMin;
-      machineTasks.push({ track: '2차 스피릿스틸', start: spiritStart, end: spiritEnd, label: `스피릿 증류(${spiritStillMin}m)`, color: '#ea580c', phase: 'spirit_distill' });
-
-      // Spirit Safe Cutting right in the middle of Spirit Still run (potential worker conflict!)
-      const cutDesired = spiritStart + Math.round(spiritStillMin * 0.42);
-      const wCut = assignWorker(cutDesired, manCut, '스피릿 컷팅', 'SAFE_1', '#f43f5e');
-      const wFinish = assignWorker(Math.max(washEnd, spiritEnd), manFinish, '폐액 배출/마무리', 'STILL_WASH', '#10b981');
-
-      const parallelTotalMin = Math.max(
-        mashCursor,
-        washEnd,
-        spiritEnd,
-        wFinish.end,
-        ...workerFreeAt
-      );
-      const overtimeMin = Math.max(0, parallelTotalMin - workHours * 60);
-
-      // 5) Fermenter 4-Unit Utilization & Overflow Bottleneck
-      const requiredFermenters = batches * (fermHours / 24);
-      const fermenterUtilPct = Math.min(100, Math.round((requiredFermenters / 4) * 100));
-      const fermenterBlocked = requiredFermenters > 4;
-
-      // 6) Identify Primary Bottleneck
-      let bottleneckNode = '병목 없음 (정상 여유)';
-      let bottleneckDetail = `4기 발효조 가동률 ${fermenterUtilPct}%, 작업자 대기 ${totalWorkerWaitMin}분으로 안정적입니다.`;
-      let bottleneckEqId = null;
-
-      if (fermenterBlocked) {
-        bottleneckNode = `발효조 4기 만수 병목 (${requiredFermenters.toFixed(1)}기 필요)`;
-        bottleneckDetail = `일 ${batches}배치 × 발효 ${fermHours}시간 조건에서는 발효조가 최소 ${Math.ceil(requiredFermenters)}기 필요하여 당화조가 대기(Blocked)합니다.`;
-        bottleneckEqId = 'FERM_1';
-      } else if (totalWorkerWaitMin >= 25) {
-        bottleneckNode = `작업자 ${workers}인 동선 충돌 (대기 ${totalWorkerWaitMin}분)`;
-        bottleneckDetail = `맥아박 배출(${leesTrips}회)과 스피릿 세이프 컷팅·호스 체결이 겹쳐 작업자 대기 시간이 발생합니다. 인원 증원(2명)을 검토하세요.`;
-        bottleneckEqId = 'SAFE_1';
-      } else if (overtimeMin > 0) {
-        bottleneckNode = `증류기/일일 가동 초과 (+${overtimeMin}분 연장)`;
-        bottleneckDetail = `2차 스피릿 증류(${spiritStillMin}분) 및 마무리 작업이 정규 근무(${workHours}시간)를 초과합니다.`;
-        bottleneckEqId = 'STILL_SPIRIT';
-      } else if (leesTrips >= 2) {
-        bottleneckNode = `맥아박 카트 ${leesTrips}회 왕복 지연 (${wetLeesKg}kg)`;
-        bottleneckDetail = `습윤 맥아박 ${wetLeesKg}kg이 카트 1회 한계(${p.lees_cart_cap_kg}kg)를 초과해 수동 배출 왕복이 필요합니다.`;
-        bottleneckEqId = 'CART_LEES';
-      }
-
-      state.simResult = {
-        maltKg, batches, workers, workHours, fermHours,
-        millMin, pumpWortMin, pheCoolMin, wetLeesKg, leesTrips,
-        equipTheoryMin, workerManualMin, parallelTotalMin, overtimeMin,
-        totalWorkerWaitMin, fermenterUtilPct, fermenterBlocked,
-        bottleneckNode, bottleneckDetail, bottleneckEqId,
-        machineTasks, workerTasks,
-        spiritStart, spiritEnd, washTransferEnd, washEnd
-      };
-
-      updateKPICards();
-      renderGanttChart();
-      rebuildOperators(workers);
-    }
-
-    function fmtMin(m) {
-      const h = Math.floor(m / 60);
-      const mm = Math.round(m % 60);
-      return h > 0 ? `${h}시간 ${mm}분` : `${mm}분`;
-    }
-
-    function updateKPICards() {
-      const r = state.simResult;
-      if (!r) return;
-      document.getElementById('kpi-equip-min').textContent = fmtMin(r.equipTheoryMin);
-      document.getElementById('kpi-worker-min').textContent = fmtMin(r.workerManualMin);
-      document.getElementById('kpi-parallel-min').textContent = fmtMin(r.parallelTotalMin);
-
-      const otEl = document.getElementById('kpi-overtime');
-      if (r.overtimeMin > 0) {
-        otEl.textContent = `⚠ 정규 초과 +${fmtMin(r.overtimeMin)}`;
-        otEl.className = 'text-[10px] font-semibold text-rose-400 mt-0.5';
-      } else {
-        otEl.textContent = `✓ 정규 ${r.workHours}시간 내 완료`;
-        otEl.className = 'text-[10px] font-semibold text-emerald-400 mt-0.5';
-      }
-
-      const fEl = document.getElementById('kpi-ferm-util');
-      fEl.textContent = `${r.fermenterUtilPct}%` + (r.fermenterBlocked ? ' (만수)' : '');
-      fEl.className = `text-base font-bold font-mono mt-0.5 ${r.fermenterBlocked ? 'text-rose-400' : 'text-emerald-300'}`;
-      document.getElementById('kpi-lees-trips').textContent = `습윤 맥아박 ${r.wetLeesKg}kg (${r.leesTrips}회 왕복)`;
-
-      const bBox = document.getElementById('kpi-bottleneck-box');
-      const isOk = !r.bottleneckEqId;
-      bBox.className = isOk
-        ? 'p-2.5 rounded-lg bg-emerald-950/40 border border-emerald-500/40'
-        : 'p-2.5 rounded-lg bg-rose-950/50 border border-rose-500/40';
-      document.getElementById('kpi-bottleneck-text').textContent = r.bottleneckNode;
-      document.getElementById('kpi-bottleneck-detail').textContent = r.bottleneckDetail;
-    }
-
-    function renderGanttChart() {
-      const r = state.simResult;
-      if (!r) return;
-      const totalSpan = Math.max(480, Math.ceil(r.parallelTotalMin / 60) * 60);
-      const endH = 8 + Math.floor(totalSpan / 60);
-      document.getElementById('gantt-span-label').textContent = `08:00 ~ ${String(endH).padStart(2, '0')}:00 (총 ${fmtMin(r.parallelTotalMin)})`;
-
-      const tracks = [
-        { name: '분쇄/당화', items: r.machineTasks.filter(t => t.track === '분쇄/당화') },
-        { name: '1차 워시스틸', items: r.machineTasks.filter(t => t.track === '1차 워시스틸') },
-        { name: '2차 스피릿스틸', items: r.machineTasks.filter(t => t.track === '2차 스피릿스틸') },
-        { name: 'CIP/세척', items: r.machineTasks.filter(t => t.track === 'CIP/맥아박') }
-      ];
-      r.workerTasks.forEach((wt, idx) => {
-        tracks.push({ name: `작업자 ${idx + 1}`, items: wt });
-      });
-
-      const container = document.getElementById('gantt-chart');
-      container.innerHTML = '';
-
-      tracks.forEach(tr => {
-        const row = document.createElement('div');
-        row.className = 'flex items-center gap-2';
-        row.innerHTML = `<div class="w-20 shrink-0 text-slate-400 truncate font-medium">${tr.name}</div>`;
-        const barWrap = document.createElement('div');
-        barWrap.className = 'relative flex-1 h-4 bg-slate-900/90 rounded overflow-hidden border border-slate-800';
-
-        // Regular work hours vertical line
-        const regPct = Math.min(100, (r.workHours * 60 / totalSpan) * 100);
-        const regLine = document.createElement('div');
-        regLine.className = 'absolute top-0 bottom-0 w-px bg-rose-500/50 z-10';
-        regLine.style.left = `${regPct}%`;
-        barWrap.appendChild(regLine);
-
-        tr.items.forEach(it => {
-          const left = (it.start / totalSpan) * 100;
-          const width = Math.max(1.2, ((it.end - it.start) / totalSpan) * 100);
-          const seg = document.createElement('div');
-          seg.className = 'absolute top-0.5 bottom-0.5 rounded-sm px-1 text-[9px] text-white font-semibold truncate leading-3';
-          seg.style.left = `${left}%`;
-          seg.style.width = `${width}%`;
-          seg.style.backgroundColor = it.wait > 5 ? '#e11d48' : it.color;
-          seg.title = `${it.label} (${fmtMin(it.start)}~${fmtMin(it.end)})${it.wait > 0 ? ` [대기 ${it.wait}분]` : ''}`;
-          seg.textContent = it.label;
-          barWrap.appendChild(seg);
-        });
-
-        row.appendChild(barWrap);
-        container.appendChild(row);
-      });
-
-      // Playhead line
-      const playhead = document.createElement('div');
-      playhead.id = 'gantt-playhead';
-      playhead.className = 'absolute top-0 bottom-0 w-0.5 bg-sky-400 shadow-[0_0_8px_#38bdf8] pointer-events-none z-20';
-      playhead.style.left = '88px';
-      container.appendChild(playhead);
-    }
-
-    // =========================================================================
-    // 4. THREE.JS 3D DISTILLERY SCENE
-    // =========================================================================
-    let scene, camera, renderer, controls, raycaster, pointer;
-    const interactiveMeshes = [];
-    const eq3DMap = new Map();       // eqId -> { group, statusRing, liquidMesh, liquidMaxH, liquidBaseY, labelEl, worldPos }
-    const flowParticles = [];
-    const maltParticles = [];
-    let ceilingGroup, stirrerMesh, leesCartGroup, pumpCartGroup, cipCartGroup;
-    let operators = [];
-    let camAnim = null;
-
-    const MAT = {
-      stainless: new THREE.MeshStandardMaterial({ color: 0xd1dae3, metalness: 0.78, roughness: 0.25 }),
-      stainlessDark: new THREE.MeshStandardMaterial({ color: 0x64748b, metalness: 0.72, roughness: 0.38 }),
-      copper: new THREE.MeshStandardMaterial({ color: 0xd97736, metalness: 0.88, roughness: 0.2 }),
-      brass: new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.85, roughness: 0.24 }),
-      blueSteel: new THREE.MeshStandardMaterial({ color: 0x1d4ed8, metalness: 0.45, roughness: 0.45 }),
-      galvanized: new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.65, roughness: 0.4 }),
-      glass: new THREE.MeshPhysicalMaterial({ color: 0xe0f2fe, metalness: 0.05, roughness: 0.1, transparent: true, opacity: 0.36 }),
-      cabinet: new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.3, roughness: 0.5 }),
-      liquidWort: new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.25, transparent: true, opacity: 0.82 }),
-      liquidSpirit: new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.15, transparent: true, opacity: 0.75 }),
-      pipeMalt: new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.65, roughness: 0.3 }),
-      pipeWater: new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.4, roughness: 0.35 }),
-      pipeMash: new THREE.MeshStandardMaterial({ color: 0xf97316, metalness: 0.5, roughness: 0.3 })
-    };
-
-    // Waypoints for 3D Operator Navigation (through doorway at X=0, Z=+0.5)
-    const WAYPOINTS = {
-      DOOR_L: new THREE.Vector3(-0.8, 0, 0.5),
-      DOOR_R: new THREE.Vector3(0.8, 0, 0.5),
-      SILO_2T: new THREE.Vector3(-9.8, 0, -4.4),
-      MASH_1: new THREE.Vector3(-9.1, 0, -2.0),
-      CART_LEES: new THREE.Vector3(-8.8, 0, -0.9),
-      FERM_1: new THREE.Vector3(-4.2, 0, 2.3),
-      PUMP_CART: new THREE.Vector3(-3.2, 0, 1.4),
-      CIP_200: new THREE.Vector3(-6.8, 0, -2.8),
-      SAFE_1: new THREE.Vector3(5.0, 1.3, -2.0),
-      STILL_WASH: new THREE.Vector3(2.8, 1.3, -2.1),
-      DECK_STAIR_BOT: new THREE.Vector3(10.3, 0, -2.4),
-      DECK_STAIR_TOP: new THREE.Vector3(9.0, 1.3, -2.4)
-    };
-
-    function init3D() {
-      const container = document.getElementById('viewport');
-      scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x090e1a);
-      scene.fog = new THREE.FogExp2(0x090e1a, 0.011);
-
-      camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 140);
-      camera.position.set(0, 18.5, 20.5);
-
-      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-      renderer.setSize(container.clientWidth, container.clientHeight);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-      renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.15;
-      container.appendChild(renderer.domElement);
-
-      controls = new OrbitControls(camera, renderer.domElement);
-      controls.enableDamping = true;
-      controls.dampingFactor = 0.06;
-      controls.maxPolarAngle = Math.PI * 0.49;
-      controls.minDistance = 2.2;
-      controls.maxDistance = 52;
-      controls.target.set(0, 1.2, 0);
-
-      raycaster = new THREE.Raycaster();
-      pointer = new THREE.Vector2();
-
-      // Lighting
-      scene.add(new THREE.HemisphereLight(0xe2e8f0, 0x1e293b, 0.9));
-      const dir = new THREE.DirectionalLight(0xffffff, 1.1);
-      dir.position.set(12, 22, 14);
-      dir.castShadow = true;
-      dir.shadow.mapSize.set(2048, 2048);
-      dir.shadow.camera.left = -18; dir.shadow.camera.right = 18;
-      dir.shadow.camera.top = 18; dir.shadow.camera.bottom = -18;
-      scene.add(dir);
-
-      const copperGlow = new THREE.PointLight(0xffb775, 1.0, 15);
-      copperGlow.position.set(5.0, 3.2, -3.2);
-      scene.add(copperGlow);
-
-      buildBuilding();
-      buildEquipment3D();
-      buildPipesAndFlows();
-      rebuildOperators(state.params.worker_count || 1);
-
-      window.addEventListener('resize', () => {
-        camera.aspect = container.clientWidth / container.clientHeight;
-        camera.updateProjectionMatrix();
-        renderer.setSize(container.clientWidth, container.clientHeight);
-      });
-
-      let downPos = { x: 0, y: 0 };
-      renderer.domElement.addEventListener('pointerdown', e => { downPos = { x: e.clientX, y: e.clientY }; });
-      renderer.domElement.addEventListener('pointerup', e => {
-        if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 5) return;
-        const rect = renderer.domElement.getBoundingClientRect();
-        pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-        pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-        raycaster.setFromCamera(pointer, camera);
-        const hits = raycaster.intersectObjects(interactiveMeshes, false);
-        if (hits.length > 0 && hits[0].object.userData.eqId) {
-          selectEquipment(hits[0].object.userData.eqId);
-        }
-      });
-    }
-
-    function buildBuilding() {
-      const grid = new THREE.GridHelper(44, 44, 0x334155, 0x172033);
-      grid.position.y = -0.01;
-      scene.add(grid);
-
-      const floorMat = new THREE.MeshStandardMaterial({ color: 0x263244, roughness: 0.85, metalness: 0.1 });
-      const floor = new THREE.Mesh(new THREE.BoxGeometry(25.2, 0.16, 10.6), floorMat);
-      floor.position.set(0, -0.08, 0);
-      floor.receiveShadow = true;
-      scene.add(floor);
-
-      // Exterior Silo Pad
-      const siloPad = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.14, 2.8), floorMat);
-      siloPad.position.set(-10.8, -0.07, -6.5);
-      siloPad.receiveShadow = true;
-      scene.add(siloPad);
-
-      // Drainage Trenches
-      const trenchMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.9 });
-      [-6.5, 6.2].forEach(tx => {
-        const tr = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.02, 0.22), trenchMat);
-        tr.position.set(tx, 0.005, 1.8);
-        scene.add(tr);
-      });
-
-      // Yellow Safety Lines
-      const lineMat = new THREE.LineBasicMaterial({ color: 0xfacc15 });
-      [[-12.3, -5.0, -0.2, 5.0], [0.2, -5.0, 12.3, 5.0]].forEach(([x1, z1, x2, z2]) => {
-        const pts = [new THREE.Vector3(x1, 0.015, z1), new THREE.Vector3(x2, 0.015, z1), new THREE.Vector3(x2, 0.015, z2), new THREE.Vector3(x1, 0.015, z2), new THREE.Vector3(x1, 0.015, z1)];
-        scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), lineMat));
-      });
-
-      // Semi-transparent Cutaway Walls + Partition Wall with Doorway at Z = +0.5
-      const H = 3.647;
-      const wallMat = new THREE.MeshPhysicalMaterial({ color: 0x94a3b8, roughness: 0.6, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false });
-      const addWall = (w, h, d, x, y, z) => {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
-        m.position.set(x, y, z);
-        scene.add(m);
-      };
-      addWall(25.2, H, 0.16, 0, H / 2, -5.25);
-      addWall(25.2, H, 0.16, 0, H / 2, 5.25);
-      addWall(0.16, H, 10.5, -12.6, H / 2, 0);
-      addWall(0.16, H, 10.5, 12.6, H / 2, 0);
-      // Partition wall at X=0, doorway Z: -0.2 to +1.2
-      addWall(0.16, H, 5.05, 0, H / 2, -2.725);
-      addWall(0.16, H - 2.2, 1.4, 0, 2.2 + (H - 2.2) / 2, 0.5);
-      addWall(0.16, H, 4.05, 0, H / 2, 3.225);
-
-      // Ceiling Reference Plane (3,647mm)
-      ceilingGroup = new THREE.Group();
-      const cPlane = new THREE.Mesh(
-        new THREE.PlaneGeometry(25.2, 10.5),
-        new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.05, side: THREE.DoubleSide, depthWrite: false })
-      );
-      cPlane.rotation.x = Math.PI / 2;
-      cPlane.position.y = H;
-      ceilingGroup.add(cPlane);
-
-      const cPts = [];
-      for (let x = -12.6; x <= 12.6; x += 1.8) cPts.push(new THREE.Vector3(x, H, -5.25), new THREE.Vector3(x, H, 5.25));
-      for (let z = -5.25; z <= 5.25; z += 1.75) cPts.push(new THREE.Vector3(-12.6, H, z), new THREE.Vector3(12.6, H, z));
-      ceilingGroup.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(cPts), new THREE.LineBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.32 })));
-      scene.add(ceilingGroup);
-    }
-
-    function register3D(eqId, group, shortLabel, ringRadius = 1.0, liquidObj = null) {
-      group.updateMatrixWorld(true);
-      const box = new THREE.Box3().setFromObject(group);
-      const center = new THREE.Vector3();
-      box.getCenter(center);
-
-      // Status Ring on floor
-      let statusRing = null;
-      if (ringRadius > 0) {
-        const ringGeo = new THREE.RingGeometry(ringRadius * 0.88, ringRadius, 32);
-        const ringMat = new THREE.MeshBasicMaterial({ color: 0x475569, side: THREE.DoubleSide, transparent: true, opacity: 0.65 });
-        statusRing = new THREE.Mesh(ringGeo, ringMat);
-        statusRing.rotation.x = -Math.PI / 2;
-        statusRing.position.set(center.x, 0.02, center.z);
-        scene.add(statusRing);
-      }
-
-      group.traverse(ch => {
-        if (ch.isMesh) {
-          ch.castShadow = true;
-          ch.receiveShadow = true;
-          ch.userData.eqId = eqId;
-          interactiveMeshes.push(ch);
-        }
-      });
-      scene.add(group);
-
-      // Floating Label
-      const labelEl = document.createElement('div');
-      labelEl.className = 'eq-label';
-      labelEl.textContent = shortLabel;
-      labelEl.addEventListener('click', e => { e.stopPropagation(); selectEquipment(eqId); });
-      document.getElementById('labels-layer').appendChild(labelEl);
-
-      eq3DMap.set(eqId, {
-        group,
-        statusRing,
-        liquidMesh: liquidObj ? liquidObj.mesh : null,
-        liquidMaxH: liquidObj ? liquidObj.maxH : 1,
-        liquidBaseY: liquidObj ? liquidObj.baseY : 0,
-        labelEl,
-        worldPos: new THREE.Vector3(center.x, box.max.y + 0.25, center.z),
-        focusCenter: center.clone()
-      });
-    }
-
-    function addLegs(g, r, h) {
-      const geo = new THREE.CylinderGeometry(0.055, 0.055, h, 10);
-      for (let i = 0; i < 4; i++) {
-        const a = Math.PI / 4 + i * Math.PI / 2;
-        const l = new THREE.Mesh(geo, MAT.stainlessDark);
-        l.position.set(Math.cos(a) * r * 0.78, h / 2, Math.sin(a) * r * 0.78);
-        g.add(l);
-      }
-    }
-
-    function buildPlatform(x1, x2, z1, z2, h, mat) {
-      const g = new THREE.Group();
-      const w = x2 - x1, d = z2 - z1, cx = (x1 + x2) / 2, cz = (z1 + z2) / 2;
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(w, 0.12, d), MAT.galvanized);
-      deck.position.set(cx, h - 0.06, cz);
-      g.add(deck);
-      [x1 + 0.1, cx, x2 - 0.1].forEach(px => [z1 + 0.1, z2 - 0.1].forEach(pz => {
-        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.1, h - 0.12, 0.1), mat);
-        leg.position.set(px, (h - 0.12) / 2, pz);
-        g.add(leg);
-      }));
-      // Top & side rails
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(w, 0.04, 0.04), MAT.stainless);
-      rail.position.set(cx, h + 1.0, z1);
-      g.add(rail);
-      scene.add(g);
-    }
-
-    function buildEquipment3D() {
-      // 1. SILO_2T (Exterior Top-Left)
-      {
-        const g = new THREE.Group();
-        addLegs(g, 0.75, 0.65);
-        const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.12, 0.85, 24), MAT.stainless);
-        cone.position.y = 1.075; g.add(cone);
-        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 1.8, 24), MAT.stainless);
-        body.position.y = 2.4; g.add(body);
-        const top = new THREE.Mesh(new THREE.ConeGeometry(0.75, 0.35, 24), MAT.stainless);
-        top.position.y = 3.475; g.add(top);
-        g.position.set(-10.8, 0, -6.4);
-        register3D('SILO_2T', g, '2T 맥아 사일로', 0.95);
-      }
-
-      // 2. MILL_1 & DUST_1
-      {
-        const g = new THREE.Group();
-        const f = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.9, 0.7), MAT.stainlessDark); f.position.y = 0.45; g.add(f);
-        const b = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.5, 0.6), MAT.stainless); b.position.y = 1.15; g.add(b);
-        const h = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.16, 0.45, 4), MAT.stainless); h.rotation.y = Math.PI / 4; h.position.y = 1.62; g.add(h);
-        g.position.set(-9.5, 0, -4.2);
-        register3D('MILL_1', g, '분쇄기 (1T/h)', 0.65);
-      }
-      {
-        const g = new THREE.Group();
-        const b = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.5, 0.95), MAT.blueSteel); b.position.y = 0.75; g.add(b);
-        g.position.set(-8.1, 0, -4.2);
-        register3D('DUST_1', g, '집진기', 0.65);
-      }
-
-      // Left Operating Platform (Blue Steel)
-      buildPlatform(-12.2, -9.6, -3.5, 2.0, 1.2, MAT.blueSteel);
-
-      // 3. MASH_1 (with rotating stirrer & liquid cutaway)
-      {
-        const g = new THREE.Group();
-        addLegs(g, 0.93, 0.65);
-        const shell = new THREE.Mesh(new THREE.CylinderGeometry(0.93, 0.93, 1.65, 32, 1, false, 0, Math.PI * 1.65), MAT.stainless);
-        shell.position.y = 1.475; g.add(shell);
-        const glassWin = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, 1.5, 16, 1, true, Math.PI * 1.65, Math.PI * 0.35), MAT.glass);
-        glassWin.position.y = 1.475; g.add(glassWin);
-        const liq = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.86, 1.4, 24), MAT.liquidWort);
-        liq.position.y = 0.72; liq.scale.y = 0.1; g.add(liq);
-        const dome = new THREE.Mesh(new THREE.ConeGeometry(0.93, 0.35, 32), MAT.stainless);
-        dome.position.y = 2.475; g.add(dome);
-        stirrerMesh = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.45, 0.18), MAT.blueSteel);
-        stirrerMesh.position.y = 2.85; g.add(stirrerMesh);
-        g.position.set(-10.8, 0, -2.0);
-        register3D('MASH_1', g, '2000L 당화조', 1.15, { mesh: liq, maxH: 1.4, baseY: 0.72 });
-      }
-
-      // 4. CART_LEES (Animated 4-wheel cart)
-      {
-        leesCartGroup = new THREE.Group();
-        const tub = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.65, 0.65), MAT.stainless);
-        tub.position.y = 0.52; leesCartGroup.add(tub);
-        const grain = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.25, 0.58), new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.9 }));
-        grain.position.y = 0.75; leesCartGroup.add(grain);
-        leesCartGroup.position.set(-9.1, 0, -1.2);
-        register3D('CART_LEES', leesCartGroup, '맥아박 카트', 0.65);
-      }
-
-      // 5. SURGE_1
-      {
-        const g = new THREE.Group();
-        addLegs(g, 0.75, 0.7);
-        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 1.5, 28, 1, false, 0, Math.PI * 1.7), MAT.stainless);
-        body.position.y = 1.45; g.add(body);
-        const liq = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 1.35, 20), MAT.liquidWort);
-        liq.position.y = 0.75; liq.scale.y = 0.1; g.add(liq);
-        const top = new THREE.Mesh(new THREE.ConeGeometry(0.75, 0.3, 28), MAT.stainless);
-        top.position.y = 2.35; g.add(top);
-        g.position.set(-10.8, 0, 0.6);
-        register3D('SURGE_1', g, '2000L 서지탱크', 0.95, { mesh: liq, maxH: 1.35, baseY: 0.75 });
-      }
-
-      // 6. PHE_1 & HWT_4T
-      {
-        const g = new THREE.Group();
-        const b = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.1, 0.55), MAT.blueSteel); b.position.y = 0.55; g.add(b);
-        g.position.set(-8.3, 0, 3.6);
-        register3D('PHE_1', g, '2단 열교환기(16㎡)', 0.7);
-      }
-      {
-        const g = new THREE.Group();
-        addLegs(g, 0.93, 0.55);
-        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.93, 0.93, 1.95, 32), MAT.stainless);
-        body.position.y = 1.525; g.add(body);
-        const top = new THREE.Mesh(new THREE.ConeGeometry(0.93, 0.35, 32), MAT.stainless);
-        top.position.y = 2.675; g.add(top);
-        g.position.set(-6.3, 0, 3.6);
-        register3D('HWT_4T', g, '4000L 온수조', 1.1);
-      }
-
-      // 7. CIP_200 & PUMP_CART (Animated Mobile Carts)
-      {
-        cipCartGroup = new THREE.Group();
-        const base = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.12, 0.7), MAT.stainlessDark); base.position.y = 0.12; cipCartGroup.add(base);
-        const t = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 1.1, 20), MAT.stainless); t.position.y = 0.72; cipCartGroup.add(t);
-        cipCartGroup.position.set(-6.8, 0, -4.0);
-        register3D('CIP_200', cipCartGroup, '200L 이동 CIP', 0.7);
-      }
-      {
-        pumpCartGroup = new THREE.Group();
-        const base = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.12, 0.55), MAT.blueSteel); base.position.y = 0.12; pumpCartGroup.add(base);
-        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.4, 16), MAT.stainless); p.rotation.z = Math.PI / 2; p.position.y = 0.35; pumpCartGroup.add(p);
-        pumpCartGroup.position.set(-4.6, 0, 1.3);
-        register3D('PUMP_CART', pumpCartGroup, '이동식 카트펌프', 0.6);
-      }
-
-      // 8. FERM_1 ~ FERM_4 (L-shaped)
-      const fermPos = [
-        { id: 'FERM_1', x: -4.2, z: 3.7, lbl: '발효조 #1' },
-        { id: 'FERM_2', x: -2.4, z: 3.7, lbl: '발효조 #2' },
-        { id: 'FERM_3', x: -0.9, z: 2.2, lbl: '발효조 #3' },
-        { id: 'FERM_4', x: -0.9, z: 0.4, lbl: '발효조 #4' }
-      ];
-      fermPos.forEach((fp, i) => {
-        const g = new THREE.Group();
-        addLegs(g, 0.7, 0.5);
-        const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.1, 0.65, 28), MAT.stainless); cone.position.y = 0.825; g.add(cone);
-        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 1.25, 28, 1, false, 0, Math.PI * 1.7), MAT.stainless); body.position.y = 1.775; g.add(body);
-        const liq = new THREE.Mesh(new THREE.CylinderGeometry(0.64, 0.64, 1.15, 20), MAT.liquidWort);
-        liq.position.y = 1.2; liq.scale.y = i < 2 ? 0.85 : 0.25; g.add(liq);
-        const top = new THREE.Mesh(new THREE.ConeGeometry(0.7, 0.25, 28), MAT.stainless); top.position.y = 2.525; g.add(top);
-        g.position.set(fp.x, 0, fp.z);
-        register3D(fp.id, g, fp.lbl, 0.88, { mesh: liq, maxH: 1.15, baseY: 1.2 });
-      });
-
-      // 9. RIGHT ROOM: Distillation Deck (8.154m starting 0.954m from partition wall)
-      buildPlatform(0.954, 9.108, -4.5, -1.8, 1.3, MAT.galvanized);
-
-      function buildStill(x, z, r, peakY, condX) {
-        const g = new THREE.Group();
-        const baseY = 1.3;
-        const pts = [
-          new THREE.Vector2(r * 0.78, 0.25),
-          new THREE.Vector2(r, 0.62),
-          new THREE.Vector2(r * 0.95, 0.95),
-          new THREE.Vector2(r * 0.55, 1.25),
-          new THREE.Vector2(r * 0.32, peakY - baseY - 0.15),
-          new THREE.Vector2(r * 0.15, peakY - baseY)
-        ];
-        const pot = new THREE.Mesh(new THREE.LatheGeometry(pts, 32), MAT.copper);
-        pot.position.y = baseY; g.add(pot);
-
-        const dx = condX - x;
-        const curve = new THREE.CatmullRomCurve3([new THREE.Vector3(0, peakY, 0), new THREE.Vector3(dx * 0.5, peakY - 0.08, 0), new THREE.Vector3(dx, peakY - 0.2, 0)]);
-        g.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 16, 0.08, 12, false), MAT.copper));
-
-        // 1st Worm-coil Tub (Ø1300 stainless outer barrel)
-        const wormTub = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 1.25, 24), MAT.stainless);
-        wormTub.position.set(dx, baseY + 0.75, 0); g.add(wormTub);
-
-        // 2nd Chilled Condenser
-        const cond2 = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.85, 16), MAT.copper);
-        cond2.rotation.z = Math.PI / 2;
-        cond2.position.set(dx * 0.85, baseY + 0.35, 0.55); g.add(cond2);
-
-        g.position.set(x, 0, z);
-        return g;
-      }
-
-      register3D('STILL_WASH', buildStill(2.4, -3.2, 0.92, 3.45, 4.1), '2000L 워시 스틸', 1.1);
-      register3D('STILL_SPIRIT', buildStill(7.6, -3.2, 0.75, 3.20, 5.9), '1200L 스피릿 스틸', 0.95);
-
-      // Spirit Safe (Golden Brass)
-      {
-        const g = new THREE.Group();
-        const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.12, 0.9, 12), MAT.brass); stand.position.y = 1.75; g.add(stand);
-        const box = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.55, 0.42), MAT.brass); box.position.y = 2.42; g.add(box);
-        const glass = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.46, 0.44), MAT.glass); glass.position.y = 2.42; g.add(glass);
-        g.position.set(5.0, 0, -2.3);
-        register3D('SAFE_1', g, '스피릿 세이프', 0.65);
-      }
-
-      // Receivers (1200L, 900L, 900L)
-      [
-        { id: 'REC_LOW', x: 2.8, r: 0.48, l: 1.4, lbl: '로우와인 1200L' },
-        { id: 'REC_HT', x: 4.8, r: 0.43, l: 1.25, lbl: '초·후류 900L' },
-        { id: 'REC_HEARTS', x: 6.8, r: 0.43, l: 1.25, lbl: '본류(Hearts) 900L' }
-      ].forEach(rec => {
-        const g = new THREE.Group();
-        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(rec.r, rec.r, rec.l, 24), MAT.stainless);
-        cyl.rotation.z = Math.PI / 2; cyl.position.y = rec.r + 0.25; g.add(cyl);
-        g.position.set(rec.x, 0, -1.2);
-        register3D(rec.id, g, rec.lbl, 0.75);
-      });
-
-      // Existing 6 Storage Tanks along Bottom Wall (Right Room)
-      {
-        const g = new THREE.Group();
-        [1.4, 3.4, 5.4, 7.4, 9.4, 11.4].forEach(sx => {
-          const t = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 2.2, 24), MAT.stainless);
-          t.position.set(sx, 1.45, 3.7); g.add(t);
-          const cap = new THREE.Mesh(new THREE.ConeGeometry(0.7, 0.25, 24), MAT.stainless);
-          cap.position.set(sx, 2.675, 3.7); g.add(cap);
-        });
-        register3D('EX_TANK_1_6', g, '기존 저장탱크 6기', 0);
-      }
-
-      // Cooling Tower CU-150RT (Top-Right)
-      {
-        const g = new THREE.Group();
-        const tank = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.4, 1.8), MAT.stainlessDark); tank.position.y = 0.7; g.add(tank);
-        const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.95, 1.5, 24), MAT.galvanized); tower.position.y = 2.15; g.add(tower);
-        g.position.set(11.3, 0, -3.6);
-        register3D('CT_150', g, '쿨링타워 150RT', 1.2);
-      }
-    }
-
-    function buildPipesAndFlows() {
-      const addPipe = (pts, rad, mat, color, isMalt = false) => {
-        const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p)));
-        const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 36, rad, 10, false), mat);
-        scene.add(mesh);
-        const pGeo = new THREE.SphereGeometry(rad * 1.7, 8, 8);
-        const pMat = new THREE.MeshBasicMaterial({ color });
-        for (let i = 0; i < 6; i++) {
-          const m = new THREE.Mesh(pGeo, pMat);
-          scene.add(m);
-          (isMalt ? maltParticles : flowParticles).push({ mesh: m, curve, t: i / 6, speed: 0.004 });
-        }
-      };
-      // Malt Conveyors 1 & 2
-      addPipe([[-10.8, 0.6, -6.4], [-10.1, 0.5, -5.3], [-9.5, 1.8, -4.2]], 0.045, MAT.pipeMalt, 0xfde047, true);
-      addPipe([[-9.5, 0.35, -4.2], [-10.1, 1.5, -3.2], [-10.8, 2.7, -2.0]], 0.045, MAT.pipeMalt, 0xfde047, true);
-      // Wort & Fermenter Header
-      addPipe([[-10.8, 0.7, -1.1], [-10.8, 0.8, 0.6], [-8.3, 0.7, 3.6], [-4.2, 2.8, 3.7], [-2.4, 2.8, 3.7], [-0.9, 2.8, 2.2]], 0.032, MAT.pipeMash, 0xf97316);
-      // Cooling Water Header (150RT -> Condensers)
-      addPipe([[11.3, 2.2, -3.6], [5.9, 3.4, -3.4], [4.1, 3.4, -3.4]], 0.032, MAT.pipeWater, 0x38bdf8);
-    }
-
-    // 3D Articulated Operator Avatars
-    function rebuildOperators(count) {
-      operators.forEach(op => scene.remove(op.group));
-      operators = [];
-      const vestColors = [0x10b981, 0x38bdf8, 0xf59e0b];
-      for (let i = 0; i < count; i++) {
-        const g = new THREE.Group();
-        const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.055, 0.75, 10), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
-        legL.position.set(-0.1, 0.375, 0); g.add(legL);
-        const legR = legL.clone(); legR.position.x = 0.1; g.add(legR);
-        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.58, 0.22), new THREE.MeshStandardMaterial({ color: vestColors[i % 3] }));
-        torso.position.y = 1.04; g.add(torso);
-        const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 14), new THREE.MeshStandardMaterial({ color: 0xfde68a }));
-        head.position.y = 1.48; g.add(head);
-        const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.155, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), new THREE.MeshStandardMaterial({ color: 0xfacc15 }));
-        helmet.position.y = 1.52; g.add(helmet);
-
-        g.position.set(-3.0 + i * 1.1, 0, -0.5);
-        scene.add(g);
-        operators.push({ group: g, legL, legR, target: g.position.clone(), walkPhase: 0 });
-      }
-    }
-
-    // =========================================================================
-    // 5. SIMULATION FRAME UPDATE (SYNC 3D + GANTT + GAUGES)
-    // =========================================================================
-    function updateSimulationVisuals(dt) {
-      const r = state.simResult;
-      if (!r) return;
-
-      const daySpan = Math.max(480, Math.ceil(r.parallelTotalMin / 60) * 60);
-      if (state.isPlaying) {
-        // speed 60x => 1 real sec = 1 sim min
-        state.simMin += dt * (state.speed / 60);
-        if (state.simMin > daySpan) state.simMin = 0;
-      }
-
-      const simM = state.simMin;
-      const hr = 8 + Math.floor(simM / 60);
-      const mn = Math.floor(simM % 60);
-      document.getElementById('sim-clock-text').textContent = `Day 1 · ${String(hr).padStart(2, '0')}:${String(mn).padStart(2, '0')}`;
-
-      // Update Gantt Playhead
-      const playhead = document.getElementById('gantt-playhead');
-      const ganttChart = document.getElementById('gantt-chart');
-      if (playhead && ganttChart) {
-        const barWidth = Math.max(100, ganttChart.clientWidth - 88);
-        playhead.style.left = `${88 + (simM / daySpan) * barWidth}px`;
-      }
-
-      // Reset all status rings to idle
-      eq3DMap.forEach((v, id) => {
-        if (v.statusRing) v.statusRing.material.color.setHex(0x475569);
-        v.labelEl.classList.remove('status-active', 'status-wait', 'status-blocked', 'status-cip');
-      });
-
-      let activePhaseText = '대기 / 준비';
-      let isMilling = false, isMashing = false, isDistilling = false, isCip = false, isLees = false;
-
-      r.machineTasks.forEach(t => {
-        if (simM >= t.start && simM <= t.end) {
-          activePhaseText = t.label;
-          if (t.phase === 'milling') { isMilling = true; setEqStatus('SILO_2T', 'active'); setEqStatus('MILL_1', 'active'); }
-          if (t.phase === 'mashing') { isMashing = true; setEqStatus('MASH_1', 'active'); }
-          if (t.phase === 'cooling') { setEqStatus('SURGE_1', 'active'); setEqStatus('PHE_1', 'active'); }
-          if (t.phase === 'cip') { isCip = true; setEqStatus('CIP_200', 'cip'); setEqStatus('MASH_1', 'cip'); }
-          if (t.phase === 'wash_fill' || t.phase === 'wash_distill') { isDistilling = true; setEqStatus('STILL_WASH', 'active'); }
-          if (t.phase === 'spirit_distill') { isDistilling = true; setEqStatus('STILL_SPIRIT', 'active'); setEqStatus('SAFE_1', 'active'); }
-        }
-      });
-
-      if (r.fermenterBlocked) {
-        ['FERM_1', 'FERM_2', 'FERM_3', 'FERM_4'].forEach(id => setEqStatus(id, 'blocked'));
-      }
-
-      document.getElementById('sim-phase-badge').textContent = activePhaseText;
-
-      // Stirrer & Liquid Animations
-      if (stirrerMesh && isMashing) stirrerMesh.rotation.y += dt * 3.5;
-      const mashEntry = eq3DMap.get('MASH_1');
-      if (mashEntry && mashEntry.liquidMesh) {
-        const lvl = isMashing ? 0.85 : (isMilling ? 0.45 : 0.15);
-        mashEntry.liquidMesh.scale.y = THREE.MathUtils.lerp(mashEntry.liquidMesh.scale.y, lvl, dt * 3);
-      }
-
-      // Animate Lees Cart rolling out and back
-      r.workerTasks.forEach((wt, idx) => {
-        const op = operators[idx];
-        if (!op) return;
-        const activeTask = wt.find(t => simM >= t.start && simM <= t.end);
-        if (activeTask) {
-          if (activeTask.zoneKey === 'CART_LEES') {
-            isLees = true;
-            setEqStatus('CART_LEES', activeTask.wait > 5 ? 'wait' : 'active');
-          } else if (activeTask.wait > 5) {
-            setEqStatus(activeTask.zoneKey, 'wait');
-          }
-          const wp = WAYPOINTS[activeTask.zoneKey] || WAYPOINTS.DOOR_L;
-          op.target.copy(wp);
-        }
-        // Move operator smoothly
-        const dist = op.group.position.distanceTo(op.target);
-        if (dist > 0.12) {
-          op.group.position.lerp(op.target, Math.min(1, dt * 2.8));
-          op.group.lookAt(op.target.x, op.group.position.y, op.target.z);
-          op.walkPhase += dt * 10;
-          op.legL.rotation.x = Math.sin(op.walkPhase) * 0.45;
-          op.legR.rotation.x = -Math.sin(op.walkPhase) * 0.45;
-        } else {
-          op.legL.rotation.x = 0; op.legR.rotation.x = 0;
-        }
-      });
-
-      if (leesCartGroup) {
-        const targetZ = isLees ? (-1.2 + Math.sin(simM * 0.6) * 2.2) : -1.2;
-        leesCartGroup.position.z = THREE.MathUtils.lerp(leesCartGroup.position.z, targetZ, dt * 3);
-      }
-
-      // Live Anton Paar L-DENS 7400 ABV% Curve during Spirit Still run
-      let abv = 0, cutLabel = '대기', cutCls = 'bg-slate-800 text-slate-300';
-      if (simM >= r.spiritStart && simM <= r.spiritEnd) {
-        const prog = (simM - r.spiritStart) / (r.spiritEnd - r.spiritStart);
-        abv = Math.max(20, 82 - prog * 58);
-        if (abv > 75) { cutLabel = '초류(Heads)'; cutCls = 'bg-rose-500/30 text-rose-300'; }
-        else if (abv >= 62) { cutLabel = '본류(Hearts)'; cutCls = 'bg-emerald-500/30 text-emerald-300'; }
-        else { cutLabel = '후류(Tails)'; cutCls = 'bg-amber-500/30 text-amber-300'; }
-      }
-      document.getElementById('gauge-abv').textContent = `${abv.toFixed(1)}%`;
-      document.getElementById('gauge-abv-bar').style.width = `${Math.min(100, abv)}%`;
-      const cutBadge = document.getElementById('gauge-cut-badge');
-      cutBadge.textContent = cutLabel;
-      cutBadge.className = `px-1.5 py-0.5 rounded font-bold ${cutCls}`;
-
-      // 150RT Cooling Tower Load %
-      const coolLoad = Math.min(100, (isDistilling ? 52 : 12) + (r.fermenterUtilPct * 0.35) + (isMashing ? 10 : 0));
-      document.getElementById('gauge-cool-pct').textContent = `${Math.round(coolLoad)}%`;
-      document.getElementById('gauge-cool-bar').style.width = `${coolLoad}%`;
-
-      // Pipe & Malt Particle Flow
-      const showPipes = document.getElementById('chk-pipes').checked;
-      flowParticles.forEach(p => {
-        p.mesh.visible = showPipes;
-        if (showPipes) { p.t = (p.t + p.speed) % 1; p.curve.getPointAt(p.t, p.mesh.position); }
-      });
-      maltParticles.forEach(p => {
-        p.mesh.visible = showPipes && isMilling;
-        if (p.mesh.visible) { p.t = (p.t + p.speed * 1.6) % 1; p.curve.getPointAt(p.t, p.mesh.position); }
-      });
-    }
-
-    function setEqStatus(eqId, mode) {
-      const v = eq3DMap.get(eqId);
-      if (!v) return;
-      const colors = { active: 0x10b981, wait: 0xf59e0b, blocked: 0xef4444, cip: 0x06b6d4 };
-      if (v.statusRing) v.statusRing.material.color.setHex(colors[mode] || 0x475569);
-      v.labelEl.classList.add(`status-${mode}`);
-    }
-
-    // =========================================================================
-    // 6. UI RENDERING (TABS, INSPECTOR, CHECKLIST, LOGS)
-    // =========================================================================
-    function selectEquipment(eqId, focusCamera = false) {
-      state.selectedEqId = eqId;
-      eq3DMap.forEach((v, id) => v.labelEl.classList.toggle('selected', id === eqId));
-
-      const eq = state.equipment.find(e => e.ID === eqId);
-      if (eq) {
-        document.getElementById('spec-zone').textContent = eq.Zone;
-        document.getElementById('spec-status').textContent = eq.Status;
-        document.getElementById('spec-name').textContent = `${eq.Name} (${eq.ID})`;
-        document.getElementById('spec-vol').textContent = eq.Work_Vol_L ? `${eq.Work_Vol_L}L / ${eq.Total_Vol_L}L` : '-';
-        document.getElementById('spec-rate').textContent = eq.Capacity_Rate ? `${eq.Capacity_Rate} ${eq.Rate_Unit}` : '-';
-        document.getElementById('spec-power').textContent = eq.Power_kW ? `${eq.Power_kW} kW` : '-';
-        document.getElementById('spec-dim').textContent = `${eq.Dim_mm} · ${eq.Material}`;
-        document.getElementById('spec-notes').textContent = eq.Notes || '-';
-      }
-
-      if (focusCamera) {
-        const entry = eq3DMap.get(eqId);
-        if (entry) {
-          const c = entry.focusCenter;
-          flyCamera([c.x + 3.5, Math.max(3.8, c.y + 3.2), c.z + 4.8], [c.x, c.y, c.z]);
-        }
-      }
-    }
-
-    function flyCamera(pos, target) {
-      camAnim = {
-        startPos: camera.position.clone(),
-        endPos: new THREE.Vector3(...pos),
-        startTarget: controls.target.clone(),
-        endTarget: new THREE.Vector3(...target),
-        progress: 0
-      };
-    }
-
-    function renderParamInputs() {
-      const coreKeys = ['malt_kg_per_batch', 'batches_per_day', 'worker_count', 'work_hours_per_day', 'ferm_hours'];
-      coreKeys.forEach(k => {
-        const el = document.getElementById(`inp-${k}`);
-        if (el) el.value = state.params[k] ?? '';
-      });
-
-      const manGrid = document.getElementById('manual-params-grid');
-      const thyGrid = document.getElementById('theory-params-grid');
-      manGrid.innerHTML = '';
-      thyGrid.innerHTML = '';
-
-      state.paramsList.forEach(p => {
-        if (coreKeys.includes(p.Param_Key)) return;
-        const wrap = document.createElement('label');
-        wrap.className = 'block';
-        wrap.innerHTML = `
-          <span class="text-[10px] text-slate-400 truncate block" title="${p.Label}">${p.Label} (${p.Unit})</span>
-          <input data-key="${p.Param_Key}" type="number" step="any" value="${p.Value}" class="dyn-param-input mt-0.5 w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-white font-mono text-[11px]" />
-        `;
-        if (p.Category === '작업자수동') manGrid.appendChild(wrap);
-        else thyGrid.appendChild(wrap);
-      });
-
-      document.querySelectorAll('.dyn-param-input').forEach(inp => {
-        inp.addEventListener('input', e => {
-          const k = e.target.dataset.key;
-          state.params[k] = Number(e.target.value) || 0;
-          const item = state.paramsList.find(x => x.Param_Key === k);
-          if (item) item.Value = state.params[k];
-          recomputeSimulation();
-        });
-      });
-    }
-
-    function renderEquipmentList(filter = '') {
-      const list = document.getElementById('spec-list');
-      list.innerHTML = '';
-      const q = filter.trim().toLowerCase();
-      state.equipment.filter(e => !q || e.Name.toLowerCase().includes(q) || e.Zone.toLowerCase().includes(q) || e.ID.toLowerCase().includes(q)).forEach(eq => {
-        const btn = document.createElement('button');
-        btn.className = 'w-full text-left p-2 rounded-lg bg-slate-800/60 hover:bg-slate-800 border border-slate-700/60 flex items-center justify-between text-xs transition';
-        btn.innerHTML = `<div><div class="font-semibold text-slate-100">${eq.Name}</div><div class="text-[10px] text-slate-400">${eq.Zone} · ${eq.Dim_mm}</div></div><span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-900 text-sky-300">${eq.Status}</span>`;
-        btn.addEventListener('click', () => selectEquipment(eq.ID, true));
-        list.appendChild(btn);
-      });
-    }
-
-    function renderChecklist() {
-      const box = document.getElementById('checklist-container');
-      box.innerHTML = '';
-      state.checklist.forEach(item => {
-        const card = document.createElement('div');
-        card.className = 'p-2.5 rounded-lg bg-slate-800/70 border border-slate-700/70 space-y-2';
-        card.innerHTML = `
-          <div class="flex items-start justify-between gap-2 cursor-pointer chk-focus">
-            <div>
-              <span class="text-[10px] font-mono text-amber-300 font-bold">${item.Check_ID} · ${item.Category}</span>
-              <h4 class="text-xs font-bold text-white mt-0.5">${item.Issue_Title}</h4>
+    </header>
+
+    <!-- MAIN CONTENT AREA (CENTER + RIGHT SIDEBAR) -->
+    <div class="flex-1 flex min-h-0 overflow-hidden relative">
+
+      <!-- CENTER SPLIT (58% 3D / 42% BOTTOM ANALYSIS) -->
+      <main class="flex-1 flex flex-col min-w-0 min-h-0">
+
+        <!-- UPPER 58%: 3D VIEWPORT + HUD -->
+        <div class="relative h-[58%] min-h-[260px] w-full bg-slate-950 overflow-hidden border-b border-slate-800">
+          <div id="viewport" class="w-full h-full"></div>
+          <div id="labels-layer"></div>
+
+          <!-- Top-Left HUD: Day Info, Clock, Playback, Speed -->
+          <div class="absolute top-2.5 left-2.5 z-20 panel-dark rounded-xl p-2 flex flex-col gap-1.5 max-w-[calc(100%-20px)] sm:max-w-[490px]">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span id="hud-day-badge" class="px-2 py-0.5 rounded-md bg-sky-500/20 border border-sky-500/40 text-sky-300 text-[11px] font-bold">
+                Day 1 (1주차 월)
+              </span>
+              <span id="hud-clock" class="font-mono-num text-xs font-bold text-white bg-slate-950 px-2 py-0.5 rounded border border-slate-700">
+                09:00
+              </span>
+              <button id="btn-play" class="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold">⏸ 일시정지</button>
+              <button id="btn-reset-day" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] border border-slate-700" title="당일 출근 시각으로">↺</button>
+              <div class="flex items-center gap-0.5 ml-auto">
+                <button data-spd="30" class="spd-btn btn-cam px-1.5 py-0.5 rounded text-[10px] text-slate-300">30x</button>
+                <button data-spd="60" class="spd-btn btn-cam active px-1.5 py-0.5 rounded text-[10px] text-slate-300">60x</button>
+                <button data-spd="180" class="spd-btn btn-cam px-1.5 py-0.5 rounded text-[10px] text-slate-300">180x</button>
+              </div>
             </div>
-            <span class="text-[10px] text-sky-400 shrink-0">3D 보기 ↗</span>
+
+            <!-- Scrubber -->
+            <div class="flex items-center gap-2">
+              <span class="text-[9.5px] font-mono-num text-slate-400">07:00</span>
+              <input id="time-scrubber" type="range" min="420" max="1260" step="1" value="540" class="flex-1 h-1.5 accent-sky-400 cursor-pointer" />
+              <span class="text-[9.5px] font-mono-num text-slate-400">21:00</span>
+            </div>
+
+            <!-- Live Utility & HWT Pills -->
+            <div class="flex flex-wrap items-center gap-1.5 text-[10px]">
+              <span id="pill-hwt" class="px-1.5 py-0.5 rounded bg-orange-500/15 border border-orange-500/35 text-orange-300 font-mono-num">온수조: 70℃ / 3500L</span>
+              <span id="pill-steam" class="px-1.5 py-0.5 rounded bg-rose-500/15 border border-rose-500/35 text-rose-300 font-mono-num">스팀: 0 kg/h</span>
+              <span id="pill-chiller" class="px-1.5 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/35 text-cyan-300 font-mono-num">칠러: 0 RT</span>
+              <span id="pill-ct" class="px-1.5 py-0.5 rounded bg-blue-500/15 border border-blue-500/35 text-blue-300 font-mono-num">CT150: 0 RT</span>
+            </div>
           </div>
-          <p class="text-[11px] text-slate-300 leading-snug">${item.Check_Point}</p>
-          <div class="flex items-center gap-1.5">
-            <select class="chk-status flex-1 px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[11px] text-white">
-              ${['미확인', '확인중', '조치완료', '리스크존재'].map(st => `<option value="${st}" ${item.Status === st ? 'selected' : ''}>${st}</option>`).join('')}
-            </select>
-            <button class="chk-save px-2.5 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-semibold">시트 반영</button>
+
+          <!-- Top-Right HUD: Quick Toggles & Worst-Case Jump -->
+          <div class="absolute top-2.5 right-2.5 z-20 flex flex-col items-end gap-1.5">
+            <div class="panel-dark rounded-lg p-1.5 flex items-center gap-2 text-[10.5px]">
+              <label class="flex items-center gap-1 text-cyan-300 cursor-pointer select-none font-semibold">
+                <input id="chk-xray" type="checkbox" checked class="accent-cyan-400" /> 💧 탱크 투시
+              </label>
+              <label class="flex items-center gap-1 text-amber-300 cursor-pointer select-none">
+                <input id="chk-ceiling" type="checkbox" checked class="accent-amber-400" /> 천장고 3,647mm
+              </label>
+              <label class="flex items-center gap-1 text-sky-300 cursor-pointer select-none">
+                <input id="chk-labels" type="checkbox" checked class="accent-sky-400" /> 라벨
+              </label>
+            </div>
+            <div class="flex flex-wrap justify-end gap-1">
+              <button id="btn-jump-peak" class="px-2 py-1 rounded-lg bg-rose-600/90 hover:bg-rose-500 text-white text-[10px] font-semibold shadow">
+                ⚡ 최악 피크일 이동
+              </button>
+              <button id="btn-jump-overtime" class="px-2 py-1 rounded-lg bg-amber-600/90 hover:bg-amber-500 text-white text-[10px] font-semibold shadow">
+                ⏱ 최대 연장일 이동
+              </button>
+            </div>
           </div>
-          <input type="text" class="chk-memo w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-[11px] text-slate-200" placeholder="현장 확인 메모 입력..." value="${item.Owner_Memo || ''}" />
-        `;
-        card.querySelector('.chk-focus').addEventListener('click', () => {
-          const targetId = CHECKLIST_TARGET_MAP[item.Check_ID];
-          if (targetId) selectEquipment(targetId, true);
-        });
-        card.querySelector('.chk-save').addEventListener('click', async () => {
-          const status = card.querySelector('.chk-status').value;
-          const memo = card.querySelector('.chk-memo').value;
-          item.Status = status; item.Owner_Memo = memo;
-          await postToGoogleSheets({ action: 'update_checklist', checkId: item.Check_ID, status, memo });
-        });
-        box.appendChild(card);
-      });
-    }
 
-    function renderLogs() {
-      const box = document.getElementById('logs-container');
-      box.innerHTML = '';
-      if (!state.logs.length) {
-        box.innerHTML = '<div class="text-xs text-slate-400 text-center py-6">저장된 시뮬레이션 기록이 없습니다.<br/>[시뮬레이션] 탭에서 결과를 저장해 보세요.</div>';
-        return;
-      }
-      state.logs.forEach(lg => {
-        const card = document.createElement('div');
-        card.className = 'p-2.5 rounded-lg bg-slate-800/70 border border-slate-700/70 text-[11px] space-y-1';
-        card.innerHTML = `
-          <div class="flex justify-between items-center">
-            <span class="font-bold text-white">${lg.Scenario_Name}</span>
-            <span class="text-[10px] font-mono text-slate-400">${lg.Timestamp || ''}</span>
+          <!-- Bottom-Left Legend -->
+          <div class="absolute bottom-2 left-2.5 z-20 panel-dark rounded-lg px-2.5 py-1 hidden sm:flex items-center gap-3 text-[10px] text-slate-300">
+            <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-sky-500 inline-block"></i>작업자(Worker)</span>
+            <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></i>관리자(Manager)</span>
+            <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></i>발효중</span>
+            <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-cyan-400 inline-block"></i>주말홀딩</span>
+            <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></i>병목/경고</span>
           </div>
-          <div class="text-slate-300">맥아 ${lg.Malt_kg}kg · ${lg.Batches_Day}배치/일 · 작업자 ${lg.Workers}명</div>
-          <div class="flex justify-between text-sky-300 font-mono text-[10px]">
-            <span>병렬 총 ${fmtMin(lg.Parallel_Total_Min)}</span>
-            <span>초과 ${fmtMin(lg.Overtime_Min)}</span>
-            <span>발효조 ${lg.Fermenter_Util_Pct}%</span>
+        </div>
+
+        <!-- LOWER 42%: TABBED ANALYSIS PANEL -->
+        <section class="h-[42%] min-h-[200px] flex flex-col bg-slate-950/95 overflow-hidden">
+          <div class="shrink-0 flex items-center justify-between border-b border-slate-800 px-2 bg-slate-900/70">
+            <div class="flex items-center text-[11px] font-semibold text-slate-400">
+              <button data-btab="calendar" class="btab-btn tab-btn active px-3 py-2">📅 운영 캘린더 (Day 1~28)</button>
+              <button data-btab="gantt" class="btab-btn tab-btn px-3 py-2">📊 선택일 간트 타임라인</button>
+              <button data-btab="utility" class="btab-btn tab-btn px-3 py-2">⚡ 유틸리티 부하 &amp; 온수조 온도 곡선</button>
+            </div>
+            <div id="bottom-summary-strip" class="hidden lg:flex items-center gap-3 text-[10.5px] text-slate-300 pr-2"></div>
           </div>
-          <div class="text-rose-300 font-semibold text-[10px]">병목: ${lg.Bottleneck_Node}</div>
-        `;
-        box.appendChild(card);
-      });
-    }
 
-    function renderAllUI() {
-      renderParamInputs();
-      renderEquipmentList();
-      renderChecklist();
-      renderLogs();
-    }
+          <!-- Bottom Tab 1: 28-Day Calendar -->
+          <div id="btab-calendar" class="btab-pane flex-1 overflow-y-auto p-2.5">
+            <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400 mb-1">
+              <div>월 (MON)</div><div>화 (TUE)</div><div>수 (WED)</div><div>목 (THU)</div><div>금 (FRI)</div>
+              <div class="text-sky-400">토 (휴무)</div><div class="text-rose-400">일 (휴무)</div>
+            </div>
+            <div id="calendar-grid" class="grid grid-cols-7 gap-1.5"></div>
+          </div>
 
-    // =========================================================================
-    // 7. EVENT BINDINGS & ANIMATION LOOP
-    // =========================================================================
-    function bindUIEvents() {
-      // Tabs
-      document.querySelectorAll('.tab-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active', 'text-sky-400'));
-          btn.classList.add('active');
-          document.querySelectorAll('.tab-content').forEach(c => c.classList.add('hidden'));
-          document.getElementById(`tab-${btn.dataset.tab}`).classList.remove('hidden');
-        });
-      });
+          <!-- Bottom Tab 2: Selected Day Gantt -->
+          <div id="btab-gantt" class="btab-pane hidden flex-1 overflow-y-auto p-2.5">
+            <div id="gantt-header-info" class="flex flex-wrap items-center justify-between gap-2 mb-1.5 text-[11px]"></div>
+            <div id="gantt-container" class="relative min-w-[680px]"></div>
+          </div>
 
-      // Core Param Inputs
-      document.querySelectorAll('.param-input').forEach(inp => {
-        inp.addEventListener('input', e => {
-          const key = e.target.id.replace('inp-', '');
-          state.params[key] = Number(e.target.value) || 0;
-          const item = state.paramsList.find(x => x.Param_Key === key);
-          if (item) item.Value = state.params[key];
-          recomputeSimulation();
-        });
-      });
+          <!-- Bottom Tab 3: Utility & HWT Charts -->
+          <div id="btab-utility" class="btab-pane hidden flex-1 overflow-hidden p-2.5 grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-2 flex flex-col min-h-0">
+              <div class="flex items-center justify-between text-[11px] font-semibold mb-1">
+                <span class="text-slate-200">선택일 유틸리티 피크 부하 (스팀 · 칠러 · CT150)</span>
+                <span id="chart-util-note" class="text-[10px] text-slate-400 font-mono-num"></span>
+              </div>
+              <div class="flex-1 relative min-h-0">
+                <canvas id="canvas-util" class="w-full h-full block"></canvas>
+              </div>
+            </div>
+            <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-2 flex flex-col min-h-0">
+              <div class="flex items-center justify-between text-[11px] font-semibold mb-1">
+                <span class="text-slate-200">4,000L 온수조 온도(℃) &amp; 수위(L) 곡선</span>
+                <span id="chart-hwt-note" class="text-[10px] text-amber-300 font-mono-num"></span>
+              </div>
+              <div class="flex-1 relative min-h-0">
+                <canvas id="canvas-hwt" class="w-full h-full block"></canvas>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
 
-      // Playback
-      document.getElementById('btn-play').addEventListener('click', () => {
-        state.isPlaying = !state.isPlaying;
-        document.getElementById('play-icon').textContent = state.isPlaying ? '⏸' : '▶';
-        document.getElementById('play-label').textContent = state.isPlaying ? '일시정지' : '재생';
-      });
-      document.getElementById('btn-reset').addEventListener('click', () => { state.simMin = 0; });
-      document.querySelectorAll('.speed-btn').forEach(b => {
-        b.addEventListener('click', () => {
-          state.speed = Number(b.dataset.speed);
-          document.querySelectorAll('.speed-btn').forEach(x => x.classList.remove('active'));
-          b.classList.add('active');
-        });
-      });
-
-      // Camera Presets
-      const CAM_PRESETS = {
-        overview:     { pos: [0, 18.5, 20.5], target: [0, 1.2, 0] },
-        topdown:      { pos: [0, 29.0, 0.01], target: [0, 0, -0.5] },
-        mashing:      { pos: [-6.5, 8.2, 11.2], target: [-6.5, 1.3, 0] },
-        distillation: { pos: [5.5, 7.0, 8.5], target: [5.5, 1.6, -2.0] },
-        eyelevel:     { pos: [0.6, 1.7, 1.6], target: [4.8, 1.9, -2.8] }
-      };
-      document.querySelectorAll('.cam-btn').forEach(b => {
-        b.addEventListener('click', () => {
-          document.querySelectorAll('.cam-btn').forEach(x => x.classList.remove('active'));
-          b.classList.add('active');
-          const p = CAM_PRESETS[b.dataset.cam];
-          flyCamera(p.pos, p.target);
-        });
-      });
-
-      // Visual Toggles
-      document.getElementById('chk-ceiling').addEventListener('change', e => { ceilingGroup.visible = e.target.checked; });
-      document.getElementById('chk-labels').addEventListener('change', e => { document.getElementById('labels-layer').style.display = e.target.checked ? 'block' : 'none'; });
-      document.getElementById('chk-gantt').addEventListener('change', e => { document.getElementById('gantt-panel').style.display = e.target.checked ? 'block' : 'none'; });
-
-      // Right Panel Toggle
-      let rightOpen = true;
-      document.getElementById('btn-toggle-right').addEventListener('click', e => {
-        rightOpen = !rightOpen;
-        document.getElementById('right-panel').style.transform = rightOpen ? 'translateX(0)' : 'translateX(110%)';
-        document.getElementById('gantt-panel').style.right = rightOpen ? '405px' : '12px';
-        e.target.textContent = rightOpen ? '패널 접기' : '패널 열기';
-      });
-
-      // Spec Search
-      document.getElementById('spec-search').addEventListener('input', e => renderEquipmentList(e.target.value));
-
-      // Google Sheets Sync Modal
-      const modal = document.getElementById('sync-modal');
-      document.getElementById('btn-open-sync').addEventListener('click', () => {
-        document.getElementById('inp-gas-url').value = state.gasUrl;
-        modal.classList.remove('hidden'); modal.classList.add('flex');
-      });
-      document.getElementById('btn-close-sync').addEventListener('click', () => { modal.classList.add('hidden'); modal.classList.remove('flex'); });
-      document.getElementById('btn-clear-url').addEventListener('click', () => {
-        state.gasUrl = ''; localStorage.removeItem(GAS_STORAGE_KEY);
-        updateConnectionBadge(false);
-        modal.classList.add('hidden'); modal.classList.remove('flex');
-        showToast('구글시트 연동이 해제되었습니다(로컬 모드).');
-      });
-      document.getElementById('btn-sync-now').addEventListener('click', async () => {
-        state.gasUrl = document.getElementById('inp-gas-url').value.trim();
-        localStorage.setItem(GAS_STORAGE_KEY, state.gasUrl);
-        modal.classList.add('hidden'); modal.classList.remove('flex');
-        await fetchFromGoogleSheets(false);
-      });
-
-      // Save Params & Logs
-      document.getElementById('btn-save-params').addEventListener('click', async () => {
-        await postToGoogleSheets({ action: 'save_params', params: state.params });
-      });
-      document.getElementById('btn-save-log').addEventListener('click', async () => {
-        const r = state.simResult;
-        if (!r) return;
-        const scenarioName = document.getElementById('inp-scenario-name').value.trim() || `${r.maltKg}kg ${r.batches}배치 ${r.workers}인`;
-        const logPayload = {
-          scenarioName,
-          maltKg: r.maltKg,
-          batchesDay: r.batches,
-          workers: r.workers,
-          equipTheoryMin: r.equipTheoryMin,
-          workerManualMin: r.workerManualMin,
-          parallelTotalMin: r.parallelTotalMin,
-          overtimeMin: r.overtimeMin,
-          bottleneckNode: r.bottleneckNode,
-          fermenterUtilPct: r.fermenterUtilPct,
-          notes: r.bottleneckDetail
-        };
-        // Optimistic local prepend
-        state.logs.unshift({
-          Timestamp: new Date().toLocaleTimeString('ko-KR'),
-          Scenario_Name: scenarioName, Malt_kg: r.maltKg, Batches_Day: r.batches, Workers: r.workers,
-          Parallel_Total_Min: r.parallelTotalMin, Overtime_Min: r.overtimeMin,
-          Fermenter_Util_Pct: r.fermenterUtilPct, Bottleneck_Node: r.bottleneckNode
-        });
-        renderLogs();
-        await postToGoogleSheets({ action: 'save_log', log: logPayload });
-      });
-      document.getElementById('btn-refresh-logs').addEventListener('click', () => fetchFromGoogleSheets(false));
-    }
-
-    function updateLabels() {
-      const w = renderer.domElement.clientWidth;
-      const h = renderer.domElement.clientHeight;
-      const v = new THREE.Vector3();
-      eq3DMap.forEach(item => {
-        v.copy(item.worldPos).project(camera);
-        if (v.z > 1) {
-          item.labelEl.style.display = 'none';
-        } else {
-          item.labelEl.style.display = 'block';
-          item.labelEl.style.left = `${(v.x * 0.5 + 0.5) * w}px`;
-          item.labelEl.style.top = `${(-v.y * 0.5 + 0.5) * h}px`;
-        }
-      });
-    }
-
-    const clock = new THREE.Clock();
-    function animate() {
-      requestAnimationFrame(animate);
-      const dt = Math.min(0.05, clock.getDelta());
-
-      if (camAnim) {
-        camAnim.progress = Math.min(1, camAnim.progress + 0.045);
-        const ease = 1 - Math.pow(1 - camAnim.progress, 3);
-        camera.position.lerpVectors(camAnim.startPos, camAnim.endPos, ease);
-        controls.target.lerpVectors(camAnim.startTarget, camAnim.endTarget, ease);
-        if (camAnim.progress >= 1) camAnim = null;
-      }
-
-      updateSimulationVisuals(dt);
-      controls.update();
-      updateLabels();
-      renderer.render(scene, camera);
-    }
-
-    // Boot
-    window.addEventListener('load', () => {
-      init3D();
-      renderAllUI();
-      bindUIEvents();
-      recomputeSimulation();
-      if (state.gasUrl) fetchFromGoogleSheets(true);
-      animate();
-    });
-  </script>
-</body>
-</html>
+      <!-- RIGHT SIDEBAR (380px, COLLAPSIBLE, 4 TABS) -->
+      <aside id="right-sidebar" class="w-[380px] max-w-[92vw] shrink-0 bg-slate-900/95 border-l border-slate-800 flex flex-col overflow-hidden transition-all duration-200 z-30">
+        <div class="grid grid-cols-4 border-b border-slate-800 bg-slate-950/80 text-[11px] font-semibold text-slate-400 shrink-0">
+          <button data-stab="process" class="stab-btn tab-btn active py-2.5 text-center">공정·근무</button>
+          <button data-stab="util" class="stab-btn tab-btn py-2.5 text-center">유틸 검증</button>
+          <button data-stab="spec" class="stab-btn tab-btn py-2.5 text-center">설비 현황</button>
+          <button data-stab="check" class="stab
