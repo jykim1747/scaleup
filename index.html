@@ -87,6 +87,51 @@
     ::-webkit-scrollbar-track { background: transparent; }
     ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.28); border-radius: 99px; }
 
+/* === 1단계: 연회색 스튜디오 테마 & 레이아웃 제어 === */
+    html, body { background: #e8edf3 !important; color: #1e293b !important; }
+    #app-shell header { background: rgba(248, 250, 252, 0.96) !important; border-color: #cbd5e1 !important; }
+    #app-shell main, #app-shell #bottom-panel, #app-shell #right-sidebar { background: #eef1f5 !important; border-color: #cbd5e1 !important; color: #1e293b !important; }
+    #app-shell #viewport-wrap { background: #e6ebf1 !important; border-color: #cbd5e1 !important; }
+
+    #app-shell .panel-dark { background: rgba(255, 255, 255, 0.92) !important; border: 1px solid #cbd5e1 !important; color: #1e293b !important; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08); }
+    #app-shell .btn-cam { background: #ffffff !important; border-color: #cbd5e1 !important; color: #334155 !important; }
+    #app-shell .btn-cam:hover { background: #e0f2fe !important; border-color: #38bdf8 !important; color: #0369a1 !important; }
+    #app-shell .btn-cam.active { background: #0284c7 !important; border-color: #0284c7 !important; color: #ffffff !important; }
+    #app-shell .tab-btn { color: #64748b !important; }
+    #app-shell .tab-btn.active { border-bottom-color: #0284c7 !important; color: #0369a1 !important; background: rgba(2, 132, 199, 0.08) !important; }
+
+    #app-shell .eq-label { background: rgba(255, 255, 255, 0.94) !important; border-color: #94a3b8 !important; color: #0f172a !important; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.15) !important; }
+    #app-shell .eq-label:hover, #app-shell .eq-label.selected { background: #0284c7 !important; border-color: #0369a1 !important; color: #ffffff !important; }
+
+    /* 다크 배경·테두리 → 연회색/화이트 카드 전환 */
+    #app-shell [class*="bg-slate-950"], #app-shell [class*="bg-slate-900"] { background-color: #ffffff !important; }
+    #app-shell #calendar-grid .bg-slate-900\/40 { background-color: #e2e8f0 !important; }
+    #app-shell [class*="bg-slate-800"] { background-color: #e2e8f0 !important; }
+    #app-shell [class*="border-slate-800"], #app-shell [class*="border-slate-700"] { border-color: #cbd5e1 !important; }
+
+    /* 밝은 배경용 글자 대비 보정 (컬러 버튼·간트바 흰 글자는 유지) */
+    #app-shell .text-slate-100, #app-shell .text-slate-200 { color: #1e293b !important; }
+    #app-shell .text-slate-300 { color: #334155 !important; }
+    #app-shell .text-slate-400, #app-shell .text-slate-500 { color: #475569 !important; }
+    #app-shell header h1, #app-shell #hud-clock, #app-shell #spec-title,
+    #app-shell #tele-level-text, #app-shell #gantt-header-info .text-white,
+    #app-shell #util-verdict-cards .text-white, #app-shell #calendar-grid .text-white:not(.bg-rose-600) { color: #0f172a !important; }
+    #app-shell .text-sky-200, #app-shell .text-sky-300, #app-shell .text-sky-400 { color: #0369a1 !important; }
+    #app-shell .text-cyan-300, #app-shell .text-cyan-400 { color: #0e7490 !important; }
+    #app-shell .text-emerald-300, #app-shell .text-emerald-400 { color: #047857 !important; }
+    #app-shell .text-amber-300, #app-shell .text-amber-400 { color: #b45309 !important; }
+    #app-shell .text-orange-300, #app-shell .text-orange-400 { color: #c2410c !important; }
+    #app-shell .text-rose-300, #app-shell .text-rose-400 { color: #be123c !important; }
+    #app-shell .text-blue-300, #app-shell .text-blue-400 { color: #1d4ed8 !important; }
+    #app-shell .text-purple-200, #app-shell .text-purple-300 { color: #6d28d9 !important; }
+
+    /* 하단 캘린더 접기 & 3D 전체화면 상태 */
+    #app-shell.bottom-collapsed #viewport-wrap { height: calc(100% - 38px) !important; }
+    #app-shell.bottom-collapsed #bottom-panel { height: 38px !important; min-height: 38px !important; }
+    #app-shell.bottom-collapsed .btab-pane { display: none !important; }
+    #app-shell.fullscreen-3d #bottom-panel, #app-shell.fullscreen-3d #right-sidebar { display: none !important; }
+    #app-shell.fullscreen-3d #viewport-wrap { height: 100% !important; }
+    
     /* Formal A4 Print Report Styling */
     #print-report-root { display: none; }
     @media print {
@@ -159,7 +204,8 @@
       <main class="flex-1 flex flex-col min-w-0 min-h-0">
 
         <!-- UPPER 58%: 3D VIEWPORT + HUD -->
-        <div class="relative h-[58%] min-h-[260px] w-full bg-slate-950 overflow-hidden border-b border-slate-800">
+        
+        <div id="viewport-wrap" class="relative h-[58%] min-h-[260px] w-full bg-slate-950 overflow-hidden border-b border-slate-800 transition-all duration-200">
           <div id="viewport" class="w-full h-full"></div>
           <div id="labels-layer"></div>
 
@@ -228,17 +274,31 @@
             <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-cyan-400 inline-block"></i>주말홀딩</span>
             <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></i>병목/경고</span>
           </div>
+          <!-- Bottom-Right 3D Zoom & Fullscreen Controls -->
+          <div class="absolute bottom-2.5 right-2.5 z-20 flex items-center gap-1.5">
+            <div class="panel-dark rounded-lg p-1 flex items-center gap-1">
+              <button id="btn-zoom-in" class="btn-cam px-2 py-1 rounded text-[11px] font-bold" title="확대">🔍+</button>
+              <button id="btn-zoom-out" class="btn-cam px-2 py-1 rounded text-[11px] font-bold" title="축소">🔍−</button>
+              <button id="btn-zoom-reset" class="btn-cam px-2 py-1 rounded text-[11px]" title="기본 시점">↺</button>
+            </div>
+            <button id="btn-3d-fullscreen" class="btn-cam px-2.5 py-1.5 rounded-lg text-[11px] font-semibold shadow-sm" title="3D 전체화면 전환 (ESC 해제)">
+              ⛶ 3D 전체화면
+            </button>
+          </div>
         </div>
 
-        <!-- LOWER 42%: TABBED ANALYSIS PANEL -->
-        <section class="h-[42%] min-h-[200px] flex flex-col bg-slate-950/95 overflow-hidden">
+       <!-- LOWER 42%: TABBED ANALYSIS PANEL -->
+        <section id="bottom-panel" class="h-[42%] min-h-[200px] flex flex-col bg-slate-950/95 overflow-hidden transition-all duration-200">
           <div class="shrink-0 flex items-center justify-between border-b border-slate-800 px-2 bg-slate-900/70">
             <div class="flex items-center text-[11px] font-semibold text-slate-400">
               <button data-btab="calendar" class="btab-btn tab-btn active px-3 py-2">📅 운영 캘린더 (Day 1~28)</button>
               <button data-btab="gantt" class="btab-btn tab-btn px-3 py-2">📊 선택일 간트 타임라인</button>
               <button data-btab="utility" class="btab-btn tab-btn px-3 py-2">⚡ 유틸리티 부하 &amp; 온수조 온도 곡선</button>
             </div>
-            <div id="bottom-summary-strip" class="hidden lg:flex items-center gap-3 text-[10.5px] text-slate-300 pr-2"></div>
+            <div class="flex items-center gap-2 pr-1">
+              <div id="bottom-summary-strip" class="hidden lg:flex items-center gap-3 text-[10.5px] text-slate-300"></div>
+              <button id="btn-toggle-bottom" class="btn-cam px-2 py-1 rounded text-[10.5px] font-semibold shrink-0">▼ 캘린더 접기</button>
+            </div>
           </div>
 
           <!-- Bottom Tab 1: 28-Day Calendar -->
@@ -1207,8 +1267,8 @@
     function init3D() {
       const container = document.getElementById('viewport');
       scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x0b1120);
-      scene.fog = new THREE.FogExp2(0x0b1120, 0.01);
+      scene.background = new THREE.Color(0xe6ebf1);
+      scene.fog = new THREE.FogExp2(0xe6ebf1, 0.006);
 
       camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 140);
       camera.position.set(-1.5, 16.5, 19.5);
@@ -1233,7 +1293,7 @@
       raycaster = new THREE.Raycaster();
       mouse = new THREE.Vector2();
 
-      scene.add(new THREE.HemisphereLight(0xe2e8f0, 0x1e293b, 0.95));
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x94a3b8, 1.15));
       const dir = new THREE.DirectionalLight(0xffffff, 1.05);
       dir.position.set(10, 24, 15);
       dir.castShadow = true;
@@ -1291,11 +1351,11 @@
     }
 
     function buildArchitecture() {
-      const grid = new THREE.GridHelper(52, 52, 0x1e293b, 0x0f172a);
+      const grid = new THREE.GridHelper(52, 52, 0x94a3b8, 0xcbd5e1);
       grid.position.y = -0.02;
       scene.add(grid);
 
-      const floorMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85, metalness: 0.08 });
+      const floorMat = new THREE.MeshStandardMaterial({ color: 0xdbe2ea, roughness: 0.85, metalness: 0.06 });
       const floor = new THREE.Mesh(new THREE.BoxGeometry(24.0, 0.16, 8.5), floorMat);
       floor.position.set(0.5, -0.08, 0);
       floor.receiveShadow = true;
@@ -1304,7 +1364,7 @@
       // LEFT EXTERIOR UTILITY ZONE PAD (X: -16.8 to -11.5)
       const extPad = new THREE.Mesh(
         new THREE.BoxGeometry(5.3, 0.14, 8.5),
-        new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 })
+        new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.9 })
       );
       extPad.position.set(-14.15, -0.07, 0);
       extPad.receiveShadow = true;
@@ -2685,6 +2745,53 @@
         document.getElementById('right-sidebar').style.display = sideOpen ? 'flex' : 'none';
         e.target.textContent = sideOpen ? '패널 ❯' : '❮ 패널';
         setTimeout(() => window.dispatchEvent(new Event('resize')), 50);
+      });
+      // 1단계 추가: 3D 돋보기 확대/축소, 하단 캘린더 접기, 3D 전체화면
+      const zoom3D = (scaleFactor) => {
+        camFlight = null;
+        const offset = camera.position.clone().sub(controls.target);
+        const dist = THREE.MathUtils.clamp(offset.length() * scaleFactor, controls.minDistance, controls.maxDistance);
+        offset.setLength(dist);
+        camera.position.copy(controls.target).add(offset);
+        controls.update();
+      };
+      document.getElementById('btn-zoom-in').addEventListener('click', () => zoom3D(0.78));
+      document.getElementById('btn-zoom-out').addEventListener('click', () => zoom3D(1.28));
+      document.getElementById('btn-zoom-reset').addEventListener('click', () => {
+        const p = CAM_PRESETS.overview;
+        flyTo(p.pos, p.tgt);
+      });
+
+      const appShell = document.getElementById('app-shell');
+      const btnToggleBottom = document.getElementById('btn-toggle-bottom');
+      const syncResize = () => {
+        setTimeout(() => window.dispatchEvent(new Event('resize')), 40);
+        setTimeout(() => window.dispatchEvent(new Event('resize')), 240);
+      };
+
+      btnToggleBottom.addEventListener('click', () => {
+        const collapsed = appShell.classList.toggle('bottom-collapsed');
+        btnToggleBottom.textContent = collapsed ? '▲ 캘린더 펼치기' : '▼ 캘린더 접기';
+        syncResize();
+      });
+      document.querySelectorAll('.btab-btn').forEach(b => b.addEventListener('click', () => {
+        if (appShell.classList.contains('bottom-collapsed')) {
+          appShell.classList.remove('bottom-collapsed');
+          btnToggleBottom.textContent = '▼ 캘린더 접기';
+          syncResize();
+        }
+      }));
+
+      const btnFull3D = document.getElementById('btn-3d-fullscreen');
+      const setFull3D = (on) => {
+        appShell.classList.toggle('fullscreen-3d', on);
+        btnFull3D.textContent = on ? '✕ 전체화면 닫기' : '⛶ 3D 전체화면';
+        btnFull3D.classList.toggle('active', on);
+        syncResize();
+      };
+      btnFull3D.addEventListener('click', () => setFull3D(!appShell.classList.contains('fullscreen-3d')));
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && appShell.classList.contains('fullscreen-3d')) setFull3D(false);
       });
 
       // Playback & Toggles
