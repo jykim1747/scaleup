@@ -888,7 +888,7 @@
 
       const calcHwtHeatMin = (volL, fromC, toC) =>
         Math.max(15, Math.round((volL * 4.186 * Math.max(5, toC - fromC)) / (hwtSteamKgh * EFF_STEAM_KJ) * 60));
-
+      const washFoamMin = 15;
       // 1차 워시 증류: 풀스팀 예열 → 끓기 직전 15분 거품 제어 감속 → 본증류 풀스팀
       const washHeatTotalSteamKg = (wortVolL * 4.15 * (93 - 25)) / EFF_STEAM_KJ;
       const washFoamSteamKg = washFoamSteam * (washFoamMin / 60);
