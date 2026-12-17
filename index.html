@@ -391,26 +391,16 @@
 
           <!-- 2. Flexible Shift & Staff Roles -->
           <div class="bg-slate-950/60 border border-slate-800 rounded-lg p-2.5 space-y-2">
-          <div class="flex items-center justify-between mb-2">
-  <span class="font-bold text-emerald-700">2. 현장 작업자·관리자 설정</span>
-  <span class="text-[10px] font-mono-num text-slate-400">09:00~18:00 · 점심 12:00~13:00 고정</span>
+          <div class="mb-2">
+  <div class="font-bold text-emerald-700">2. 현장 관리/작업자 설정</div>
+  <div class="text-[10.5px] font-mono-num text-slate-400 mt-0.5">근무 09 ~ 18시 · 점심 12 ~ 13시 고정</div>
 </div>
             <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label class="block text-[10px] text-slate-400 mb-0.5">정규 출근</label>
-                <input id="inp-work-start" type="time" value="09:00" class="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-100 font-mono-num text-[11px]" />
-              </div>
-              <div>
-                <label class="block text-[10px] text-slate-400 mb-0.5">정규 퇴근</label>
-                <input id="inp-work-end" type="time" value="18:00" class="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-100 font-mono-num text-[11px]" />
-              </div>
-              <div>
-                <label class="block text-[10px] text-slate-400 mb-0.5">점심 시작</label>
-                <input id="inp-lunch-start" type="time" value="12:00" class="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-100 font-mono-num text-[11px]" />
-              </div>
-              <div>
-                <label class="block text-[10px] text-slate-400 mb-0.5">점심 종료</label>
-                <input id="inp-lunch-end" type="time" value="13:00" class="w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-100 font-mono-num text-[11px]" />
+              <div style="display:none">
+                <input id="inp-work-start" type="time" value="09:00" />
+                <input id="inp-work-end" type="time" value="18:00" />
+                <input id="inp-lunch-start" type="time" value="12:00" />
+                <input id="inp-lunch-end" type="time" value="13:00" />
               </div>
               <div>
                 <label class="block text-[10px] text-slate-400 mb-0.5">현장 작업자(명)</label>
