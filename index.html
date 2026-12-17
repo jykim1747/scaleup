@@ -1615,7 +1615,7 @@
       // 1. SILO_2T
       {
         const g = new THREE.Group();
-        addLegs(g, 0.75, 0.65);
+        addLegs(g, 0.75, 1.41);
         const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.14, 0.85, 24), MAT.sts);
         cone.position.y = 1.075; g.add(cone);
         const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 1.65, 24), MAT.sts);
@@ -1799,7 +1799,7 @@
         { id:'FERM_4', lbl:'발효조 #4', x:-1.1, z:-0.2 }
       ].forEach(f => {
         const g = new THREE.Group();
-        addLegs(g, 0.7, 0.48);
+        addLegs(g, 0.7, 1.04);
         const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.08, 0.62, 24), MAT.sts);
         cone.position.y = 0.79; g.add(cone);
         const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 1.15, 24), MAT.sts);
