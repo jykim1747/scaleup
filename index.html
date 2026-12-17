@@ -942,6 +942,10 @@
       }));
       let lowWinesBatches = 0;
       let surgeWeakWortL = 0;
+      const SILO_CAP_KG = 2000;
+      const SILO_REFILL_THRESHOLD_KG = 400;
+      const SILO_TON_BAG_KG = 1000;
+      let siloKg = 1000; // Day 1 전날 1톤(1,000kg) 사전 충전 상태로 시작
       let totalMashBatches = 0;
       let totalWashBatches = 0;
       let totalSpiritBatches = 0;
@@ -1003,6 +1007,11 @@
           }
         }
         const doMash = wantMash && !isBlocked;
+        const siloStartKg = siloKg;
+        const siloAfterMillKg = doMash ? Math.max(0, siloStartKg - maltKg) : siloStartKg;
+        const needSiloRefill = doMash && (siloAfterMillKg <= SILO_REFILL_THRESHOLD_KG || siloAfterMillKg < maltKg);
+        const siloRefillKg = needSiloRefill ? Math.min(SILO_TON_BAG_KG, SILO_CAP_KG - siloAfterMillKg) : 0;
+        const siloEndKg = siloAfterMillKg + siloRefillKg;
 
         // 이번 주(월~금) 내 추가 당화일이 남아 있는지 확인 (금요일·주 마지막 배치는 3차 워트 미보관)
         let hasLaterMashThisWeek = false;
@@ -1082,9 +1091,8 @@
             : `온수조 새물 예열 (${preheatDur}분·${strikeTempC}℃)`;
           schedEquip('HWT_4T', hwtLabel, workStart - preheatDur, preheatDur, 'hwt', { targetC: hwtTargetStartC });
 
-          const tSilo = schedRole('worker', 'SILO_2T', `사일로 원료 투입 (${maltKg}kg)`, t, Number(p.man_silo_load_min) || 25);
           const tSetup = schedRole('manager', 'MASH_1', `PLC 세팅 & ${mash1TargetC}℃ 확인`, t, Number(p.mgr_mash_setup_min) || 20);
-          t = Math.max(tSilo, tSetup);
+          t = tSetup;
 
           const srcPumpId = useSurgeForMash1 ? 'PUMP_WORT' : 'PUMP_HWT';
           const srcLabel = useSurgeForMash1 ? '서지 3차워트' : '온수조 새물';
@@ -1138,7 +1146,14 @@
           schedRole('manager', 'SAFE_1', '스피릿 세이프 초·본류 컷팅', sStart + spiritHeatMin + Math.max(0, spiritHeadsMin - 5), Number(p.mgr_still_cut_min) || 40);
           schedRole('worker', 'STILL_SPIRIT', '2차 마무리·원액 이송', sStart + spiritStillMin, Number(p.man_still_finish_min) || 25);
         }
-
+        if (needSiloRefill) {
+          const lastHumanEnd = Math.max(
+            workStart,
+            ...workerBusy.flat().map(seg => seg[1]),
+            ...mgrBusy.flat().map(seg => seg[1])
+          );
+          schedRole('worker', 'SILO_2T', `사일로 톤백 보충 (${siloRefillKg}kg·익일준비)`, lastHumanEnd, Number(p.man_silo_load_min) || 25, { refillKg: siloRefillKg });
+        }
         const fermSnapshot = ferm.map(f => ({ ...f }));
         const surgeStartL = surgeWeakWortL;
         if (doWash) {
@@ -1154,6 +1169,7 @@
           mashTank.hoursElapsed = 0;
           mashTank.batchNo = totalMashBatches;
           surgeWeakWortL = hasLaterMashThisWeek ? mash3WaterL : 0;
+          siloKg = siloEndKg;
         }
 
         // 5분 단위 유틸리티 & 온수조 프로파일 (야간·주말 보일러·칠러 OFF / 발효조 칠러 미연결 0RT)
@@ -1246,6 +1262,7 @@
           usedSurgeMash1: useSurgeForMash1,
           keptSurgeAfter: doMash && hasLaterMashThisWeek,
           surgeStartL, surgeEndL: surgeWeakWortL,
+          siloStartKg, siloAfterMillKg, siloRefillKg, didSiloRefill: needSiloRefill, siloEndKg,
           fermEndState: ferm.map(f => ({ ...f })),
           fermStartState: fermSnapshot,
           lowWinesEnd: lowWinesBatches,
@@ -2125,20 +2142,59 @@
         details: []
       };
 
-      if (id === 'SILO_2T') {
+if (id === 'SILO_2T') {
         res.unit = 'kg'; res.cap = 2000;
+        res.flowText = '0 kg/min';
+        const siloTk = day.tasks.find(tk => tk.equipId === 'SILO_2T');
         const millTk = day.tasks.find(tk => tk.equipId === 'MILL_1');
-        if (millTk && m >= millTk.start && m <= millTk.end) {
+        const startKg = day.siloStartKg ?? 1000;
+        const afterMillKg = day.siloAfterMillKg ?? Math.max(0, startKg - s.maltKg);
+        const refillKg = day.didSiloRefill ? (day.siloRefillKg ?? 0) : 0;
+        const endKg = day.siloEndKg ?? afterMillKg;
+        const millRateMin = Math.round((Number(p.milling_rate_kgh) || 1000) / 60);
+
+        if (millTk && m < millTk.start) {
+          res.val = startKg;
+        } else if (millTk && m <= millTk.end) {
           const prog = (m - millTk.start) / Math.max(1, millTk.end - millTk.start);
-          res.val = Math.round(1600 - s.maltKg * prog);
-          res.status = '투입 중'; res.badgeCls = 'bg-amber-500/20 text-amber-300 border-amber-500/40';
-          res.flowText = `-${Math.round((Number(p.milling_rate_kgh) || 1000) / 60)} kg/min`;
+          res.val = Math.max(0, Math.round(startKg - s.maltKg * prog));
+          res.status = '분쇄 배출 중';
+          res.badgeCls = 'bg-amber-500/20 text-amber-300 border-amber-500/40';
+          res.flowText = `-${millRateMin} kg/min`;
+        } else if (siloTk && m >= siloTk.start && m <= siloTk.end) {
+          const prog = (m - siloTk.start) / Math.max(1, siloTk.end - siloTk.start);
+          if (prog < 0.40) {
+            res.val = afterMillKg;
+            res.status = '지게차 이동';
+            res.badgeCls = 'bg-sky-500/20 text-sky-300 border-sky-500/40';
+          } else if (prog < 0.78) {
+            const pPour = (prog - 0.40) / 0.38;
+            res.val = Math.min(res.cap, Math.round(afterMillKg + refillKg * pPour));
+            res.status = '톤백 투입 중';
+            res.badgeCls = 'bg-amber-500/20 text-amber-300 border-amber-500/40';
+            res.flowText = `+${Math.round(refillKg / Math.max(1, (siloTk.end - siloTk.start) * 0.38))} kg/min`;
+          } else {
+            res.val = Math.min(res.cap, endKg);
+            res.status = '투입 완료';
+            res.badgeCls = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+          }
+        } else if (siloTk && m > siloTk.end) {
+          res.val = endKg;
         } else if (millTk && m > millTk.end) {
-          res.val = Math.max(200, 1600 - s.maltKg);
+          res.val = afterMillKg;
         } else {
-          res.val = 1600;
+          res.val = startKg;
         }
-        res.details.push(['자동 계량 설정', `${s.maltKg} kg / 배치`], ['맥아 온도', `${state.utility.ambient_malt_temp_c} ℃`]);
+
+        const flowDesc = day.doMash
+          ? `${startKg.toLocaleString()} → ${afterMillKg.toLocaleString()}${day.didSiloRefill ? ` → +${refillKg.toLocaleString()} → ${endKg.toLocaleString()}` : ''} kg`
+          : `${startKg.toLocaleString()} kg 유지 (당화 없음)`;
+        res.details.push(
+          ['자동 계량 설정', `${s.maltKg} kg / 배치`],
+          ['금일 재고 흐름', flowDesc],
+          ['보충 조건', '작업 후 잔량 400kg 이하 시 1톤 보충'],
+          ['맥아 온도', `${state.utility.ambient_malt_temp_c} ℃`]
+        );
       } else if (id === 'MASH_1') {
         const preTk = day.tasks.find(tk => tk.equipId === 'PUMP_HWT' && tk.title.includes('선주수'));
         const millTk = day.tasks.find(tk => tk.equipId === 'MILL_1');
@@ -2715,6 +2771,7 @@
 
         const tags = [];
         if (d.doMash) tags.push('<span class="px-1 rounded bg-orange-500/25 text-orange-300 text-[9px] font-bold">당화</span>');
+        if (d.didSiloRefill) tags.push('<span class="px-1 rounded bg-yellow-500/25 text-amber-300 text-[9px] font-bold">톤백1T</span>');
         if (d.doWash) tags.push('<span class="px-1 rounded bg-purple-500/25 text-purple-300 text-[9px] font-bold">1차증류</span>');
         if (d.doSpirit) tags.push('<span class="px-1 rounded bg-amber-500/25 text-amber-300 text-[9px] font-bold">2차증류</span>');
         if (d.isBlocked) tags.push('<span class="px-1 rounded bg-rose-600 text-white text-[9px] font-bold">막힘!</span>');
