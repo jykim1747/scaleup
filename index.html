@@ -590,7 +590,7 @@
       { ID:'MILL_1', Zone:'원료/분쇄', Name:'Double Roller Malt Mill', Status:'신규', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:1000, Rate_Unit:'kg/h', Power_kW:3.0, Dim_mm:'-', Material:'SUS304', Notes:'2단 롤러 간격 조절식 맥아 분쇄기 (400kg=24분)' },
       { ID:'CONV_2', Zone:'원료/분쇄', Name:'Flexible Screw Conveyor 2', Status:'신규', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:1000, Rate_Unit:'kg/h', Power_kW:2.2, Dim_mm:'Ø89', Material:'SUS304', Notes:'분쇄기 → 당화조 호퍼 이송' },
       { ID:'DUST_1', Zone:'좌측외부', Name:'Dual-arm Dust Collector', Status:'신규(외부)', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:20, Rate_Unit:'㎡(여과)', Power_kW:1.5, Dim_mm:'650×950×1500', Material:'Polyester', Notes:'모델 DB3000-2, 당화조 왼편 외부 배치 + 벽체 관통 흡입 덕트' },
-      { ID:'CT_NEW_150', Zone:'좌측외부', Name:'신규 교체 쿨링타워 (CU-100RT)', Status:'신규교체', Work_Vol_L:6000, Total_Vol_L:6000, Capacity_Rate:150, Rate_Unit:'RT', Power_kW:0, Dim_mm:'스키드 4.5×2.2m', Material:'FRP/STS', Notes:'당화조 왼편 외부 배치, 6T 수조 + DP125-114 펌프 → 증류실 1단 콘덴서 배관' },
+      { ID:'CT_NEW_150', Zone:'좌측외부', Name:'신규 교체 쿨링타워 (CU-100RT)', Status:'신규교체', Work_Vol_L:6000, Total_Vol_L:6000, Capacity_Rate:100, Rate_Unit:'RT', Power_kW:0, Dim_mm:'스키드 4.5×2.2m', Material:'FRP/STS', Notes:'당화조 왼편 외부 배치, 6T 수조 + DP125-114 펌프 → 증류실 1단 콘덴서 배관' },
       { ID:'MASH_1', Zone:'당화/발효실', Name:'Mash Lauter Tun', Status:'신규', Work_Vol_L:2000, Total_Vol_L:2800, Capacity_Rate:400, Rate_Unit:'kg/batch', Power_kW:2.2, Dim_mm:'Ø1860×H3050', Material:'SUS304 (3/2mm)', Notes:'스팀 자켓(보온 80mm), 1차 63℃·2차·3차 당화, 역회전 측면 맥아박 배출' },
       { ID:'SURGE_1', Zone:'당화/발효실', Name:'Weak Wort / Surge Tank', Status:'신규', Work_Vol_L:2000, Total_Vol_L:2800, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'Ø1500×H2530', Material:'SUS304 (3mm)', Notes:'단층(무보온·무자켓) — 3차 약맥즙 보온 필요 시 스펙 보완 검토' },
       { ID:'PUMP_WORT', Zone:'당화/발효실', Name:'Wort Delivery Pump', Status:'신규', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:3, Rate_Unit:'T/H', Power_kW:2.2, Dim_mm:'양정 30m', Material:'SUS304', Notes:'위생 원심펌프, 인버터 제어 (50L/min)' },
@@ -624,7 +624,7 @@
       { Util_Key:'chiller_rt', Category:'칠러', Label:'보유 칠러 정격', Value:27, Unit:'RT' },
       { Util_Key:'chiller_existing_load_pct', Category:'칠러', Label:'기존 타라인 사용률', Value:40, Unit:'%' },
       { Util_Key:'chiller_supply_temp_c', Category:'칠러', Label:'칠러 공급 수온', Value:7, Unit:'℃' },
-      { Util_Key:'ct_capacity_rt', Category:'쿨링타워', Label:'교체 쿨링타워 용량', Value:150, Unit:'RT' },
+      { Util_Key:'ct_capacity_rt', Category:'쿨링타워', Label:'교체 쿨링타워 용량', Value:100, Unit:'RT' },
       { Util_Key:'ct_existing_load_pct', Category:'쿨링타워', Label:'타라인 겸용 부하율', Value:0, Unit:'%' },
       { Util_Key:'ct_supply_temp_c', Category:'쿨링타워', Label:'하절기 공급 수온', Value:32, Unit:'℃' },
       { Util_Key:'gw_temp_c', Category:'지하수/환경', Label:'지하수 공급 수온', Value:16, Unit:'℃' },
@@ -937,7 +937,7 @@
       const pipe50ALimitKgh = Math.round(130 * supplyBar + 80);
 
       const chillerAvailRt = +(Number(u.chiller_rt || 27) * (1 - (Number(u.chiller_existing_load_pct) || 0) / 100)).toFixed(1);
-      const ctAvailRt = +(Number(u.ct_capacity_rt || 150) * (1 - (Number(u.ct_existing_load_pct) || 0) / 100)).toFixed(1);
+      const ctAvailRt = +(Number(u.ct_capacity_rt || 100) * (1 - (Number(u.ct_existing_load_pct) || 0) / 100)).toFixed(1);
       const ctSupplyC = Number(u.ct_supply_temp_c) || 32;
       const ctDeltaTFactor = 1 + Math.max(0, ctSupplyC - 28) * 0.08;
 
@@ -2475,7 +2475,7 @@ if (id === 'SILO_2T') {
           ['발효조 온도(추정)', `${tempC} ℃ · 칠러 미연결 (자연승온)`],
           ['다음 예정 공정', nextPlan]
         );
-      }
+      
       } else if (id === 'STILL_WASH' || id === 'STILL_SPIRIT') {
         const isWash = id === 'STILL_WASH';
         const distTk = day.tasks.find(tk => tk.equipId === id && tk.type === 'distill');
