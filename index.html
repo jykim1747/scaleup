@@ -391,7 +391,10 @@
 
           <!-- 2. Flexible Shift & Staff Roles -->
           <div class="bg-slate-950/60 border border-slate-800 rounded-lg p-2.5 space-y-2">
-            <div class="text-[11px] font-bold text-emerald-400">2. 유연 근무시간 &amp; 작업자·관리자 분리</div>
+          <div class="flex items-center justify-between mb-2">
+  <span class="font-bold text-emerald-700">2. 현장 작업자·관리자 설정</span>
+  <span class="text-[10px] font-mono-num text-slate-400">09:00~18:00 · 점심 12:00~13:00 고정</span>
+</div>
             <div class="grid grid-cols-2 gap-2">
               <div>
                 <label class="block text-[10px] text-slate-400 mb-0.5">정규 출근</label>
@@ -1111,10 +1114,11 @@
             : (useSplitHwt
                 ? `온수조 1차 새물 예열 (${mash1WaterL}L·${preheatDur}분·${strikeTempC}℃)`
                 : `온수조 새물 일괄예열 (${hwtStartVol}L·${preheatDur}분·${strikeTempC}℃)`);
-          schedEquip('HWT_4T', hwtLabel, workStart - preheatDur, preheatDur, 'hwt', { stage: 'preheat', targetC: strikeTempC });
+          const preheatStart = (hwtStartMode === 'work') ? workStart : (workStart - preheatDur);
+          const tPreheatEnd = schedEquip('HWT_4T', hwtLabel, preheatStart, preheatDur, 'hwt', { stage: 'preheat', targetC: strikeTempC });
 
           const tSetup = schedRole('manager', 'MASH_1', `PLC 세팅 & ${mash1TargetC}℃ 확인`, t, Number(p.mgr_mash_setup_min) || 20);
-          t = tSetup;
+          t = (hwtStartMode === 'work') ? Math.max(tSetup, tPreheatEnd) : tSetup;
 
           // 2) 1차 선주수 + 분쇄 동시 투입 (온수조에서 PUMP_HWT로 공급)
           const srcLabel = useHwtWeakMash1 ? '온수조 3차약맥즙' : '온수조 새물';
@@ -1403,6 +1407,7 @@
     let ceilingGroup, mashAgitator, ctFan, leesCartGroup, leesFillMesh, cipCartGroup, selectionRing;
     let workerAvatar, managerAvatar;
     let hwtFillMode = 'split'; // 'split': 1차(1600L) / 2·3차(2400L) 분리, 'batch': 4000L 일괄
+    let hwtStartMode = 'work'; // 'work': 09시 작업시작(정시 예열), 'mash': 09시 당화착수(사전 예열·기존)
     let ganttAutoFit = true;  // true: 작업구간 자동맞춤, false: 전체(07:00~21:00)
     let ganttZoom = 1;        // 가로 줌 배율 (1, 1.5, 2.5, 4)
     let forkliftGroup, forkInnerMast, forkCarriage, forkBagGroup, forkBagBody, grainPourStream, standbyBagGroup;
@@ -2964,7 +2969,17 @@ function applyHwtFillMode(mode) {
       if (typeof renderTelemetryPanel === 'function') renderTelemetryPanel();
       if (typeof update3DFrame === 'function') update3DFrame(0);
     }
-
+function applyHwtStartMode(mode) {
+      hwtStartMode = mode;
+      const simRes = runSimulation();
+      if (simRes && simRes.days) state.sim = simRes;
+      if (typeof renderCalendar === 'function') renderCalendar();
+      renderGantt();
+      if (typeof renderUtilityChart === 'function') renderUtilityChart();
+      if (typeof renderUtilityVerdictCards === 'function') renderUtilityVerdictCards();
+      if (typeof renderTelemetryPanel === 'function') renderTelemetryPanel();
+      if (typeof update3DFrame === 'function') update3DFrame(0);
+    }
     function getGanttTooltipEl() {
       let el = document.getElementById('gantt-float-tip');
       if (!el) {
@@ -2991,6 +3006,10 @@ function applyHwtFillMode(mode) {
           <div class="inline-flex items-center rounded border border-slate-700 overflow-hidden text-[10px] ml-1" title="월요일(새물) 온수조 급수·가열 방식 전환">
             <button type="button" data-hwt-mode="split" class="px-2 py-0.5 border-r border-slate-700 transition cursor-pointer ${hwtFillMode === 'split' ? btnOn : btnOff}">분리 급수·가열</button>
             <button type="button" data-hwt-mode="batch" class="px-2 py-0.5 transition cursor-pointer ${hwtFillMode === 'batch' ? btnOn : btnOff}">일괄 4,000L</button>
+          </div>
+          <div class="inline-flex items-center rounded border border-slate-700 overflow-hidden text-[10px]" title="오전 온수조 예열 시작 기준 전환">
+            <button type="button" data-start-mode="work" class="px-2 py-0.5 border-r border-slate-700 transition cursor-pointer ${hwtStartMode === 'work' ? btnOn : btnOff}">09시 작업시작</button>
+            <button type="button" data-start-mode="mash" class="px-2 py-0.5 transition cursor-pointer ${hwtStartMode === 'mash' ? btnOn : btnOff}">09시 당화착수</button>
           </div>
         </div>
         <div class="flex flex-wrap items-center gap-2 font-mono-num text-[10.5px]">
@@ -3165,6 +3184,12 @@ function applyHwtFillMode(mode) {
         btn.addEventListener('click', () => {
           const m = btn.dataset.hwtMode;
           if (m !== hwtFillMode) applyHwtFillMode(m);
+        });
+      });
+      info.querySelectorAll('[data-start-mode]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const m = btn.dataset.startMode;
+          if (m !== hwtStartMode) applyHwtStartMode(m);
         });
       });
       const btnAuto = document.getElementById('btn-gantt-autofit');
