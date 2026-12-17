@@ -166,7 +166,7 @@
         <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-amber-500 to-orange-700 flex items-center justify-center text-sm shrink-0">🥃</div>
         <div class="truncate">
           <h1 class="text-xs sm:text-sm font-bold text-white truncate">2,000L 위스키 증류소 3D 공정 &amp; 유틸리티 검증 시뮬레이터</h1>
-          <p class="text-[10px] text-slate-400 hidden sm:block">v2.2 · 탱크 투시 수위 · 실시간 현황(Telemetry) · 교체 150RT/집진기 외부 · 28일 누적 · 유틸 역산</p>
+          <p class="text-[10px] text-slate-400 hidden sm:block">v2.2 · 탱크 투시 수위 · 실시간 현황(Telemetry) · 교체 100RT/집진기 외부 · 28일 누적 · 유틸 역산</p>
         </div>
       </div>
 
@@ -174,7 +174,7 @@
       <div class="hidden xl:flex items-center gap-1">
         <button data-cam="overview" class="btn-cam active px-2 py-1 rounded text-[11px] text-slate-200">전체 조감</button>
         <button data-cam="topdown" class="btn-cam px-2 py-1 rounded text-[11px] text-slate-200">평면 대조</button>
-        <button data-cam="exterior" class="btn-cam px-2 py-1 rounded text-[11px] text-slate-200">외부 150RT/집진</button>
+        <button data-cam="exterior" class="btn-cam px-2 py-1 rounded text-[11px] text-slate-200">외부 100RT/집진</button>
         <button data-cam="mashing" class="btn-cam px-2 py-1 rounded text-[11px] text-slate-200">당화·온수</button>
         <button data-cam="distill" class="btn-cam px-2 py-1 rounded text-[11px] text-slate-200">증류 데크</button>
         <button data-cam="ceiling" class="btn-cam px-2 py-1 rounded text-[11px] text-slate-200">천장고</button>
@@ -241,7 +241,7 @@
           <span id="pill-hwt" class="px-2 py-0.5 rounded bg-orange-50 border border-orange-200 text-orange-700 font-mono-num whitespace-nowrap">온수조: 70℃ / 3500L</span>
           <span id="pill-steam" class="px-2 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-700 font-mono-num whitespace-nowrap">스팀: 0 kg/h</span>
           <span id="pill-chiller" class="px-2 py-0.5 rounded bg-cyan-50 border border-cyan-200 text-cyan-700 font-mono-num whitespace-nowrap">칠러: 0 RT</span>
-          <span id="pill-ct" class="px-2 py-0.5 rounded bg-blue-50 border border-blue-200 text-blue-700 font-mono-num whitespace-nowrap">CT150: 0 RT</span>
+          <span id="pill-ct" class="px-2 py-0.5 rounded bg-blue-50 border border-blue-200 text-blue-700 font-mono-num whitespace-nowrap">CT100: 0 RT</span>
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
           <button id="btn-jump-peak" class="px-2.5 py-0.5 rounded bg-rose-600 hover:bg-rose-500 text-white text-[10.5px] font-semibold shadow-sm whitespace-nowrap">
@@ -319,7 +319,7 @@
           <div id="btab-utility" class="btab-pane hidden flex-1 overflow-hidden p-2.5 grid grid-cols-1 md:grid-cols-2 gap-2.5">
             <div class="bg-slate-900/80 border border-slate-800 rounded-lg p-2 flex flex-col min-h-0">
               <div class="flex items-center justify-between text-[11px] font-semibold mb-1">
-                <span class="text-slate-200">선택일 유틸리티 피크 부하 (스팀 · 칠러 · CT150)</span>
+                <span class="text-slate-200">선택일 유틸리티 피크 부하 (스팀 · 칠러 · CT100)</span>
                 <span id="chart-util-note" class="text-[10px] text-slate-400 font-mono-num"></span>
               </div>
               <div class="flex-1 relative min-h-0">
@@ -496,7 +496,7 @@
                 <div id="tele-u-chiller" class="font-mono-num text-[10.5px] font-bold text-cyan-300">0</div>
               </div>
               <div class="p-1.5 rounded bg-slate-900 border border-slate-800">
-                <div class="text-[9px] text-slate-500">CT150</div>
+                <div class="text-[9px] text-slate-500">CT100</div>
                 <div id="tele-u-ct" class="font-mono-num text-[10.5px] font-bold text-blue-300">0</div>
               </div>
               <div class="p-1.5 rounded bg-slate-900 border border-slate-800">
@@ -590,7 +590,7 @@
       { ID:'MILL_1', Zone:'원료/분쇄', Name:'Double Roller Malt Mill', Status:'신규', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:1000, Rate_Unit:'kg/h', Power_kW:3.0, Dim_mm:'-', Material:'SUS304', Notes:'2단 롤러 간격 조절식 맥아 분쇄기 (400kg=24분)' },
       { ID:'CONV_2', Zone:'원료/분쇄', Name:'Flexible Screw Conveyor 2', Status:'신규', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:1000, Rate_Unit:'kg/h', Power_kW:2.2, Dim_mm:'Ø89', Material:'SUS304', Notes:'분쇄기 → 당화조 호퍼 이송' },
       { ID:'DUST_1', Zone:'좌측외부', Name:'Dual-arm Dust Collector', Status:'신규(외부)', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:20, Rate_Unit:'㎡(여과)', Power_kW:1.5, Dim_mm:'650×950×1500', Material:'Polyester', Notes:'모델 DB3000-2, 당화조 왼편 외부 배치 + 벽체 관통 흡입 덕트' },
-      { ID:'CT_NEW_150', Zone:'좌측외부', Name:'신규 교체 쿨링타워 (CU-150RT)', Status:'신규교체', Work_Vol_L:6000, Total_Vol_L:6000, Capacity_Rate:150, Rate_Unit:'RT', Power_kW:0, Dim_mm:'스키드 4.5×2.2m', Material:'FRP/STS', Notes:'당화조 왼편 외부 배치, 6T 수조 + DP125-114 펌프 → 증류실 1단 콘덴서 배관' },
+      { ID:'CT_NEW_150', Zone:'좌측외부', Name:'신규 교체 쿨링타워 (CU-100RT)', Status:'신규교체', Work_Vol_L:6000, Total_Vol_L:6000, Capacity_Rate:150, Rate_Unit:'RT', Power_kW:0, Dim_mm:'스키드 4.5×2.2m', Material:'FRP/STS', Notes:'당화조 왼편 외부 배치, 6T 수조 + DP125-114 펌프 → 증류실 1단 콘덴서 배관' },
       { ID:'MASH_1', Zone:'당화/발효실', Name:'Mash Lauter Tun', Status:'신규', Work_Vol_L:2000, Total_Vol_L:2800, Capacity_Rate:400, Rate_Unit:'kg/batch', Power_kW:2.2, Dim_mm:'Ø1860×H3050', Material:'SUS304 (3/2mm)', Notes:'스팀 자켓(보온 80mm), 1차 63℃·2차·3차 당화, 역회전 측면 맥아박 배출' },
       { ID:'SURGE_1', Zone:'당화/발효실', Name:'Weak Wort / Surge Tank', Status:'신규', Work_Vol_L:2000, Total_Vol_L:2800, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'Ø1500×H2530', Material:'SUS304 (3mm)', Notes:'단층(무보온·무자켓) — 3차 약맥즙 보온 필요 시 스펙 보완 검토' },
       { ID:'PUMP_WORT', Zone:'당화/발효실', Name:'Wort Delivery Pump', Status:'신규', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:3, Rate_Unit:'T/H', Power_kW:2.2, Dim_mm:'양정 30m', Material:'SUS304', Notes:'위생 원심펌프, 인버터 제어 (50L/min)' },
@@ -604,8 +604,8 @@
       { ID:'FERM_4', Zone:'당화/발효실', Name:'Fermenter #4 (FST04)', Status:'신규', Work_Vol_L:2000, Total_Vol_L:2800, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'Ø1400×H2550', Material:'SUS304 (3/2mm)', Notes:'칠러 냉각 자켓+PU 50mm, 2.0S 배기배관' },
       { ID:'PUMP_CART', Zone:'당화/발효실', Name:'Mobile Cart Pump', Status:'이동식', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:3, Rate_Unit:'T/H', Power_kW:2.2, Dim_mm:'코드 25m', Material:'SUS304', Notes:'식품용 호스(6m×2, 8m×2), 발효액→워시스틸 수동 체결' },
       { ID:'CIP_200', Zone:'당화/발효실', Name:'200L Mobile CIP Cart', Status:'이동식', Work_Vol_L:200, Total_Vol_L:200, Capacity_Rate:3, Rate_Unit:'T/H', Power_kW:1.5, Dim_mm:'이동식 카트', Material:'SUS304', Notes:'단일 탱크 가열식 이동형 CIP' },
-      { ID:'STILL_WASH', Zone:'증류실', Name:'2000L Wash Still (1차 증류기)', Status:'신규', Work_Vol_L:2000, Total_Vol_L:3200, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'H~3450(스완넥)', Material:'T2 적동(5/3mm)', Notes:'스팀 ≤0.3MPa, 1단 웜코일(CT150)+2단 냉수(칠러), L-DENS 7400' },
-      { ID:'STILL_SPIRIT', Zone:'증류실', Name:'1200L Spirit Still (2차 증류기)', Status:'신규', Work_Vol_L:1200, Total_Vol_L:1700, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'H~3200', Material:'T2 적동(5/3mm)', Notes:'스팀 ≤0.3MPa, 1단 웜코일(CT150)+2단 냉수(칠러), L-DENS 7400' },
+      { ID:'STILL_WASH', Zone:'증류실', Name:'2000L Wash Still (1차 증류기)', Status:'신규', Work_Vol_L:2000, Total_Vol_L:3200, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'H~3450(스완넥)', Material:'T2 적동(5/3mm)', Notes:'스팀 ≤0.3MPa, 1단 웜코일(CT100)+2단 냉수(칠러), L-DENS 7400' },
+      { ID:'STILL_SPIRIT', Zone:'증류실', Name:'1200L Spirit Still (2차 증류기)', Status:'신규', Work_Vol_L:1200, Total_Vol_L:1700, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'H~3200', Material:'T2 적동(5/3mm)', Notes:'스팀 ≤0.3MPa, 1단 웜코일(CT100)+2단 냉수(칠러), L-DENS 7400' },
       { ID:'SAFE_1', Zone:'증류실', Name:'Spirit Safe', Status:'신규', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'오픈커버형', Material:'SUS304/아크릴', Notes:'관리자 초류/본류/후류 컷팅 조작 및 L-DENS 확인' },
       { ID:'REC_LOW', Zone:'증류실', Name:'Low Wines Receiver', Status:'신규', Work_Vol_L:1200, Total_Vol_L:1200, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'-', Material:'SUS304 (3mm)', Notes:'1차 조류액(Low Wines) 2배치 저장 후 2차 증류 투입' },
       { ID:'REC_HT', Zone:'증류실', Name:'Heads & Tails Receiver', Status:'신규', Work_Vol_L:900, Total_Vol_L:900, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'-', Material:'SUS304 (3mm)', Notes:'초류/후류 저장 (최종견적 900L 확정)' },
@@ -699,7 +699,7 @@
 
     const DEFAULT_CHECKLIST = [
       { Check_ID:'CHK-01', Category:'유틸리티/칠러', Issue_Title:'기존 30HP 칠러 여유 용량 검증', Current_Spec:'보유 칠러 30HP(~27RT), 견적서 칠러 제외', Check_Point:'기존 타라인 점유율 감안 시 하절기 발효조 4기 + 증류 2단 콘덴서(및 맥즙 백업) 동시 부하 감당 여부', Status:'미확인', Owner_Memo:'기존 30HP 연동 예정' },
-      { Check_ID:'CHK-02', Category:'유틸리티/냉각탑', Issue_Title:'교체 쿨링타워(CU-150RT) 용량 적정성 확인', Current_Spec:'기존 노후 설비 교체 → 신규 CU-150RT 좌측외부 배치', Check_Point:'위스키 전용(피크 ~60~95RT) 시 충분. 기존 타라인 겸용 시 하절기 고ΔT 기준 150RT 여유 확인', Status:'미확인', Owner_Memo:'노후 교체로 150RT 반영' },
+      { Check_ID:'CHK-02', Category:'유틸리티/냉각탑', Issue_Title:'교체 쿨링타워(CU-100RT) 용량 적정성 확인', Current_Spec:'기존 노후 설비 교체 → 신규 CU-100RT 좌측외부 배치', Check_Point:'위스키 전용(피크 ~60~95RT) 시 충분. 기존 타라인 겸용 시 하절기 고ΔT 기준 100RT 여유 확인', Status:'미확인', Owner_Memo:'노후 교체로 100RT 반영' },
       { Check_ID:'CHK-03', Category:'유틸리티/스팀', Issue_Title:'50A 스팀 주관 감압(PRV) 위치 확인', Current_Spec:'보유 보일러 1.5T×3 병렬, 인입 50A, 설비 ≤0.3MPa', Check_Point:'50A 주관 앞단 감압 시 피크(500kg/h+) 압력강하 발생. 5bar 인입 후 당화·증류 40A 직전 감압 시공 필수', Status:'미확인', Owner_Memo:'보일러 본체(4.5T/H) 충분' },
       { Check_ID:'CHK-04', Category:'당화/보온', Issue_Title:'3차 당화 후 보온 탱크 및 온수 펌프 동기화', Current_Spec:'HWT 4000L(보온+자켓) vs Weak Wort 2000L(단층 무보온)', Check_Point:'① 3차 약맥즙 보온 필요 시 Weak Wort 보온·자켓 추가 여부 ② 1차 가수(1400L) 시 펌프 50L/min 선주수(200L+) 운용', Status:'미확인', Owner_Memo:'' },
       { Check_ID:'CHK-05', Category:'원료/동선', Issue_Title:'2T 사일로 상부 원료 투입 수단', Current_Spec:'컨베이어 1·2만 포함 (사일로 상부 리프트 없음)', Check_Point:'외부에서 사일로 상부로 맥아 포대/톤백을 올릴 지게차·호이스트 동선 확보 여부', Status:'미확인', Owner_Memo:'' },
@@ -1644,7 +1644,7 @@
         registerEquip('DUST_1', g, '집진기(외부)');
       }
 
-      // 3. CT_NEW_150 (CU-150RT Cooling Tower + 6T Tank + Skid, Left Exterior)
+      // 3. CT_NEW_150 (CU-100RT Cooling Tower + 6T Tank + Skid, Left Exterior)
       {
         const g = new THREE.Group();
         const skid = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.14, 4.5), MAT.stsDark);
@@ -1660,7 +1660,7 @@
         const pump = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.45, 14), MAT.blue);
         pump.rotation.z = Math.PI / 2; pump.position.set(0.7, 0.32, 0.05); g.add(pump);
         g.position.set(-14.6, 0, 1.5);
-        registerEquip('CT_NEW_150', g, '교체 쿨링타워 150RT(외부)', {
+        registerEquip('CT_NEW_150', g, '교체 쿨링타워 100RT(외부)', {
           liquidMesh: liq,
           shellMeshes: [{ mesh: tank, solidMat: MAT.sts, xrayMat: MAT.stsXray }]
         });
@@ -1942,8 +1942,8 @@
       // Wash Still -> Low Wines -> Spirit Still -> Receivers
       addFlowPipe([[4.15, 1.5, -2.0], [2.8, 0.9, -0.5]], 0xf59e0b, 0.032, 'wash', 4);
       addFlowPipe([[5.95, 1.5, -2.0], [5.05, 2.4, -1.5], [6.6, 0.9, -0.5]], 0xfef08a, 0.032, 'spirit', 5);
-      // Exterior CU-150RT Cooling Tower -> Right Room 1st-stage Condensers
-      addFlowPipe([[-14.6, 0.4, 1.5], [-11.8, 3.25, -4.05], [4.15, 3.25, -4.05], [4.15, 2.9, -2.4], [5.95, 2.9, -2.4]], 0x38bdf8, 0.05, 'ct150', 9);
+      // Exterior CU-100RT Cooling Tower -> Right Room 1st-stage Condensers
+      addFlowPipe([[-14.6, 0.4, 1.5], [-11.8, 3.25, -4.05], [4.15, 3.25, -4.05], [4.15, 2.9, -2.4], [5.95, 2.9, -2.4]], 0x38bdf8, 0.05, 'CT100', 9);
     }
 
     function buildAvatars3D() {
@@ -2440,7 +2440,7 @@
         document.getElementById('pill-hwt').textContent = `온수조: ${pt.hwtTemp}℃ / ${pt.hwtVol}L`;
         document.getElementById('pill-steam').textContent = `스팀: ${pt.steam} kg/h`;
         document.getElementById('pill-chiller').textContent = `칠러: ${pt.chiller} RT`;
-        document.getElementById('pill-ct').textContent = `CT150: ${pt.ct} RT`;
+        document.getElementById('pill-ct').textContent = `CT100: ${pt.ct} RT`;
       }
 
       const active = day.tasks.filter(tk => m >= tk.start && m <= tk.end);
@@ -2553,7 +2553,7 @@
         wort: activeIds.has('PHE_1') || activeIds.has('SURGE_1'),
         wash: activeIds.has('PUMP_CART') || activeIds.has('STILL_WASH'),
         spirit: activeIds.has('STILL_SPIRIT'),
-        ct150: pt && pt.ct > 0
+        CT100: pt && pt.ct > 0
       };
       flowBeads.forEach(b => {
         const on = !!activeFlows[b.key];
@@ -2960,7 +2960,7 @@
           <div class="text-[10.5px] text-slate-300">최악 피크 <strong class="font-mono-num text-white">${s.globalChillerPeak} RT</strong> / 가용 ${s.chillerAvailRt} RT (${s.chillerRatio}%)</div>
         </div>
         <div class="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 space-y-1">
-          <div class="flex justify-between items-center"><span class="font-bold text-blue-300">4. 교체 쿨링타워 (CU-150RT)</span>${badge(s.ctVerdict)}</div>
+          <div class="flex justify-between items-center"><span class="font-bold text-blue-300">4. 교체 쿨링타워 (CU-100RT)</span>${badge(s.ctVerdict)}</div>
           <div class="text-[10.5px] text-slate-300">최악 피크 <strong class="font-mono-num text-white">${s.globalCtPeak} RT</strong> / 가용 ${s.ctAvailRt} RT (${s.ctRatio}%)</div>
         </div>
         <div class="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 space-y-1">
@@ -3110,7 +3110,7 @@
           <tbody>
             <tr><td style="border:1px solid #cbd5e1;padding:5px;">스팀 보일러 (1.5T×3)</td><td style="border:1px solid #cbd5e1;padding:5px;">여유 ${s.boilerAvailKgh} kg/h (50A ${s.supplyBar}bar 한계 ${s.pipe50ALimitKgh} kg/h)</td><td style="border:1px solid #cbd5e1;padding:5px;">${s.globalSteamPeak} kg/h</td><td style="border:1px solid #cbd5e1;padding:5px;">보일러 ${s.boilerRatio}% / 배관 ${s.pipeRatio}%</td><td style="border:1px solid #cbd5e1;padding:5px;font-weight:700;">${s.steamVerdict}</td></tr>
             <tr><td style="border:1px solid #cbd5e1;padding:5px;">기존 칠러 (30HP)</td><td style="border:1px solid #cbd5e1;padding:5px;">가용 ${s.chillerAvailRt} RT (타라인 ${state.utility.chiller_existing_load_pct}% 제외)</td><td style="border:1px solid #cbd5e1;padding:5px;">${s.globalChillerPeak} RT</td><td style="border:1px solid #cbd5e1;padding:5px;">${s.chillerRatio}%</td><td style="border:1px solid #cbd5e1;padding:5px;font-weight:700;">${s.chillerVerdict}</td></tr>
-            <tr><td style="border:1px solid #cbd5e1;padding:5px;">교체 쿨링타워 (CU-150RT)</td><td style="border:1px solid #cbd5e1;padding:5px;">가용 ${s.ctAvailRt} RT (하절기 ${state.utility.ct_supply_temp_c}℃ 보정)</td><td style="border:1px solid #cbd5e1;padding:5px;">${s.globalCtPeak} RT</td><td style="border:1px solid #cbd5e1;padding:5px;">${s.ctRatio}%</td><td style="border:1px solid #cbd5e1;padding:5px;font-weight:700;">${s.ctVerdict}</td></tr>
+            <tr><td style="border:1px solid #cbd5e1;padding:5px;">교체 쿨링타워 (CU-100RT)</td><td style="border:1px solid #cbd5e1;padding:5px;">가용 ${s.ctAvailRt} RT (하절기 ${state.utility.ct_supply_temp_c}℃ 보정)</td><td style="border:1px solid #cbd5e1;padding:5px;">${s.globalCtPeak} RT</td><td style="border:1px solid #cbd5e1;padding:5px;">${s.ctRatio}%</td><td style="border:1px solid #cbd5e1;padding:5px;font-weight:700;">${s.ctVerdict}</td></tr>
             <tr><td style="border:1px solid #cbd5e1;padding:5px;">지하수 2단 열교환기</td><td style="border:1px solid #cbd5e1;padding:5px;">지하수 ${state.utility.gw_temp_c}℃ / ${state.utility.gw_flow_lpm} L/min</td><td style="border:1px solid #cbd5e1;padding:5px;">출구 ${s.achievableWortC}℃ (목표 ${s.wortTargetC}℃)</td><td style="border:1px solid #cbd5e1;padding:5px;">백업 +${s.wortBackupChillerRt} RT</td><td style="border:1px solid #cbd5e1;padding:5px;font-weight:700;">${s.pheVerdict}</td></tr>
           </tbody>
         </table>
