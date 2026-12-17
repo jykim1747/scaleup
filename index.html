@@ -196,7 +196,63 @@
         </button>
       </div>
     </header>
+    <!-- FIXED SIMULATION & VIEW TOOLBAR -->
+    <section id="sim-control-bar" class="shrink-0 bg-slate-50 border-b border-slate-300 z-30 select-none">
+      <!-- 1줄: 날짜·시계·재생·배속 + 타임 스크러버 + 탱크 투시/천장고/라벨 -->
+      <div class="px-3 py-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <div class="flex items-center gap-1.5 shrink-0">
+          <span id="hud-day-badge" class="px-2 py-0.5 rounded-md bg-sky-500/15 border border-sky-500/40 text-sky-700 text-[11px] font-bold whitespace-nowrap">
+            Day 1 (1주차 월)
+          </span>
+          <span id="hud-clock" class="font-mono-num text-xs font-bold text-slate-900 bg-white px-2 py-0.5 rounded border border-slate-300 whitespace-nowrap">
+            09:00
+          </span>
+          <button id="btn-play" class="px-2.5 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold whitespace-nowrap">⏸ 일시정지</button>
+          <button id="btn-reset-day" class="btn-cam px-1.5 py-0.5 rounded text-[11px]" title="당일 출근 시각으로">↺</button>
+          <div class="flex items-center gap-0.5">
+            <button data-spd="30" class="spd-btn btn-cam px-1.5 py-0.5 rounded text-[10px]">30x</button>
+            <button data-spd="60" class="spd-btn btn-cam active px-1.5 py-0.5 rounded text-[10px]">60x</button>
+            <button data-spd="180" class="spd-btn btn-cam px-1.5 py-0.5 rounded text-[10px]">180x</button>
+          </div>
+        </div>
 
+        <div class="flex items-center gap-2 flex-1 min-w-[200px]">
+          <span class="text-[10px] font-mono-num text-slate-500 shrink-0">07:00</span>
+          <input id="time-scrubber" type="range" min="420" max="1260" step="1" value="540" class="flex-1 h-1.5 accent-sky-500 cursor-pointer" />
+          <span class="text-[10px] font-mono-num text-slate-500 shrink-0">21:00</span>
+        </div>
+
+        <div class="flex items-center gap-2.5 shrink-0 pl-2 border-l border-slate-300 text-[11px]">
+          <label class="flex items-center gap-1 text-cyan-700 cursor-pointer font-semibold whitespace-nowrap">
+            <input id="chk-xray" type="checkbox" checked class="accent-cyan-600" /> 💧 탱크 투시
+          </label>
+          <label class="flex items-center gap-1 text-amber-700 cursor-pointer font-medium whitespace-nowrap">
+            <input id="chk-ceiling" type="checkbox" checked class="accent-amber-500" /> 천장고 3,647mm
+          </label>
+          <label class="flex items-center gap-1 text-sky-700 cursor-pointer font-medium whitespace-nowrap">
+            <input id="chk-labels" type="checkbox" checked class="accent-sky-600" /> 라벨
+          </label>
+        </div>
+      </div>
+
+      <!-- 2줄: 실시간 유틸리티 수치 + 최악 피크일/최대 연장일 이동 -->
+      <div class="px-3 py-1 border-t border-slate-200 bg-white/90 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-1.5 text-[10.5px]">
+          <span id="pill-hwt" class="px-2 py-0.5 rounded bg-orange-50 border border-orange-200 text-orange-700 font-mono-num whitespace-nowrap">온수조: 70℃ / 3500L</span>
+          <span id="pill-steam" class="px-2 py-0.5 rounded bg-rose-50 border border-rose-200 text-rose-700 font-mono-num whitespace-nowrap">스팀: 0 kg/h</span>
+          <span id="pill-chiller" class="px-2 py-0.5 rounded bg-cyan-50 border border-cyan-200 text-cyan-700 font-mono-num whitespace-nowrap">칠러: 0 RT</span>
+          <span id="pill-ct" class="px-2 py-0.5 rounded bg-blue-50 border border-blue-200 text-blue-700 font-mono-num whitespace-nowrap">CT150: 0 RT</span>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btn-jump-peak" class="px-2.5 py-0.5 rounded bg-rose-600 hover:bg-rose-500 text-white text-[10.5px] font-semibold shadow-sm whitespace-nowrap">
+            ⚡ 최악 피크일 이동
+          </button>
+          <button id="btn-jump-overtime" class="px-2.5 py-0.5 rounded bg-amber-600 hover:bg-amber-500 text-white text-[10.5px] font-semibold shadow-sm whitespace-nowrap">
+            ⏱ 최대 연장일 이동
+          </button>
+        </div>
+      </div>
+    </section>
     <!-- MAIN CONTENT AREA (CENTER + RIGHT SIDEBAR) -->
     <div class="flex-1 flex min-h-0 overflow-hidden relative">
 
@@ -209,64 +265,7 @@
           <div id="viewport" class="w-full h-full"></div>
           <div id="labels-layer"></div>
 
-          <!-- Top-Left HUD: Day Info, Clock, Playback, Speed -->
-          <div class="absolute top-2.5 left-2.5 z-20 panel-dark rounded-xl p-2 flex flex-col gap-1.5 max-w-[calc(100%-20px)] sm:max-w-[490px]">
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span id="hud-day-badge" class="px-2 py-0.5 rounded-md bg-sky-500/20 border border-sky-500/40 text-sky-300 text-[11px] font-bold">
-                Day 1 (1주차 월)
-              </span>
-              <span id="hud-clock" class="font-mono-num text-xs font-bold text-white bg-slate-950 px-2 py-0.5 rounded border border-slate-700">
-                09:00
-              </span>
-              <button id="btn-play" class="px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold">⏸ 일시정지</button>
-              <button id="btn-reset-day" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] border border-slate-700" title="당일 출근 시각으로">↺</button>
-              <div class="flex items-center gap-0.5 ml-auto">
-                <button data-spd="30" class="spd-btn btn-cam px-1.5 py-0.5 rounded text-[10px] text-slate-300">30x</button>
-                <button data-spd="60" class="spd-btn btn-cam active px-1.5 py-0.5 rounded text-[10px] text-slate-300">60x</button>
-                <button data-spd="180" class="spd-btn btn-cam px-1.5 py-0.5 rounded text-[10px] text-slate-300">180x</button>
-              </div>
-            </div>
-
-            <!-- Scrubber -->
-            <div class="flex items-center gap-2">
-              <span class="text-[9.5px] font-mono-num text-slate-400">07:00</span>
-              <input id="time-scrubber" type="range" min="420" max="1260" step="1" value="540" class="flex-1 h-1.5 accent-sky-400 cursor-pointer" />
-              <span class="text-[9.5px] font-mono-num text-slate-400">21:00</span>
-            </div>
-
-            <!-- Live Utility & HWT Pills -->
-            <div class="flex flex-wrap items-center gap-1.5 text-[10px]">
-              <span id="pill-hwt" class="px-1.5 py-0.5 rounded bg-orange-500/15 border border-orange-500/35 text-orange-300 font-mono-num">온수조: 70℃ / 3500L</span>
-              <span id="pill-steam" class="px-1.5 py-0.5 rounded bg-rose-500/15 border border-rose-500/35 text-rose-300 font-mono-num">스팀: 0 kg/h</span>
-              <span id="pill-chiller" class="px-1.5 py-0.5 rounded bg-cyan-500/15 border border-cyan-500/35 text-cyan-300 font-mono-num">칠러: 0 RT</span>
-              <span id="pill-ct" class="px-1.5 py-0.5 rounded bg-blue-500/15 border border-blue-500/35 text-blue-300 font-mono-num">CT150: 0 RT</span>
-            </div>
-          </div>
-
-          <!-- Top-Right HUD: Quick Toggles & Worst-Case Jump -->
-          <div class="absolute top-2.5 right-2.5 z-20 flex flex-col items-end gap-1.5">
-            <div class="panel-dark rounded-lg p-1.5 flex items-center gap-2 text-[10.5px]">
-              <label class="flex items-center gap-1 text-cyan-300 cursor-pointer select-none font-semibold">
-                <input id="chk-xray" type="checkbox" checked class="accent-cyan-400" /> 💧 탱크 투시
-              </label>
-              <label class="flex items-center gap-1 text-amber-300 cursor-pointer select-none">
-                <input id="chk-ceiling" type="checkbox" checked class="accent-amber-400" /> 천장고 3,647mm
-              </label>
-              <label class="flex items-center gap-1 text-sky-300 cursor-pointer select-none">
-                <input id="chk-labels" type="checkbox" checked class="accent-sky-400" /> 라벨
-              </label>
-            </div>
-            <div class="flex flex-wrap justify-end gap-1">
-              <button id="btn-jump-peak" class="px-2 py-1 rounded-lg bg-rose-600/90 hover:bg-rose-500 text-white text-[10px] font-semibold shadow">
-                ⚡ 최악 피크일 이동
-              </button>
-              <button id="btn-jump-overtime" class="px-2 py-1 rounded-lg bg-amber-600/90 hover:bg-amber-500 text-white text-[10px] font-semibold shadow">
-                ⏱ 최대 연장일 이동
-              </button>
-            </div>
-          </div>
-
-          <!-- Bottom-Left Legend -->
+        <!-- Bottom-Left Legend -->
           <div class="absolute bottom-2 left-2.5 z-20 panel-dark rounded-lg px-2.5 py-1 hidden sm:flex items-center gap-3 text-[10px] text-slate-300">
             <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-sky-500 inline-block"></i>작업자(Worker)</span>
             <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></i>관리자(Manager)</span>
