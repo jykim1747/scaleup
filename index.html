@@ -655,6 +655,9 @@
       { Param_Key:'mash3_temp_c', Category:'당화/온수열수지', Label:'3차 온수 목표', Value:85, Unit:'℃' },
       { Param_Key:'hwt_hold_temp_c', Category:'당화/온수열수지', Label:'3차후 온수조 보온', Value:75, Unit:'℃' },
       { Param_Key:'wort_vol_per_batch', Category:'당화/온수열수지', Label:'배치당 맥즙량', Value:2000, Unit:'L' },
+      { Param_Key:'mash1_yield_pct', Category:'당화/온수열수지', Label:'1차 당화 수득률', Value:75, Unit:'%' },
+      { Param_Key:'mash2_yield_pct', Category:'당화/온수열수지', Label:'2차 당화 수득률', Value:100, Unit:'%' },
+      { Param_Key:'mash3_yield_pct', Category:'당화/온수열수지', Label:'3차 스파징 수득률', Value:100, Unit:'%' },
       { Param_Key:'hwt_steam_bar', Category:'당화/온수열수지', Label:'온수조 가열압력', Value:1.8, Unit:'bar' },
       { Param_Key:'wash_heat_steam_bar', Category:'당화/온수열수지', Label:'1차 예열 풀스팀압', Value:2.5, Unit:'bar' },
       { Param_Key:'wash_foam_steam_bar', Category:'당화/온수열수지', Label:'1차 거품제어(15분)', Value:0.8, Unit:'bar' },
@@ -828,7 +831,17 @@
       const mash2TempC = Number(p.mash2_temp_c) || 78;
       const mash3TempC = Number(p.mash3_temp_c) || 85;
       const hwtHoldTempC = Number(p.hwt_hold_temp_c) || 75;
-      const wortVolL = Number(p.wort_vol_per_batch) || 2000;
+      const mash1YieldPct = Math.min(120, Math.max(10, Number(p.mash1_yield_pct) || 75));
+      const mash2YieldPct = Math.min(120, Math.max(10, Number(p.mash2_yield_pct) || 100));
+      const mash3YieldPct = Math.min(120, Math.max(10, Number(p.mash3_yield_pct) || 100));
+      const out1WortL = Math.round(mash1WaterL * (mash1YieldPct / 100));
+      const out2WortL = Math.round(mash2WaterL * (mash2YieldPct / 100));
+      const mainWortL = Math.max(100, out1WortL + out2WortL);
+      const weakWortL = Math.max(0, Math.round(mash3WaterL * (mash3YieldPct / 100)));
+      const retainedWaterL = Math.max(0, (mash1WaterL + mash2WaterL + mash3WaterL) - (mainWortL + weakWortL));
+      const residualBedL = Math.max(60, Math.round(retainedWaterL + (maltKg * 0.25) / 1.5));
+      const wortVolL = mainWortL;
+      const gwFlowLpm = Math.max(10, Number(u.gw_flow_lpm) || 80);
 
       const millRate = Math.max(100, Number(p.milling_rate_kgh) || 1000);
       const pumpLpm = Math.max(10, Number(p.pump_rate_lpm) || 50);
@@ -851,6 +864,10 @@
       const pheCoolMin = Math.round(wortVolL / pheLpm);
       const mashHoldMin = Number(p.mash_in_hold_min) || 60;
       const lauterMin = Number(p.lauter_sparge_min) || 120;
+      const lauter1Min = Math.max(20, Math.round(lauterMin * 0.30));
+      const lauter2Min = Math.max(25, Math.round(lauterMin * 0.35));
+      const lauter3Min = Math.max(25, lauterMin - lauter1Min - lauter2Min);
+      const weakXferMin = Math.max(10, Math.round(weakWortL / pumpLpm));
       const fermHours = Number(p.ferm_hours) || 72;
      const lowPerSpirit = Math.max(1, Math.round(Number(p.low_wines_per_spirit) || 1));
 
@@ -938,10 +955,11 @@
         name: `FST0${i + 1}`,
         status: 'EMPTY',
         hoursElapsed: 0,
-        batchNo: 0
+        batchNo: 0,
+        volL: 0
       }));
       let lowWinesBatches = 0;
-      let surgeWeakWortL = 0;
+      let hwtWeakWortL = 0;
       const SILO_CAP_KG = 2000;
       const SILO_REFILL_THRESHOLD_KG = 400;
       const SILO_TON_BAG_KG = 1000;
@@ -951,8 +969,8 @@
       let totalSpiritBatches = 0;
 
       if (!startCold) {
-        ferm[0] = { id:'FERM_1', name:'FST01', status:'READY', hoursElapsed:fermHours, batchNo:1 };
-        ferm[1] = { id:'FERM_2', name:'FST02', status:'FERMENTING', hoursElapsed:48, batchNo:2 };
+        ferm[0] = { id:'FERM_1', name:'FST01', status:'READY', hoursElapsed:fermHours, batchNo:1, volL:mainWortL };
+        ferm[1] = { id:'FERM_2', name:'FST02', status:'FERMENTING', hoursElapsed:48, batchNo:2, volL:mainWortL };
         lowWinesBatches = 1;
       }
 
@@ -969,7 +987,7 @@
         const weekNum = Math.floor(d / 7) + 1;
 
         // 주말에는 3차 워트를 보관하지 않고 비움 → 월요일 첫 배치는 무조건 온수조 새 물 사용
-        if (isWeekend || dowKey === 'MON') surgeWeakWortL = 0;
+        if (isWeekend || dowKey === 'MON') hwtWeakWortL = 0;
 
         if (d > 0) {
           ferm.forEach(f => {
@@ -1018,7 +1036,8 @@
         for (let k = dowIdx + 1; k < 5; k++) {
           if (mashDaySet.has(DAY_KEYS[k])) { hasLaterMashThisWeek = true; break; }
         }
-        const useSurgeForMash1 = doMash && surgeWeakWortL >= mash1WaterL;
+        const useHwtWeakMash1 = doMash && hwtWeakWortL > 0;
+        let dayHwtWaitMin = 0;
 
         const tasks = [];
         // 빈 시간 슬롯(Interval) 탐색으로 당화 가동 중 작업자 공백 시간에 1차 증류 동시 착수
@@ -1078,43 +1097,72 @@
           return e;
         }
 
-        if (doMash) {
+      if (doMash) {
           totalMashBatches++;
           let t = workStart;
-          // 월요일(주말 보일러 OFF 후)에는 온수조 예열 60분, 평일 연속일은 40분
-          const hwtInitTempDay = (d === 0 && startCold) ? gwTempC : (dowKey === 'MON' ? 45 : 62);
-          const hwtTargetStartC = useSurgeForMash1 ? mash2TempC : strikeTempC;
-          const hwtStartVol = useSurgeForMash1 ? (mash2WaterL + mash3WaterL) : 3600;
-          const preheatDur = calcHwtHeatMin(hwtStartVol, hwtInitTempDay, hwtTargetStartC);
-          const hwtLabel = useSurgeForMash1
-            ? `온수조 2·3차 예열 (${preheatDur}분·${mash2TempC}℃)`
+
+          // 1) 오전 온수조 예열: 전일 3차 약맥즙 보관 시 약맥즙만 재가열, 그 외엔 1~3차 새물(4,000L) 예열
+          const hwtInitTempDay = (d === 0 && startCold) ? gwTempC : (useHwtWeakMash1 ? 55 : (dowKey === 'MON' ? 45 : 62));
+          const hwtStartVol = useHwtWeakMash1 ? mash1WaterL : Math.min(4000, mash1WaterL + mash2WaterL + mash3WaterL);
+          const preheatDur = calcHwtHeatMin(hwtStartVol, hwtInitTempDay, strikeTempC);
+          const hwtLabel = useHwtWeakMash1
+            ? `온수조 3차약맥즙 예열 (${preheatDur}분·${strikeTempC}℃)`
             : `온수조 새물 예열 (${preheatDur}분·${strikeTempC}℃)`;
-          schedEquip('HWT_4T', hwtLabel, workStart - preheatDur, preheatDur, 'hwt', { targetC: hwtTargetStartC });
+          schedEquip('HWT_4T', hwtLabel, workStart - preheatDur, preheatDur, 'hwt', { stage: 'preheat', targetC: strikeTempC });
 
           const tSetup = schedRole('manager', 'MASH_1', `PLC 세팅 & ${mash1TargetC}℃ 확인`, t, Number(p.mgr_mash_setup_min) || 20);
           t = tSetup;
 
-          const srcPumpId = useSurgeForMash1 ? 'PUMP_WORT' : 'PUMP_HWT';
-          const srcLabel = useSurgeForMash1 ? '서지 3차워트' : '온수조 새물';
-
+          // 2) 1차 선주수 + 분쇄 동시 투입 (온수조에서 PUMP_HWT로 공급)
+          const srcLabel = useHwtWeakMash1 ? '온수조 3차약맥즙' : '온수조 새물';
           if (preFillMin > 0) {
-            t = schedEquip(srcPumpId, `1차 선주수 ${srcLabel} (${preFillWaterL}L)`, t, preFillMin, 'theory', { fromSurge: useSurgeForMash1 });
+            t = schedEquip('PUMP_HWT', `1차 선주수 ${srcLabel} (${preFillWaterL}L)`, t, preFillMin, 'theory', { stage: 'mash1_pre', waterL: preFillWaterL });
           }
           schedEquip('DUST_1', '집진기(외부) 가동', t, millingMin, 'theory');
-          schedEquip(srcPumpId, `1차 ${srcLabel} 동시투입 (${Math.min(mash1WaterL, maxSyncWaterL)}L)`, t, millingMin, 'theory', { fromSurge: useSurgeForMash1 });
+          schedEquip('PUMP_HWT', `1차 ${srcLabel} 동시투입 (${Math.min(mash1WaterL, maxSyncWaterL)}L)`, t, millingMin, 'theory', { stage: 'mash1_sync', waterL: Math.min(mash1WaterL, maxSyncWaterL) });
           t = schedEquip('MILL_1', `분쇄/컨베이어 (${maltKg}kg)`, t, millingMin, 'theory');
+          const tMillEnd = t;
 
-          t = schedEquip('MASH_1', `1차 당화 유지 (${mash1TargetC}℃)`, t, mashHoldMin, 'physics');
-          const hwtStep23Dur = calcHwtHeatMin(mash2WaterL + mash3WaterL, 65, mash3TempC);
-          schedEquip('HWT_4T', `온수조 2·3차 승온 (${hwtStep23Dur}분·${mash3TempC}℃)`, t - 20, hwtStep23Dur, 'hwt');
-          t = schedEquip('SURGE_1', `2·3차 여과·스파징 (${hasLaterMashThisWeek ? '3차→서지보관' : '주말전 3차비움'})`, t, lauterMin, 'physics', { keepWeakWort: hasLaterMashThisWeek });
-          const mashEndForLees = t;
+          // 3) 2·3차 온수 준비 (익일 약맥즙 투입일은 빈 온수조에 2,400L 냉수 일괄 급수+가열 → 병목 가시화)
+          const hwt23Vol = mash2WaterL + mash3WaterL;
+          let tHwtReady = tMillEnd;
+          if (useHwtWeakMash1) {
+            const hwtRefillMin = Math.max(5, Math.ceil(hwt23Vol / gwFlowLpm));
+            const hwtReheatMin = calcHwtHeatMin(hwt23Vol, gwTempC, mash3TempC);
+            const tRefillEnd = schedEquip('HWT_4T', `온수조 2·3차 냉수급수 (${hwt23Vol}L·${hwtRefillMin}분)`, tMillEnd, hwtRefillMin, 'hwt', { stage: 'refill', refillVol: hwt23Vol });
+            tHwtReady = schedEquip('HWT_4T', `온수조 2·3차 일괄가열 (${hwtReheatMin}분·${mash3TempC}℃)`, tRefillEnd, hwtReheatMin, 'hwt', { stage: 'reheat', targetC: mash3TempC });
+          } else {
+            const hwtBoostMin = calcHwtHeatMin(hwt23Vol, strikeTempC, mash3TempC);
+            tHwtReady = schedEquip('HWT_4T', `온수조 2·3차 승온 (${hwtBoostMin}분·${mash3TempC}℃)`, tMillEnd + 15, hwtBoostMin, 'hwt', { stage: 'reheat', targetC: mash3TempC });
+          }
 
-          const tCool = schedEquip('PHE_1', `열교환기 맥즙 냉각 → ${mashTank.name}`, t, pheCoolMin, 'theory', { targetFerm: mashTank.id });
-          schedEquip('HWT_4T', `열교환기 1단 온수 회수`, t, pheCoolMin, 'hwt');
+          // 4) 1차 당화 유지 → 1차 여과 (MASH_1 → SURGE_1)
+          const tHoldEnd = schedEquip('MASH_1', `1차 당화 유지 (${mash1TargetC}℃)`, tMillEnd, mashHoldMin, 'physics', { stage: 'hold1' });
+          const tL1End = schedEquip('MASH_1', `1차 여과 (${out1WortL}L → 서지)`, tHoldEnd, lauter1Min, 'physics', { stage: 'lauter1' });
 
-          schedRole('worker', mashTank.id, `${mashTank.name} 효모 투입(사다리)`, tCool, Number(p.man_yeast_pitch_min) || 20);
-          schedRole('manager', mashTank.id, `맥즙 비중/pH QC 기록`, tCool, Number(p.mgr_qc_sampling_min) || 20);
+          // 온수조 가열 미완료 시 병목 대기 구간 표시
+          dayHwtWaitMin = Math.max(0, tHwtReady - tL1End);
+          if (dayHwtWaitMin > 0) {
+            schedEquip('MASH_1', `온수조 가열 대기 (+${dayHwtWaitMin}분)`, tL1End, dayHwtWaitMin, 'wait', { stage: 'hwt_wait' });
+          }
+
+          // 5) 2차 당화·여과 (HWT → MASH_1 → SURGE_1) → 본맥즙 냉각·이송 (SURGE_1 → PHE_1 → FERM)
+          const tL2Start = Math.max(tL1End, tHwtReady);
+          const tL2End = schedEquip('MASH_1', `2차 당화·여과 (${out2WortL}L → 서지)`, tL2Start, lauter2Min, 'physics', { stage: 'lauter2' });
+          const tCoolEnd = schedEquip('PHE_1', `본맥즙 냉각·이송 (${mainWortL}L → ${mashTank.name})`, tL2End, pheCoolMin, 'theory', { stage: 'phe_cool', targetFerm: mashTank.id, wortVolL: mainWortL });
+
+          // 6) 3차 스파징·여과 (HWT → MASH_1 → 빈 SURGE_1) → 주중이면 HWT 이송, 주 마지막 날이면 비움
+          const tL3End = schedEquip('MASH_1', `3차 스파징·여과 (${weakWortL}L → 서지)`, tCoolEnd, lauter3Min, 'physics', { stage: 'lauter3' });
+          const mashEndForLees = tL3End;
+
+          if (hasLaterMashThisWeek && weakWortL > 0) {
+            schedEquip('SURGE_1', `3차 약맥즙 → 온수조 이송 (${weakWortL}L)`, tL3End, weakXferMin, 'hwt', { stage: 'weak_to_hwt', weakVolL: weakWortL });
+          } else {
+            schedEquip('SURGE_1', `3차 약맥즙 비움 (주말 산패방지)`, tL3End, Math.min(20, weakXferMin), 'cip', { stage: 'weak_dump' });
+          }
+
+          schedRole('worker', mashTank.id, `${mashTank.name} 효모 투입(사다리)`, tCoolEnd, Number(p.man_yeast_pitch_min) || 20);
+          schedRole('manager', mashTank.id, `맥즙 비중/pH QC 기록`, tCoolEnd, Number(p.mgr_qc_sampling_min) || 20);
 
           const tLeesEnd = schedRole('worker', 'CART_LEES', `맥아박 배출 (${wetLeesKg}kg · ${leesTrips}회 왕복)`, mashEndForLees, leesTotalMin, { leesTrips });
           const tCipMove = schedRole('worker', 'CIP_200', '당화조 CIP 이동·체결', tLeesEnd, Number(p.man_cip_move_min) || 25);
@@ -1155,10 +1203,11 @@
           schedRole('worker', 'SILO_2T', `사일로 톤백 보충 (${siloRefillKg}kg·익일준비)`, lastHumanEnd, Number(p.man_silo_load_min) || 25, { refillKg: siloRefillKg });
         }
         const fermSnapshot = ferm.map(f => ({ ...f }));
-        const surgeStartL = surgeWeakWortL;
+      const hwtWeakStartL = hwtWeakWortL;
         if (doWash) {
           washTank.status = 'EMPTY';
           washTank.hoursElapsed = 0;
+          washTank.volL = 0;
           lowWinesBatches += 1;
         }
         if (doSpirit) {
@@ -1168,16 +1217,20 @@
           mashTank.status = 'FERMENTING';
           mashTank.hoursElapsed = 0;
           mashTank.batchNo = totalMashBatches;
-          surgeWeakWortL = hasLaterMashThisWeek ? mash3WaterL : 0;
-          siloKg = siloEndKg;
+          mashTank.volL = mainWortL;
+          hwtWeakWortL = hasLaterMashThisWeek ? weakWortL : 0;
+          if (typeof siloEndKg !== 'undefined') siloKg = siloEndKg;
         }
 
         // 5분 단위 유틸리티 & 온수조 프로파일 (야간·주말 보일러·칠러 OFF / 발효조 칠러 미연결 0RT)
         const profile = [];
         let daySteamPeak = 0, dayChillerPeak = 0, dayCtPeak = 0;
-       let hwtTemp = isWeekend ? 45 : ((d === 0 && startCold) ? gwTempC : (dowKey === 'MON' ? 45 : 62));
-        let hwtVol = 3600;
-
+        let hwtTemp = isWeekend
+          ? 45
+          : ((d === 0 && startCold) ? gwTempC : (useHwtWeakMash1 ? 55 : (dowKey === 'MON' ? 45 : 62)));
+        let hwtVol = doMash
+          ? (useHwtWeakMash1 ? mash1WaterL : Math.min(4000, mash1WaterL + mash2WaterL + mash3WaterL))
+          : (hwtWeakStartL > 0 ? hwtWeakStartL : 2400);
         for (let m = 420; m <= 1260; m += 5) {
           const act = tasks.filter(tk => m >= tk.start && m <= tk.end);
           const hasEquipLoad = act.some(tk => tk.lane === '설비/공정');
@@ -1190,13 +1243,30 @@
           if (plantOn) {
             steam = hasEquipLoad ? 10 : 0;
             act.forEach(tk => {
-              const hwtStepC = (hwtSteamKgh * EFF_STEAM_KJ) / (Math.max(1000, hwtVol) * 4.186) / 12;
-              if (tk.equipId === 'HWT_4T' && tk.title.includes('예열')) { steam += hwtSteamKgh; hwtTemp = Math.min(tk.targetC || strikeTempC, hwtTemp + hwtStepC); }
-              else if (tk.equipId === 'HWT_4T' && tk.title.includes('승온')) { steam += hwtSteamKgh; hwtTemp = Math.min(mash3TempC, hwtTemp + hwtStepC); }
-              else if (tk.equipId === 'HWT_4T' && tk.title.includes('회수')) { hwtVol = Math.min(3600, hwtVol + 110); hwtTemp = Math.max(65, hwtTemp - 0.3); }
-              if (tk.equipId === 'PUMP_HWT' && !tk.fromSurge) { hwtVol = Math.max(1000, hwtVol - pumpLpm * 5); }
-              if (tk.equipId === 'MASH_1' && tk.type === 'physics') { steam += 65; }
-              if (tk.equipId === 'SURGE_1' && tk.type === 'physics') { hwtVol = Math.max(800, hwtVol - 100); }
+           const stepSlots = Math.max(1, Math.ceil((tk.end - tk.start) / 5));
+              const frac = (m < tk.end) ? (1 / stepSlots) : 0;
+              const hwtStepC = (hwtSteamKgh * EFF_STEAM_KJ) / (Math.max(800, hwtVol) * 4.186) / 12;
+              if (tk.equipId === 'HWT_4T' && (tk.stage === 'preheat' || tk.stage === 'reheat')) {
+                steam += hwtSteamKgh;
+                hwtTemp = Math.min(tk.targetC || mash3TempC, hwtTemp + hwtStepC);
+              } else if (tk.equipId === 'HWT_4T' && tk.stage === 'refill' && frac > 0) {
+                const addV = (tk.refillVol || (mash2WaterL + mash3WaterL)) * frac;
+                const nextV = Math.min(4000, hwtVol + addV);
+                if (nextV > 0) hwtTemp = (hwtVol * hwtTemp + addV * gwTempC) / nextV;
+                hwtVol = nextV;
+              }
+              if (tk.equipId === 'PUMP_HWT' && frac > 0) {
+                hwtVol = Math.max(0, hwtVol - (tk.waterL || 0) * frac);
+              }
+              if (tk.equipId === 'MASH_1' && tk.stage === 'hold1') { steam += 65; }
+              if (tk.equipId === 'MASH_1' && tk.stage === 'lauter2' && frac > 0) { hwtVol = Math.max(0, hwtVol - mash2WaterL * frac); }
+              if (tk.equipId === 'MASH_1' && tk.stage === 'lauter3' && frac > 0) { hwtVol = Math.max(0, hwtVol - mash3WaterL * frac); }
+              if (tk.equipId === 'SURGE_1' && tk.stage === 'weak_to_hwt' && frac > 0) {
+                const addV = (tk.weakVolL || weakWortL) * frac;
+                const nextV = Math.min(4000, hwtVol + addV);
+                if (nextV > 0) hwtTemp = (hwtVol * hwtTemp + addV * 78) / nextV;
+                hwtVol = nextV;
+              }
               if (tk.equipId === 'PHE_1') { chiller += wortBackupChillerRt; }
              if (tk.equipId === 'STILL_WASH' && tk.type === 'distill') {
                 const el = m - tk.start;
@@ -1259,9 +1329,11 @@
         days.push({
           dayIdx: d, dayNum: d + 1, weekNum, dowIdx, dowKey, dowKo: DAY_KO[dowIdx],
           isWeekend, doMash, doWash, doSpirit, isBlocked,
-          usedSurgeMash1: useSurgeForMash1,
-          keptSurgeAfter: doMash && hasLaterMashThisWeek,
-          surgeStartL, surgeEndL: surgeWeakWortL,
+          usedHwtWeakMash1: useHwtWeakMash1,
+          keptHwtWeakAfter: doMash && hasLaterMashThisWeek,
+          hwtWeakStartL, hwtWeakEndL: hwtWeakWortL,
+          hwtWaitMin: dayHwtWaitMin,
+          out1WortL, out2WortL, mainWortL, weakWortL, residualBedL,
           siloStartKg, siloAfterMillKg, siloRefillKg, didSiloRefill: needSiloRefill, siloEndKg,
           fermEndState: ferm.map(f => ({ ...f })),
           fermStartState: fermSnapshot,
@@ -2195,39 +2267,78 @@ if (id === 'SILO_2T') {
           ['보충 조건', '작업 후 잔량 400kg 이하 시 1톤 보충'],
           ['맥아 온도', `${state.utility.ambient_malt_temp_c} ℃`]
         );
-      } else if (id === 'MASH_1') {
-        const preTk = day.tasks.find(tk => tk.equipId === 'PUMP_HWT' && tk.title.includes('선주수'));
+    } else if (id === 'MASH_1') {
+        const preTk = day.tasks.find(tk => tk.stage === 'mash1_pre');
         const millTk = day.tasks.find(tk => tk.equipId === 'MILL_1');
-        const holdTk = day.tasks.find(tk => tk.equipId === 'MASH_1' && tk.type === 'physics');
-        const lautTk = day.tasks.find(tk => tk.equipId === 'SURGE_1');
+        const holdTk = day.tasks.find(tk => tk.stage === 'hold1');
+        const l1Tk = day.tasks.find(tk => tk.stage === 'lauter1');
+        const waitTk = day.tasks.find(tk => tk.stage === 'hwt_wait');
+        const l2Tk = day.tasks.find(tk => tk.stage === 'lauter2');
+        const l3Tk = day.tasks.find(tk => tk.stage === 'lauter3');
         const leesTk = day.tasks.find(tk => tk.equipId === 'CART_LEES');
         const cipTk = day.tasks.find(tk => tk.equipId === 'CIP_200' && tk.type === 'cip');
+
+        const w2 = Number(p.mash2_water_l) || 800;
+        const w3 = Number(p.mash3_water_l) || 1600;
+        const out1L = day.out1WortL ?? Math.round(s.mash1WaterL * 0.75);
+        const out2L = day.out2WortL ?? w2;
+        const bedL = day.residualBedL ?? 467;
+        const mash1FullL = Math.min(2800, s.mash1WaterL + Math.round(s.maltKg * 0.7));
+        const afterL1L = Math.max(bedL, Math.round(mash1FullL - out1L - s.maltKg * 0.35));
+        const afterL2L = Math.max(bedL, Math.round(afterL1L + w2 - out2L - s.maltKg * 0.15));
 
         let tempC = 22, stage = '대기', remLees = 0;
         if (preTk && m >= preTk.start && m <= preTk.end) {
           const prog = (m - preTk.start) / Math.max(1, preTk.end - preTk.start);
           res.val = Math.round(s.preFillWaterL * prog); res.flowText = `+${p.pump_rate_lpm} L/min`;
           res.status = '투입 중'; res.badgeCls = 'bg-orange-500/20 text-orange-300 border-orange-500/40';
-          tempC = s.strikeTempC; stage = '1차 선주수';
+          tempC = s.strikeTempC; stage = day.usedHwtWeakMash1 ? '1차 선주수(3차 약맥즙)' : '1차 선주수(새물)';
         } else if (millTk && m >= millTk.start && m <= millTk.end) {
           const prog = (m - millTk.start) / Math.max(1, millTk.end - millTk.start);
-          res.val = Math.round(s.preFillWaterL + (s.mash1WaterL - s.preFillWaterL) * prog);
+          res.val = Math.round(s.preFillWaterL + (mash1FullL - s.preFillWaterL) * prog);
           res.flowText = `+${p.pump_rate_lpm} L/min`; res.kw = 2.2;
           res.status = '투입 중'; res.badgeCls = 'bg-orange-500/20 text-orange-300 border-orange-500/40';
           tempC = +(s.strikeTempC - (s.strikeTempC - s.mash1TargetC) * prog).toFixed(1);
-          stage = '분쇄+온수 동시 투입'; remLees = Math.round(s.wetLeesKg * prog);
+          stage = '분쇄+온수조 동시 투입'; remLees = Math.round(s.wetLeesKg * prog);
         } else if (holdTk && m >= holdTk.start && m <= holdTk.end) {
-          res.val = Math.min(2000, s.mash1WaterL + Math.round(s.maltKg * 0.7));
+          res.val = mash1FullL;
           res.status = '가열/유지'; res.badgeCls = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
           res.steam = 65; res.kw = 2.2; tempC = s.mash1TargetC; stage = `1차 당화 유지 (${s.mash1TargetC}℃)`; remLees = s.wetLeesKg;
-        } else if (lautTk && m >= lautTk.start && m <= lautTk.end) {
-          const prog = (m - lautTk.start) / Math.max(1, lautTk.end - lautTk.start);
-          res.val = Math.round(1800 * (1 - prog * 0.85)); res.flowText = `-${p.pump_rate_lpm} L/min`;
-          res.status = '당화·여과'; res.badgeCls = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
-          tempC = +(s.mash1TargetC + prog * 18).toFixed(1); stage = prog < 0.5 ? '2차 스파징/여과' : '3차 당화/여과'; remLees = s.wetLeesKg;
+        } else if (l1Tk && m >= l1Tk.start && m <= l1Tk.end) {
+          const prog = (m - l1Tk.start) / Math.max(1, l1Tk.end - l1Tk.start);
+          res.val = Math.round(mash1FullL - (mash1FullL - afterL1L) * prog);
+          res.flowText = `-${Math.round(out1L / Math.max(1, l1Tk.end - l1Tk.start))} L/min`;
+          res.status = '1차 여과'; res.badgeCls = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+          tempC = s.mash1TargetC; stage = `1차 여과 (${out1L}L → 서지)`; remLees = s.wetLeesKg;
+        } else if (waitTk && m >= waitTk.start && m <= waitTk.end) {
+          res.val = afterL1L;
+          res.status = '온수조 대기'; res.badgeCls = 'bg-rose-500/25 text-rose-300 border-rose-500/50';
+          tempC = s.mash1TargetC; stage = `온수조 2,400L 가열 대기 (+${day.hwtWaitMin}분)`; remLees = s.wetLeesKg;
+        } else if (l2Tk && m >= l2Tk.start && m <= l2Tk.end) {
+          const prog = (m - l2Tk.start) / Math.max(1, l2Tk.end - l2Tk.start);
+          const hump = Math.sin(prog * Math.PI) * Math.min(w2 * 0.65, 600);
+          res.val = Math.round(afterL1L + (afterL2L - afterL1L) * prog + hump);
+          res.flowText = `-${Math.round(out2L / Math.max(1, l2Tk.end - l2Tk.start))} L/min`;
+          res.status = '2차 당화·여과'; res.badgeCls = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+          tempC = Number(p.mash2_temp_c) || 78; stage = `2차 당화·여과 (${out2L}L → 서지)`; remLees = s.wetLeesKg;
+        } else if (l2Tk && l3Tk && m > l2Tk.end && m < l3Tk.start) {
+          res.val = afterL2L;
+          res.status = '서지 비움 대기'; res.badgeCls = 'bg-sky-500/20 text-sky-300 border-sky-500/40';
+          tempC = 76; stage = '본맥즙 냉각·이송 중 (3차 대기)'; remLees = s.wetLeesKg;
+        } else if (l3Tk && m >= l3Tk.start && m <= l3Tk.end) {
+          const prog = (m - l3Tk.start) / Math.max(1, l3Tk.end - l3Tk.start);
+          const hump = Math.sin(prog * Math.PI) * Math.min(w3 * 0.5, 750);
+          res.val = Math.round(afterL2L + (bedL - afterL2L) * prog + hump);
+          res.flowText = `-${Math.round((day.weakWortL || 1600) / Math.max(1, l3Tk.end - l3Tk.start))} L/min`;
+          res.status = '3차 스파징'; res.badgeCls = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+          tempC = Number(p.mash3_temp_c) || 85; stage = `3차 스파징 (${day.weakWortL}L → 서지)`; remLees = s.wetLeesKg;
+        } else if (l3Tk && leesTk && m > l3Tk.end && m < leesTk.start) {
+          res.val = bedL;
+          res.status = '맥아박 잔류'; res.badgeCls = 'bg-amber-500/20 text-amber-300 border-amber-500/40';
+          tempC = 65; stage = `여과 완료 · 습윤 맥아박 베드 잔류 (${bedL}L)`; remLees = s.wetLeesKg;
         } else if (leesTk && m >= leesTk.start && m <= leesTk.end) {
           const prog = (m - leesTk.start) / Math.max(1, leesTk.end - leesTk.start);
-          res.val = Math.round(250 * (1 - prog)); res.status = '배출 중'; res.badgeCls = 'bg-amber-500/20 text-amber-300 border-amber-500/40';
+          res.val = Math.round(bedL * (1 - prog)); res.status = '배출 중'; res.badgeCls = 'bg-amber-500/20 text-amber-300 border-amber-500/40';
           tempC = 58; stage = '측면 맨홀 맥아박 배출'; remLees = Math.round(s.wetLeesKg * (1 - prog));
         } else if (cipTk && m >= cipTk.start && m <= cipTk.end) {
           res.val = 200; res.status = 'CIP 세척'; res.badgeCls = 'bg-sky-500/20 text-sky-300 border-sky-500/40';
@@ -2238,101 +2349,133 @@ if (id === 'SILO_2T') {
         res.details.push(
           ['실시간 온도', `${tempC} ℃ (1차 목표 ${s.mash1TargetC}℃)`],
           ['현재 당화 단계', stage],
-          ['잔여 습윤 맥아박', `${remLees} kg`],
-          ['63℃ 열수지/선주수', `스트라이크 ${s.strikeTempC}℃ · 선주수 ${s.preFillWaterL}L`]
+          ['차수별 실수득량', `1차 ${out1L}L + 2차 ${out2L}L = 본맥즙 ${day.mainWortL ?? 2000}L`],
+          ['잔여 습윤 맥아박', `${remLees} kg (베드 체적 ${bedL}L)`]
         );
-     } else if (id === 'SURGE_1') {
-        const pumpTk = day.tasks.find(tk => tk.equipId === 'PUMP_WORT' && tk.fromSurge);
-        const lautTk = day.tasks.find(tk => tk.equipId === 'SURGE_1');
-        const mash3L = Number(p.mash3_water_l) || 1600;
-        let tempC = day.surgeStartL > 0 ? 70 : 25;
-        let modeNote = day.isWeekend ? '주말 비움 (산패 방지)' : (day.usedSurgeMash1 ? '전일 3차 워트 → 1차 당화 재투입' : '월요일/첫배치 공탱크 (온수조 새물 사용)');
+      } else if (id === 'SURGE_1') {
+        const l1Tk = day.tasks.find(tk => tk.stage === 'lauter1');
+        const l2Tk = day.tasks.find(tk => tk.stage === 'lauter2');
+        const pheTk = day.tasks.find(tk => tk.stage === 'phe_cool');
+        const l3Tk = day.tasks.find(tk => tk.stage === 'lauter3');
+        const xferTk = day.tasks.find(tk => tk.stage === 'weak_to_hwt' || tk.stage === 'weak_dump');
+        const out1L = day.out1WortL ?? 1200;
+        const mainL = day.mainWortL ?? 2000;
+        const weakL = day.weakWortL ?? 1600;
+        let tempC = 25, roleNote = '공탱크 대기 (본맥즙 버퍼 & 3차 중계)';
 
-        if (pumpTk && m >= pumpTk.start && m <= pumpTk.end) {
-          const prog = (m - pumpTk.start) / Math.max(1, pumpTk.end - pumpTk.start);
-          res.val = Math.round(day.surgeStartL * (1 - prog)); res.flowText = `-${p.pump_rate_lpm} L/min`;
-          res.status = '1차 재투입'; res.badgeCls = 'bg-orange-500/20 text-orange-300 border-orange-500/40';
-        } else if (lautTk && m >= lautTk.start && m <= lautTk.end) {
-          const prog = (m - lautTk.start) / Math.max(1, lautTk.end - lautTk.start);
-          res.val = day.keptSurgeAfter ? Math.round(mash3L * prog) : Math.round(600 * Math.sin(prog * Math.PI));
-          res.flowText = `+${p.pump_rate_lpm} L/min`;
-          res.status = day.keptSurgeAfter ? '3차 워트 보관' : '여과 경유';
-          res.badgeCls = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'; tempC = 78;
-        } else if (lautTk && m > lautTk.end) {
-          res.val = day.surgeEndL;
-          res.status = day.surgeEndL > 0 ? '3차 보온 대기' : '주말전 비움';
-          tempC = day.surgeEndL > 0 ? 75 : 25;
-        } else {
-          res.val = day.surgeStartL;
-          if (res.val > 0) res.status = '3차 보온 대기';
+        if (l1Tk && m >= l1Tk.start && m <= l1Tk.end) {
+          const prog = (m - l1Tk.start) / Math.max(1, l1Tk.end - l1Tk.start);
+          res.val = Math.round(out1L * prog); res.flowText = `+${Math.round(out1L / Math.max(1, l1Tk.end - l1Tk.start))} L/min`;
+          res.status = '1차 본맥즙 유입'; res.badgeCls = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+          tempC = 63; roleNote = '1차 고비중 맥즙 버퍼링 중';
+        } else if (l1Tk && l2Tk && m > l1Tk.end && m < l2Tk.start) {
+          res.val = out1L;
+          res.status = '1차 본맥즙 대기'; res.badgeCls = 'bg-amber-500/20 text-amber-300 border-amber-500/40';
+          tempC = 62; roleNote = '온수조 가열 완료 대기 후 2차 합류';
+        } else if (l2Tk && m >= l2Tk.start && m <= l2Tk.end) {
+          const prog = (m - l2Tk.start) / Math.max(1, l2Tk.end - l2Tk.start);
+          res.val = Math.round(out1L + (mainL - out1L) * prog);
+          res.flowText = `+${Math.round((mainL - out1L) / Math.max(1, l2Tk.end - l2Tk.start))} L/min`;
+          res.status = '2차 본맥즙 합류'; res.badgeCls = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+          tempC = 70; roleNote = `1·2차 본맥즙 합산 (${mainL}L)`;
+        } else if (pheTk && m >= pheTk.start && m <= pheTk.end) {
+          const prog = (m - pheTk.start) / Math.max(1, pheTk.end - pheTk.start);
+          res.val = Math.round(mainL * (1 - prog)); res.flowText = `-${p.phe_cool_rate_lpm} L/min`;
+          res.status = '열교환기 이송'; res.badgeCls = 'bg-sky-500/20 text-sky-300 border-sky-500/40';
+          tempC = 70; roleNote = 'PHE_1 냉각 거쳐 발효조 완전 비움 중';
+        } else if (l3Tk && m >= l3Tk.start && m <= l3Tk.end) {
+          const prog = (m - l3Tk.start) / Math.max(1, l3Tk.end - l3Tk.start);
+          res.val = Math.round(weakL * prog); res.flowText = `+${Math.round(weakL / Math.max(1, l3Tk.end - l3Tk.start))} L/min`;
+          res.status = '3차 약맥즙 유입'; res.badgeCls = 'bg-orange-500/20 text-orange-300 border-orange-500/40';
+          tempC = 80; roleNote = '빈 서지탱크에 3차 약맥즙 수취';
+        } else if (xferTk && m >= xferTk.start && m <= xferTk.end) {
+          const prog = (m - xferTk.start) / Math.max(1, xferTk.end - xferTk.start);
+          res.val = Math.round(weakL * (1 - prog)); res.flowText = `-${p.pump_rate_lpm} L/min`;
+          res.status = xferTk.stage === 'weak_to_hwt' ? '온수조 이송 중' : '주말전 비움';
+          res.badgeCls = 'bg-orange-500/20 text-orange-300 border-orange-500/40';
+          tempC = 78; roleNote = xferTk.stage === 'weak_to_hwt' ? '3차 약맥즙 → HWT_4T 보관 이송' : '주말 산패 방지 폐기/비움';
         }
-        res.details.push(['맥즙 온도', `${tempC} ℃`], ['운전 상태', modeNote], ['탱크 구조', '단층(외벽 보온 시공 권장)']);
+        res.details.push(['맥즙 온도', `${tempC} ℃`], ['역할/상태', roleNote], ['탱크 구조', '단층 버퍼(3차 약맥즙은 HWT 이송 보관)']);
       } else if (id === 'HWT_4T') {
         res.val = pt.hwtVol;
-        let mode = '대기 (야간·주말 보일러 OFF)';
+        const weakXferTk = active.find(tk => tk.stage === 'weak_to_hwt');
+        let mode = day.hwtWeakEndL > 0 ? '3차 약맥즙 보온 보관 대기' : '대기 (야간·주말 보일러 OFF)';
         if (myTask) {
           mode = myTask.title;
-          res.status = myTask.title.includes('회수') ? '열회수 중' : '가열/승온';
-          res.badgeCls = 'bg-orange-500/20 text-orange-300 border-orange-500/40';
-          res.steam = myTask.title.includes('회수') ? 0 : 150;
+          if (myTask.stage === 'refill') {
+            res.status = '냉수 급수 중'; res.badgeCls = 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40';
+            res.flowText = `+${state.utility.gw_flow_lpm || 80} L/min`;
+          } else {
+            res.status = '가열/승온'; res.badgeCls = 'bg-orange-500/20 text-orange-300 border-orange-500/40';
+            res.steam = s.hwtSteamKgh;
+          }
+        } else if (weakXferTk) {
+          mode = '서지 → 3차 약맥즙 유입 중';
+          res.status = '약맥즙 수취'; res.badgeCls = 'bg-amber-500/20 text-amber-300 border-amber-500/40';
+          res.flowText = `+${p.pump_rate_lpm} L/min`;
+        } else if (active.some(tk => tk.equipId === 'PUMP_HWT' || tk.stage === 'lauter2' || tk.stage === 'lauter3')) {
+          res.flowText = `-${p.pump_rate_lpm} L/min`; mode = '당화수 공급 중';
+          res.status = '공급 중'; res.badgeCls = 'bg-orange-500/20 text-orange-300 border-orange-500/40';
         }
-        if (active.some(tk => tk.equipId === 'PUMP_HWT')) { res.flowText = `-${p.pump_rate_lpm} L/min`; mode = '당화수 공급 중'; }
-        else if (active.some(tk => tk.equipId === 'PHE_1')) { res.flowText = `+${p.phe_cool_rate_lpm} L/min`; mode = '열교환기 1단 열회수'; }
+        const mediaLabel = day.usedHwtWeakMash1
+          ? (m < (day.tasks.find(tk => tk.stage === 'refill')?.start ?? 9999) ? '전일 3차 약맥즙 (익일 재가열)' : '2·3차용 깨끗한 온수')
+          : (m >= (day.tasks.find(tk => tk.stage === 'weak_to_hwt')?.start ?? 9999) ? '당일 3차 약맥즙 (익일 보관)' : '깨끗한 온수');
         res.details.push(
           ['실시간 수온', `${pt.hwtTemp} ℃`],
+          ['내부 액체 구분', mediaLabel],
           ['운전 모드', mode],
-          ['금일 공급 범위', day.usedSurgeMash1 ? `2차(${p.mash2_water_l}L) + 3차(${p.mash3_water_l}L)만 공급` : `1차(${p.mash1_water_l}L) + 2·3차 전체 공급`]
+          ['2·3차 병목 여부', day.hwtWaitMin > 0 ? `온수조 가열 대기 +${day.hwtWaitMin}분 발생` : '병목 없음']
         );
       } else if (id.startsWith('FERM_')) {
-        const fState = day.fermStartState.find(f => f.id === id) || { status: 'EMPTY', hoursElapsed: 0, batchNo: 0 };
+        const fState = day.fermStartState.find(f => f.id === id) || { status: 'EMPTY', hoursElapsed: 0, batchNo: 0, volL: 0 };
         const pheTk = day.tasks.find(tk => tk.equipId === 'PHE_1' && tk.targetFerm === id);
         const xferTk = day.tasks.find(tk => tk.equipId === 'PUMP_CART' && tk.srcFerm === id);
         const targetH = Number(p.ferm_hours) || 72;
         const hrsToday = Math.max(0, (m - s.workStart) / 60);
+        const curBatchVolL = pheTk ? (pheTk.wortVolL ?? day.mainWortL ?? 2000) : (fState.volL || day.mainWortL || 2000);
         let elapsed = fState.hoursElapsed + (fState.status !== 'EMPTY' ? hrsToday : 0);
         let tempC = 20, nextPlan = '빈 탱크 (다음 당화 투입 대기)';
 
-        // 칠러 미연결 자연승온(Free-rise) 온도 추정
         const freeRiseTemp = (h) => +(18.5 + 12.5 * Math.sin(Math.min(1, h / 42) * Math.PI * 0.65)).toFixed(1);
 
         if (pheTk && m >= pheTk.start && m <= pheTk.end) {
           const prog = (m - pheTk.start) / Math.max(1, pheTk.end - pheTk.start);
-          res.val = Math.round(2000 * prog); res.flowText = `+${p.phe_cool_rate_lpm} L/min`;
+          res.val = Math.round(curBatchVolL * prog); res.flowText = `+${p.phe_cool_rate_lpm} L/min`;
           res.status = '투입 중'; res.badgeCls = 'bg-orange-500/20 text-orange-300 border-orange-500/40';
-          tempC = s.achievableWortC; nextPlan = '냉각 맥즙 투입 후 효모 접종';
+          tempC = s.achievableWortC; nextPlan = `냉각 맥즙 ${curBatchVolL}L 투입 후 효모 접종`;
         } else if (xferTk && m >= xferTk.start && m <= xferTk.end) {
           const prog = (m - xferTk.start) / Math.max(1, xferTk.end - xferTk.start);
-          res.val = Math.round(2000 * (1 - prog)); res.flowText = `-${p.pump_rate_lpm} L/min`;
+          res.val = Math.round(curBatchVolL * (1 - prog)); res.flowText = `-${p.pump_rate_lpm} L/min`;
           res.status = '배출 중'; res.badgeCls = 'bg-purple-500/20 text-purple-300 border-purple-500/40';
           tempC = 25.0; nextPlan = '2,000L 워시 스틸로 발효액 이송 중';
         } else if (xferTk && m > xferTk.end) {
           res.val = 0; res.status = '대기'; nextPlan = '1차 증류 투입 완료 (비워짐)';
         } else if (pheTk && m > pheTk.end) {
-          res.val = 2000; elapsed = (m - pheTk.end) / 60;
+          res.val = curBatchVolL; elapsed = (m - pheTk.end) / 60;
           res.status = '발효 중'; res.badgeCls = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
           tempC = freeRiseTemp(elapsed); nextPlan = `${targetH}h 자연발효 후 1차 워시 증류 예정`;
         } else if (fState.status === 'FERMENTING') {
-          res.val = 2000; res.status = '발효 중'; res.badgeCls = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+          res.val = curBatchVolL; res.status = '발효 중'; res.badgeCls = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
           tempC = freeRiseTemp(elapsed);
           const remDays = Math.max(1, Math.ceil((targetH - elapsed) / 24));
           nextPlan = `약 Day ${day.dayNum + remDays} 1차 워시 증류 예정`;
         } else if (fState.status === 'HOLD') {
-          res.val = 2000; res.status = '주말 홀딩'; res.badgeCls = 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40';
-          tempC = 26.5;
-          nextPlan = '다음 영업일(월) 1차 증류 자동 순연';
+          res.val = curBatchVolL; res.status = '주말 홀딩'; res.badgeCls = 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40';
+          tempC = 26.5; nextPlan = '다음 영업일(월) 1차 증류 자동 순연';
         } else if (fState.status === 'READY') {
-          res.val = 2000; res.status = '증류 대기'; res.badgeCls = 'bg-amber-500/20 text-amber-300 border-amber-500/40';
+          res.val = curBatchVolL; res.status = '증류 대기'; res.badgeCls = 'bg-amber-500/20 text-amber-300 border-amber-500/40';
           tempC = 26.0; nextPlan = '1차 워시 스틸 대기열 (FIFO)';
         }
 
-        res.chiller = 0; // 발효조 칠러 미연결
+        res.chiller = 0;
         const holdExtra = Math.max(0, +(elapsed - targetH).toFixed(1));
         res.details.push(
-          ['투입 배치', fState.batchNo ? `Batch #${fState.batchNo}` : (pheTk ? '금일 신규 배치' : '-')],
+          ['투입 배치 / 실수득량', fState.batchNo ? `Batch #${fState.batchNo} (${curBatchVolL}L)` : (pheTk ? `금일 신규 (${curBatchVolL}L)` : '-')],
           ['발효 경과 / 목표', `${elapsed.toFixed(1)}h / ${targetH}h${holdExtra > 0 ? ` (홀딩 +${holdExtra}h)` : ''}`],
           ['발효조 온도(추정)', `${tempC} ℃ · 칠러 미연결 (자연승온)`],
           ['다음 예정 공정', nextPlan]
         );
+      }
       } else if (id === 'STILL_WASH' || id === 'STILL_SPIRIT') {
         const isWash = id === 'STILL_WASH';
         const distTk = day.tasks.find(tk => tk.equipId === id && tk.type === 'distill');
@@ -2605,8 +2748,8 @@ if (id === 'SILO_2T') {
       const activeFlows = {
         grain: activeIds.has('MILL_1'),
         dust: activeIds.has('DUST_1'),
-        hwt: activeIds.has('PUMP_HWT'),
-        wort: activeIds.has('PHE_1') || activeIds.has('SURGE_1'),
+        hwt: activeIds.has('PUMP_HWT') || active.some(tk => tk.stage === 'lauter2' || tk.stage === 'lauter3'),
+        wort: activeIds.has('PHE_1') || active.some(tk => ['lauter1', 'lauter2', 'lauter3', 'weak_to_hwt'].includes(tk.stage)),
         wash: activeIds.has('PUMP_CART') || activeIds.has('STILL_WASH'),
         spirit: activeIds.has('STILL_SPIRIT'),
         CT100: pt && pt.ct > 0
@@ -2841,6 +2984,7 @@ if (id === 'SILO_2T') {
         if (tk.type === 'distill') return 'bg-purple-600 border-purple-400';
         if (tk.type === 'hwt') return 'bg-orange-600/90 border-orange-400';
         if (tk.type === 'ct') return 'bg-blue-700/90 border-blue-400';
+        if (tk.type === 'wait') return 'bg-rose-600 border-rose-300';
         if (tk.role === 'worker') return 'bg-sky-700 border-sky-400';
         if (tk.role === 'manager') return 'bg-amber-700 border-amber-400';
         return 'bg-emerald-700 border-emerald-400';
