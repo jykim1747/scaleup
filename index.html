@@ -14,7 +14,457 @@
         "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
       }
     }
+  // ============================================================
+    // [운전조건·산식] 양방향 동기화 + 모달 팝업 모듈
+    // ============================================================
+    // ↓ 기존 index.html의 Apps Script 웹앱 URL 변수명(또는 'https://script.google.com/...')으로 지정
+    let FORMULA_API_URL = '';
+
+    const FORMULA_SOURCES = ['📄 견적서', '📚 문헌·물리', '⚙️ 운전 SOP', '⚠️ 임의·추정'];
+    const FORMULA_STAGES  = ['전체', '0.공통/스팀', '1.온수조예열', '2.선주수/분쇄', '3.당화/2·3차온수', '4.여과/냉각', '5.3차/마감'];
+
+    let formulaState = {
+      rows: [],
+      constants: {},
+      updatedAt: '',
+      stageFilter: '전체',
+      sourceFilter: '전체',
+      draft: {},        // { [key]: { value?, source?, note? } }
+      statusMsg: '',
+      statusType: 'idle'
+    };
+
+    function getF(key, fallback) {
+      const src = formulaState.constants;
+      if (src && Object.prototype.hasOwnProperty.call(src, key)) {
+        const v = src[key];
+        const n = Number(v);
+        if (v !== '' && v !== null && v !== undefined && Number.isFinite(n)) return n;
+      }
+      return fallback;
+    }
+
+    function escF_(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function refreshAllAfterFormula_() {
+      if (typeof runSimulation === 'function') {
+        const simRes = runSimulation();
+        if (simRes && simRes.days) state.sim = simRes;
+      }
+      if (typeof renderCalendar === 'function') renderCalendar();
+      if (typeof renderGantt === 'function') renderGantt();
+      if (typeof renderUtilityChart === 'function') renderUtilityChart();
+      if (typeof renderUtilityVerdictCards === 'function') renderUtilityVerdictCards();
+      if (typeof renderTelemetryPanel === 'function') renderTelemetryPanel();
+      if (typeof update3DFrame === 'function') update3DFrame(0);
+    }
+
+    function applyLoadedFormulas(payload, skipRerender) {
+      if (!payload || !Array.isArray(payload.rows)) return;
+      formulaState.rows = payload.rows;
+      formulaState.constants = payload.constants || {};
+      formulaState.updatedAt = payload.updatedAt || '';
+      formulaState.draft = {};
+
+      // 원본 탭 항목(Process_Params / Utility_Spec)을 메모리 state에도 즉시 동기화
+      payload.rows.forEach(r => {
+        if (!r || !r.key || r.owner === '계산결과') return;
+        const raw = r.value;
+        const num = Number(raw);
+        const val = (raw !== '' && raw !== null && raw !== undefined && Number.isFinite(num)) ? num : raw;
+        if (r.owner === 'Process_Params' && val !== '') {
+          if (state.params) state.params[r.key] = val;
+          if (Array.isArray(state.paramsList)) {
+            const it = state.paramsList.find(x => x && (x.key === r.key || x.param_key === r.key));
+            if (it && 'value' in it) it.value = val;
+          }
+        }
+        if (r.owner === 'Utility_Spec' && val !== '') {
+          if (state.utility) state.utility[r.key] = val;
+          if (Array.isArray(state.utilityList)) {
+            const it = state.utilityList.find(x => x && (x.key === r.key || x.util_key === r.key));
+            if (it && 'value' in it) it.value = val;
+          }
+        }
+        formulaState.constants[r.key] = val;
+      });
+
+      if (!skipRerender) refreshAllAfterFormula_();
+    }
+
+    // 현재 입력값(미저장 draft 포함) 기준 시트 계산결과 실시간 미리보기
+    function computeFormulaPreview_() {
+      const valOf = (key, fb) => {
+        const d = formulaState.draft[key];
+        if (d && d.value !== undefined) {
+          const n = Number(d.value);
+          if (d.value !== '' && Number.isFinite(n)) return n;
+        }
+        return getF(key, fb);
+      };
+
+      const pBar    = valOf('hwt_steam_bar', 1.8);
+      const ua      = valOf('hwt_ua_kwk', 2.2);
+      const tLiq    = valOf('hwt_tliq_avg_c', 65);
+      const effPct  = valOf('steam_eff_pct', 90);
+      const eff     = effPct / 100;
+      const cp      = valOf('water_cp_kj', 4.186);
+      const lat     = valOf('hwt_latent_kj', 2150);
+      const minH    = valOf('hwt_min_heat_min', 10);
+
+      const lnp     = Math.log(Math.max(0.05, pBar + 1.01325));
+      const tSat    = 99.97 + 28.15 * lnp + 1.65 * lnp * lnp;
+      const hfgEff  = (2257 - 2.85 * (tSat - 100)) * eff;
+      const hwtStm  = Math.round((ua * Math.max(4, tSat - tLiq) * 3600) / Math.max(100, hfgEff));
+
+      const malt    = valOf('malt_kg_per_batch', 400);
+      const w1      = valOf('mash1_water_l', 1600);
+      const w2      = valOf('mash2_water_l', 800);
+      const w3      = valOf('mash3_water_l', 1600);
+      const tM1     = valOf('mash1_target_temp_c', 65);
+      const tM3     = valOf('mash3_temp_c', 85);
+      const tMalt   = valOf('ambient_malt_temp_c', 20);
+      const tGw     = valOf('gw_temp_c', 16);
+      const gwLpm   = Math.max(1, valOf('gw_flow_lpm', 80));
+      const tWeak0  = valOf('hwt_init_weak_c', 55);
+      const cpRatio = valOf('malt_cp_ratio', 0.4);
+      const lossC   = valOf('strike_loss_c', 2.0);
+
+      const strike  = +(tM1 + (cpRatio * malt / Math.max(1, w1)) * (tM1 - tMalt) + lossC).toFixed(1);
+      const effLat  = Math.max(100, lat * eff);
+      const heatMin = (vol, t0, t1) =>
+        Math.max(minH, Math.round((vol * cp * Math.max(5, t1 - t0)) / (Math.max(1, hwtStm) * effLat) * 60));
+
+      const millKgh = Math.max(1, valOf('milling_rate_kgh', 1000));
+      const pumpLpm = Math.max(1, valOf('pump_rate_lpm', 50));
+      const pheLpm  = Math.max(1, valOf('phe_cool_rate_lpm', 45));
+      const disp    = valOf('malt_disp_lkg', 0.7);
+      const holdMin = valOf('mash_in_hold_min', 60);
+      const lautTot = valOf('lauter_sparge_min', 120);
+      const l1Pct   = valOf('lauter1_pct', 30);
+      const l2Pct   = valOf('lauter2_pct', 35);
+      const r1      = valOf('mash1_yield_pct', 75);
+      const r2      = valOf('mash2_yield_pct', 100);
+      const r3      = valOf('mash3_yield_pct', 100);
+      const insolP  = valOf('malt_insol_pct', 25);
+      const solidD  = Math.max(0.1, valOf('malt_solid_density', 1.5));
+      const leesRat = valOf('wet_lees_ratio', 1.25);
+
+      const millMin   = Math.round((malt / millKgh) * 60);
+      const prefillL  = Math.max(0, w1 - millMin * pumpLpm);
+      const prefillM  = Math.ceil(prefillL / pumpLpm);
+      const mash1Vol  = Math.round(w1 + malt * disp);
+      const refill23  = Math.ceil((w2 + w3) / gwLpm);
+      const heat23Sp  = heatMin(w2 + w3, tGw, tM3);
+      const heat23Bt  = heatMin(w2 + w3, strike, tM3);
+      const l1Min     = Math.max(20, Math.round(lautTot * l1Pct / 100));
+      const l2Min     = Math.max(25, Math.round(lautTot * l2Pct / 100));
+      const l3Min     = Math.max(25, lautTot - l1Min - l2Min);
+      const waitSplit = Math.max(0, (refill23 + heat23Sp) - (holdMin + l1Min));
+      const out1      = Math.round(w1 * r1 / 100);
+      const out2      = Math.round(w2 * r2 / 100);
+      const mainWort  = out1 + out2;
+      const weakWort  = Math.round(w3 * r3 / 100);
+      const pheMin    = Math.max(15, Math.round(mainWort / pheLpm));
+      const weakXfer  = Math.max(10, Math.round(weakWort / pumpLpm));
+      const retained  = Math.max(0, (w1 + w2 + w3) - (mainWort + weakWort));
+      const bedVol    = Math.max(60, Math.round(retained + (malt * insolP / 100) / solidD));
+      const wetLees   = Math.round(malt * leesRat);
+
+      return {
+        calc_t_sat_c: +tSat.toFixed(1),
+        calc_hfg_eff_kj: +hfgEff.toFixed(1),
+        calc_hwt_steam_kgh: hwtStm,
+        calc_strike_temp_c: strike,
+        calc_preheat_d1_split: heatMin(w1, tGw, strike),
+        calc_preheat_d1_batch: heatMin(w1 + w2 + w3, tGw, strike),
+        calc_preheat_weak: heatMin(w1, tWeak0, strike),
+        calc_milling_min: millMin,
+        calc_prefill_l: prefillL,
+        calc_prefill_min: prefillM,
+        calc_mash1_vol_l: mash1Vol,
+        calc_refill_23_min: refill23,
+        calc_heat_23_split: heat23Sp,
+        calc_heat_23_batch: heat23Bt,
+        calc_lauter1_min: l1Min,
+        calc_lauter2_min: l2Min,
+        calc_lauter3_min: l3Min,
+        calc_hwt_wait_split: waitSplit,
+        calc_out1_wort_l: out1,
+        calc_out2_wort_l: out2,
+        calc_main_wort_l: mainWort,
+        calc_phe_cool_min: pheMin,
+        calc_weak_wort_l: weakWort,
+        calc_weak_xfer_min: weakXfer,
+        calc_retained_water_l: retained,
+        calc_residual_bed_l: bedVol,
+        calc_wet_lees_kg: wetLees
+      };
+    }
+
+    function setFormulaDraft_(key, field, value) {
+      const orig = formulaState.rows.find(r => r.key === key);
+      if (!orig) return;
+      if (!formulaState.draft[key]) formulaState.draft[key] = {};
+      formulaState.draft[key][field] = value;
+
+      const origVal = field === 'value' ? String(orig.value ?? '') : String(orig[field] ?? '');
+      if (String(value ?? '') === origVal) {
+        delete formulaState.draft[key][field];
+        if (Object.keys(formulaState.draft[key]).length === 0) delete formulaState.draft[key];
+      }
+      updateFormulaCalcCells_();
+    }
+
+    function updateFormulaCalcCells_() {
+      const modal = document.getElementById('formula-modal-overlay');
+      if (!modal) return;
+      const preview = computeFormulaPreview_();
+      modal.querySelectorAll('[data-fcalc]').forEach(el => {
+        const k = el.dataset.fcalc;
+        if (preview[k] !== undefined) {
+          el.textContent = Number(preview[k]).toLocaleString('ko-KR');
+        }
+      });
+      const saveBtn = document.getElementById('btn-formula-save');
+      const cnt = Object.keys(formulaState.draft).length;
+      if (saveBtn) {
+        saveBtn.textContent = cnt > 0 ? `💾 변경 ${cnt}건 시트 저장 & 반영` : '💾 시트 저장';
+        saveBtn.disabled = cnt === 0;
+        saveBtn.style.opacity = cnt === 0 ? '0.55' : '1';
+      }
+      const badge = document.getElementById('formula-dirty-badge');
+      if (badge) badge.textContent = cnt > 0 ? `미저장 변경 ${cnt}건` : '시트 동기화됨';
+    }
+
+    async function fetchFormulasFromSheet_() {
+      if (!FORMULA_API_URL) {
+        formulaState.statusMsg = 'FORMULA_API_URL이 비어 있습니다. 코드 상단에 Apps Script 웹앱 URL을 연결해 주세요.';
+        formulaState.statusType = 'err';
+        renderFormulaModal_();
+        return;
+      }
+      formulaState.statusMsg = '구글시트에서 운전조건_산식 불러오는 중...';
+      formulaState.statusType = 'loading';
+      renderFormulaModal_();
+      try {
+        const sep = FORMULA_API_URL.includes('?') ? '&' : '?';
+        const res = await fetch(`${FORMULA_API_URL}${sep}action=getFormulas&_=${Date.now()}`);
+        const json = await res.json();
+        if (!json.ok || !json.formulas) throw new Error(json.error || '응답 형식 오류');
+        applyLoadedFormulas(json.formulas);
+        formulaState.statusMsg = `시트 불러오기 완료 (${json.formulas.rows.length}행)`;
+        formulaState.statusType = 'ok';
+      } catch (err) {
+        formulaState.statusMsg = `불러오기 실패: ${err.message}`;
+        formulaState.statusType = 'err';
+      }
+      renderFormulaModal_();
+    }
+
+    async function saveFormulasToSheet_() {
+      const updates = Object.keys(formulaState.draft).map(key => ({ key, ...formulaState.draft[key] }));
+      if (!updates.length) return;
+      if (!FORMULA_API_URL) {
+        formulaState.statusMsg = 'FORMULA_API_URL이 비어 있어 시트 저장이 불가능합니다.';
+        formulaState.statusType = 'err';
+        renderFormulaModal_();
+        return;
+      }
+      formulaState.statusMsg = `변경 ${updates.length}건 시트 저장 중...`;
+      formulaState.statusType = 'loading';
+      renderFormulaModal_();
+      try {
+        // Google Apps Script CORS preflight 회피를 위해 text/plain 사용
+        const res = await fetch(FORMULA_API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'saveFormulas', updates })
+        });
+        const json = await res.json();
+        if (!json.ok || !json.formulas) throw new Error(json.error || '저장 응답 오류');
+        applyLoadedFormulas(json.formulas);
+        formulaState.statusMsg = `저장 완료 (${json.formulas.updatedCount ?? updates.length}개 셀 반영 · 시뮬 재계산됨)`;
+        formulaState.statusType = 'ok';
+      } catch (err) {
+        formulaState.statusMsg = `저장 실패: ${err.message}`;
+        formulaState.statusType = 'err';
+      }
+      renderFormulaModal_();
+    }
+
+    function openFormulaModal() {
+      let overlay = document.getElementById('formula-modal-overlay');
+      if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'formula-modal-overlay';
+        overlay.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(15,23,42,0.52);display:flex;align-items:center;justify-content:center;padding:16px;';
+        overlay.addEventListener('click', (e) => { if (e.target === overlay) closeFormulaModal(); });
+        document.body.appendChild(overlay);
+      }
+      overlay.style.display = 'flex';
+      if (!FORMULA_API_URL) {
+        FORMULA_API_URL = (document.getElementById('modal-gas-url')?.value || '').trim();
+      }
+      if (formulaState.rows.length === 0 && FORMULA_API_URL) {
+        fetchFormulasFromSheet_();
+      } else {
+        renderFormulaModal_();
+      }
+    }
+
+    function closeFormulaModal() {
+      const overlay = document.getElementById('formula-modal-overlay');
+      if (overlay) overlay.style.display = 'none';
+    }
+
+    function renderFormulaModal_() {
+      const overlay = document.getElementById('formula-modal-overlay');
+      if (!overlay) return;
+      const preview = computeFormulaPreview_();
+      const filtered = formulaState.rows.filter(r => {
+        if (formulaState.stageFilter !== '전체' && r.stage !== formulaState.stageFilter) return false;
+        const effSrc = formulaState.draft[r.key]?.source ?? r.source;
+        if (formulaState.sourceFilter !== '전체' && effSrc !== formulaState.sourceFilter) return false;
+        return true;
+      });
+
+      const statusBg = formulaState.statusType === 'ok' ? '#dcfce7' : (formulaState.statusType === 'err' ? '#fee2e2' : '#e0f2fe');
+      const statusFg = formulaState.statusType === 'ok' ? '#166534' : (formulaState.statusType === 'err' ? '#991b1b' : '#075985');
+
+      const bodyRows = filtered.length === 0
+        ? `<tr><td colspan="7" style="padding:28px;text-align:center;color:#64748b;font-size:12px;">
+             ${formulaState.rows.length === 0 ? '아직 불러온 시트 데이터가 없습니다. 상단 [🔄 시트 새로고침]을 눌러 주세요.' : '선택한 조건에 해당하는 항목이 없습니다.'}
+           </td></tr>`
+        : filtered.map(r => {
+            const d = formulaState.draft[r.key] || {};
+            const isCalc = r.owner === '계산결과';
+            const isFormulaOwn = r.owner === '운전조건_산식';
+            const valStr = d.value !== undefined ? d.value : (r.value ?? '');
+            const srcStr = d.source !== undefined ? d.source : (r.source ?? '');
+            const noteStr = d.note !== undefined ? d.note : (r.note ?? '');
+            const rowBg = isCalc ? '#f0f9ff' : '#ffffff';
+            const cellBg = isFormulaOwn ? '#fef3c7' : '#f1f5f9';
+            const calcVal = preview[r.key] !== undefined ? Number(preview[r.key]).toLocaleString('ko-KR') : (r.calcDisplay || '');
+
+            const valCell = isCalc
+              ? `<span style="color:#94a3b8;">-</span>`
+              : `<input type="text" data-fkey="${escF_(r.key)}" data-ffield="value" value="${escF_(valStr)}"
+                   style="width:74px;padding:3px 6px;border:1px solid #cbd5e1;border-radius:4px;background:${cellBg};color:#0f172a;font-family:monospace;font-size:11px;font-weight:700;text-align:right;" />`;
+            const calcCell = isCalc
+              ? `<span data-fcalc="${escF_(r.key)}" style="display:inline-block;padding:2px 8px;border-radius:4px;background:#dbeafe;color:#1e40af;font-family:monospace;font-size:11px;font-weight:700;">${escF_(calcVal)}</span>`
+              : `<span style="color:#cbd5e1;">-</span>`;
+            const srcSelect = `<select data-fkey="${escF_(r.key)}" data-ffield="source"
+                style="padding:2px 4px;border:1px solid #cbd5e1;border-radius:4px;background:#fff;color:#0f172a;font-size:10.5px;">
+                ${FORMULA_SOURCES.map(s => `<option value="${escF_(s)}" ${s === srcStr ? 'selected' : ''}>${escF_(s)}</option>`).join('')}
+              </select>`;
+            const ownerColor = isFormulaOwn ? '#92400e' : (isCalc ? '#1e40af' : '#475569');
+
+            return `<tr style="background:${rowBg};border-bottom:1px solid #e2e8f0;">
+              <td style="padding:6px 8px;font-size:10.5px;color:#475569;white-space:nowrap;">${escF_(r.stage)}</td>
+              <td style="padding:6px 8px;">
+                <div style="font-size:11.5px;font-weight:700;color:#0f172a;">${escF_(r.label)}</div>
+                <div style="font-size:9.5px;color:${ownerColor};font-family:monospace;">${escF_(r.key)} · ${escF_(r.owner)}</div>
+              </td>
+              <td style="padding:6px 6px;text-align:right;white-space:nowrap;">${valCell} <span style="font-size:10px;color:#64748b;margin-left:2px;">${escF_(r.unit)}</span></td>
+              <td style="padding:6px 8px;text-align:right;white-space:nowrap;">${calcCell} ${isCalc ? `<span style="font-size:10px;color:#64748b;margin-left:2px;">${escF_(r.unit)}</span>` : ''}</td>
+              <td style="padding:6px 8px;font-size:10.5px;color:#334155;line-height:1.35;max-width:250px;">${escF_(r.desc)}</td>
+              <td style="padding:6px 6px;text-align:center;white-space:nowrap;">${srcSelect}</td>
+              <td style="padding:6px 8px;"><input type="text" data-fkey="${escF_(r.key)}" data-ffield="note" value="${escF_(noteStr)}"
+                style="width:185px;padding:3px 6px;border:1px solid #e2e8f0;border-radius:4px;background:#fff;color:#334155;font-size:10.5px;" /></td>
+            </tr>`;
+          }).join('');
+
+      overlay.innerHTML = `
+        <div style="width:min(1260px,96vw);max-height:90vh;background:#ffffff;border-radius:12px;border:1px solid #cbd5e1;box-shadow:0 20px 50px rgba(15,23,42,0.35);display:flex;flex-direction:column;overflow:hidden;font-family:system-ui,-apple-system,sans-serif;color:#0f172a;">
+          <div style="padding:12px 16px;background:#0f172a;color:#ffffff;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+            <div>
+              <div style="font-size:14px;font-weight:700;">📘 당화 공정 운전조건 · 산식 명세 (구글시트 양방향 연동)</div>
+              <div style="font-size:11px;color:#94a3b8;margin-top:2px;">
+                노란 셀: 운전조건_산식 원본 · 회색 셀: Process_Params / Utility_Spec 참조 · 하늘색: 실시간 검산 (저장 시 수식 보호)
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span id="formula-dirty-badge" style="font-size:10.5px;padding:3px 8px;border-radius:999px;background:#1e293b;color:#38bdf8;">시트 동기화됨</span>
+              <button type="button" id="btn-formula-reload" style="padding:5px 10px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#f8fafc;font-size:11px;cursor:pointer;">🔄 시트 새로고침</button>
+              <button type="button" id="btn-formula-save" style="padding:5px 12px;border-radius:6px;border:none;background:#0284c7;color:#ffffff;font-size:11px;font-weight:700;cursor:pointer;">💾 시트 저장</button>
+              <button type="button" id="btn-formula-close" style="padding:5px 10px;border-radius:6px;border:1px solid #475569;background:transparent;color:#e2e8f0;font-size:12px;cursor:pointer;">✕</button>
+            </div>
+          </div>
+
+          <div style="padding:8px 14px;background:#f8fafc;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <div style="display:flex;gap:4px;flex-wrap:wrap;">
+              ${FORMULA_STAGES.map(st => `<button type="button" data-fstage="${escF_(st)}"
+                style="padding:3px 9px;border-radius:999px;font-size:10.5px;cursor:pointer;border:1px solid ${st === formulaState.stageFilter ? '#0284c7' : '#cbd5e1'};background:${st === formulaState.stageFilter ? '#0284c7' : '#ffffff'};color:${st === formulaState.stageFilter ? '#ffffff' : '#334155'};font-weight:${st === formulaState.stageFilter ? '700' : '500'};">${escF_(st)}</button>`).join('')}
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span style="font-size:10.5px;color:#475569;font-weight:600;">출처 필터:</span>
+              <select id="formula-source-filter" style="padding:3px 6px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#0f172a;font-size:11px;">
+                <option value="전체" ${formulaState.sourceFilter === '전체' ? 'selected' : ''}>전체 (${formulaState.rows.length})</option>
+                ${FORMULA_SOURCES.map(s => `<option value="${escF_(s)}" ${formulaState.sourceFilter === s ? 'selected' : ''}>${escF_(s)}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+
+          ${formulaState.statusMsg ? `<div style="padding:6px 14px;background:${statusBg};color:${statusFg};font-size:11px;font-weight:600;border-bottom:1px solid #e2e8f0;">${escF_(formulaState.statusMsg)}</div>` : ''}
+
+          <div style="flex:1;overflow:auto;">
+            <table style="width:100%;border-collapse:collapse;text-align:left;">
+              <thead style="position:sticky;top:0;z-index:2;background:#f1f5f9;border-bottom:1px solid #cbd5e1;">
+                <tr style="font-size:10.5px;color:#334155;">
+                  <th style="padding:7px 8px;">공정단계</th>
+                  <th style="padding:7px 8px;">항목명 / Key</th>
+                  <th style="padding:7px 8px;text-align:right;">설정값</th>
+                  <th style="padding:7px 8px;text-align:right;">실시간 검산</th>
+                  <th style="padding:7px 8px;">적용 산식 / 근거</th>
+                  <th style="padding:7px 8px;text-align:center;">출처</th>
+                  <th style="padding:7px 8px;">비고</th>
+                </tr>
+              </thead>
+              <tbody>${bodyRows}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+
+      overlay.querySelector('#btn-formula-close').onclick = closeFormulaModal;
+      overlay.querySelector('#btn-formula-reload').onclick = fetchFormulasFromSheet_;
+      overlay.querySelector('#btn-formula-save').onclick = saveFormulasToSheet_;
+      overlay.querySelector('#formula-source-filter').onchange = (e) => {
+        formulaState.sourceFilter = e.target.value;
+        renderFormulaModal_();
+      };
+      overlay.querySelectorAll('[data-fstage]').forEach(btn => {
+        btn.onclick = () => { formulaState.stageFilter = btn.dataset.fstage; renderFormulaModal_(); };
+      });
+      overlay.querySelectorAll('[data-fkey]').forEach(el => {
+        const evt = el.tagName === 'SELECT' ? 'change' : 'input';
+        el.addEventListener(evt, () => setFormulaDraft_(el.dataset.fkey, el.dataset.ffield, el.value));
+      });
+      updateFormulaCalcCells_();
+    }
+
+    // ESC 닫기 + 헤더 버튼이 없으면 우하단 플로팅 버튼 자동 배치
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeFormulaModal(); });
+    window.addEventListener('DOMContentLoaded', () => {
+      if (!document.getElementById('btn-open-formulas')) {
+        const fab = document.createElement('button');
+        fab.id = 'btn-open-formulas';
+        fab.type = 'button';
+        fab.textContent = '📘 운전조건·산식';
+        fab.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:9000;padding:8px 14px;border-radius:999px;border:1px solid #0284c7;background:#0f172a;color:#ffffff;font-size:12px;font-weight:700;box-shadow:0 8px 20px rgba(15,23,42,0.28);cursor:pointer;';
+        fab.onclick = openFormulaModal;
+        document.body.appendChild(fab);
+      }
+    });  
   </script>
+  
   <style>
     * { box-sizing: border-box; font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif; }
     .font-mono-num { font-family: 'JetBrains Mono', monospace; }
@@ -832,7 +1282,7 @@
       const mainWortL = Math.max(100, out1WortL + out2WortL);
       const weakWortL = Math.max(0, Math.round(mash3WaterL * (mash3YieldPct / 100)));
       const retainedWaterL = Math.max(0, (mash1WaterL + mash2WaterL + mash3WaterL) - (mainWortL + weakWortL));
-      const residualBedL = Math.max(60, Math.round(retainedWaterL + (maltKg * 0.25) / 1.5));
+      const residualBedL = Math.max(60, Math.round(retainedWaterL + (maltKg * (getF('malt_insol_pct', 25) / 100)) / Math.max(0.1, getF('malt_solid_density', 1.5))));
       const wortVolL = mainWortL;
       const gwFlowLpm = Math.max(10, Number(u.gw_flow_lpm) || 80);
 
@@ -847,37 +1297,38 @@
       const preFillWaterL = Math.max(0, mash1WaterL - maxSyncWaterL);
       const preFillMin = Math.ceil(preFillWaterL / pumpLpm);
       const maltTempC = Number(u.ambient_malt_temp_c) || 20;
-      const strikeTempC = +(mash1TargetC + ((0.4 * maltKg) / Math.max(1, mash1WaterL)) * (mash1TargetC - maltTempC) + 2.0).toFixed(1);
+      const strikeTempC = +(mash1TargetC + ((getF('malt_cp_ratio', 0.4) * maltKg) / Math.max(1, mash1WaterL)) * (mash1TargetC - maltTempC) + getF('strike_loss_c', 2.0)).toFixed(1);
 
       const wetLeesKg = Math.round(maltKg * wetRatio);
       const leesTrips = Math.max(1, Math.ceil(wetLeesKg / cartCap));
       const leesTotalMin = leesTrips * (Number(p.man_lees_per_trip_min) || 25);
 
-      const transferPumpMin = Math.round(wortVolL / pumpLpm);
+const transferPumpMin = Math.round(wortVolL / pumpLpm);
       const pheCoolMin = Math.round(wortVolL / pheLpm);
       const mashHoldMin = Number(p.mash_in_hold_min) || 60;
       const lauterMin = Number(p.lauter_sparge_min) || 120;
-      const lauter1Min = Math.max(20, Math.round(lauterMin * 0.30));
-      const lauter2Min = Math.max(25, Math.round(lauterMin * 0.35));
+      const lauter1Min = Math.max(20, Math.round(lauterMin * (getF('lauter1_pct', 30) / 100)));
+      const lauter2Min = Math.max(25, Math.round(lauterMin * (getF('lauter2_pct', 35) / 100)));
       const lauter3Min = Math.max(25, lauterMin - lauter1Min - lauter2Min);
       const weakXferMin = Math.max(10, Math.round(weakWortL / pumpLpm));
       const fermHours = Number(p.ferm_hours) || 72;
-     const lowPerSpirit = Math.max(1, Math.round(Number(p.low_wines_per_spirit) || 1));
+      const lowPerSpirit = Math.max(1, Math.round(Number(p.low_wines_per_spirit) || 1));
 
-      // 열역학 자동 소요시간 산출 (스팀 0.25MPa 잠열 2,150 kJ/kg × 열효율 90% = 1,935 kJ/kg)
-     // 게이지 압력(bar, <=3.0 bar) → 포화증기 온도(℃) & 전열량 기반 스팀 소비량(kg/h) 자동 환산
-      const EFF_STEAM_KJ = 2150 * 0.90;
+      // 열역학 자동 소요시간 산출 (운전조건_산식 시트 연동)
+      // 게이지 압력(bar, <=3.0 bar) → 포화증기 온도(℃) & 전열량 기반 스팀 소비량(kg/h) 자동 환산
+      const steamEff = Math.max(0.1, getF('steam_eff_pct', 90) / 100);
+      const EFF_STEAM_KJ = getF('hwt_latent_kj', 2150) * steamEff;
       const clampBar = (v, fb) => Math.min(3.0, Math.max(0.2, Number(v) || fb));
       const barToKgh = (pBar, uaKwK, tLiqC) => {
         const pAbs = clampBar(pBar, 1.5) + 1.01325;
         const lnp = Math.log(pAbs);
         const tSat = 99.97 + 28.15 * lnp + 1.65 * (lnp * lnp);
-        const effHfg = (2257.0 - 2.85 * (tSat - 100.0)) * 0.90;
+        const effHfg = (2257.0 - 2.85 * (tSat - 100.0)) * steamEff;
         const dT = Math.max(4.0, tSat - tLiqC);
         return Math.round(((uaKwK * dT) * 3600) / effHfg);
       };
 
-      const hwtSteamBar = clampBar(p.hwt_steam_bar, 1.8);
+      const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.8), 1.8);
       const washHeatBar = clampBar(p.wash_heat_steam_bar, 2.5);
       const washFoamBar = clampBar(p.wash_foam_steam_bar, 0.8);
       const washRunBar = clampBar(p.wash_run_steam_bar, 2.5);
@@ -886,7 +1337,7 @@
       const spiritHeartsBar = clampBar(p.spirit_hearts_steam_bar, 0.8);
       const spiritTailsBar = clampBar(p.spirit_tails_steam_bar, 2.5);
 
-      const hwtSteamKgh = barToKgh(hwtSteamBar, 2.2, 65);
+     const hwtSteamKgh = barToKgh(hwtSteamBar, getF('hwt_ua_kwk', 2.2), getF('hwt_tliq_avg_c', 65));
       const washHeatSteam = barToKgh(washHeatBar, 3.2, 60);
       const washFoamSteam = barToKgh(washFoamBar, 3.2, 93);
       const washRunSteam = barToKgh(washRunBar, 3.2, 94);
@@ -896,7 +1347,7 @@
       const spiritTailsSteam = barToKgh(spiritTailsBar, 2.3, 92);
 
       const calcHwtHeatMin = (volL, fromC, toC) =>
-        Math.max(15, Math.round((volL * 4.186 * Math.max(5, toC - fromC)) / (hwtSteamKgh * EFF_STEAM_KJ) * 60));
+        Math.max(getF('hwt_min_heat_min', 10), Math.round((volL * getF('water_cp_kj', 4.186) * Math.max(5, toC - fromC)) / (Math.max(1, hwtSteamKgh) * Math.max(100, EFF_STEAM_KJ)) * 60));
       const washFoamMin = 15;
       // 1차 워시 증류: 풀스팀 예열 → 끓기 직전 15분 거품 제어 감속 → 본증류 풀스팀
       const washHeatTotalSteamKg = (wortVolL * 4.15 * (93 - 25)) / EFF_STEAM_KJ;
@@ -956,7 +1407,7 @@
       const SILO_CAP_KG = 2000;
       const SILO_REFILL_THRESHOLD_KG = 400;
       const SILO_TON_BAG_KG = 1000;
-      let siloKg = 1000; // Day 1 전날 1톤(1,000kg) 사전 충전 상태로 시작
+      let siloKg = Math.max(0, Math.min(SILO_CAP_KG, getF('silo_init_kg', 1000))); // Day 1 전날 사전 충전량 (시트 연동)
       let totalMashBatches = 0;
       let totalWashBatches = 0;
       let totalSpiritBatches = 0;
@@ -1020,8 +1471,8 @@
         const doMash = wantMash && !isBlocked;
         const siloStartKg = siloKg;
         const siloAfterMillKg = doMash ? Math.max(0, siloStartKg - maltKg) : siloStartKg;
-        const needSiloRefill = doMash && (siloAfterMillKg <= SILO_REFILL_THRESHOLD_KG || siloAfterMillKg < maltKg);
-        const siloRefillKg = needSiloRefill ? Math.min(SILO_TON_BAG_KG, SILO_CAP_KG - siloAfterMillKg) : 0;
+        const needSiloRefill = doMash && (siloAfterMillKg <= getF('silo_refill_thresh_kg', SILO_REFILL_THRESHOLD_KG) || siloAfterMillKg < maltKg);
+        const siloRefillKg = needSiloRefill ? Math.min(getF('silo_tonbag_kg', SILO_TON_BAG_KG), Math.max(0, SILO_CAP_KG - siloAfterMillKg)) : 0;
         const siloEndKg = siloAfterMillKg + siloRefillKg;
 
         // 이번 주(월~금) 내 추가 당화일이 남아 있는지 확인 (금요일·주 마지막 배치는 3차 워트 미보관)
@@ -1091,13 +1542,17 @@
           return e;
         }
 
-      if (doMash) {
+          if (doMash) {
           totalMashBatches++;
           let t = workStart;
 
           // 1) 오전 온수조 예열: 전일 3차 약맥즙 보관 시 약맥즙만 재가열, 그 외엔 1~3차 새물(4,000L) 예열
-          const hwtInitTempDay = (d === 0 && startCold) ? gwTempC : (useHwtWeakMash1 ? 55 : (dowKey === 'MON' ? 45 : 62));
-         const hwtStartVol = useSplitHwt ? mash1WaterL : Math.min(4000, mash1WaterL + mash2WaterL + mash3WaterL);
+          const hwtInitTempDay = (d === 0 && startCold)
+            ? gwTempC
+            : (useHwtWeakMash1
+                ? getF('hwt_init_weak_c', 55)
+                : (dowKey === 'MON' ? getF('hwt_init_mon_c', 45) : getF('hwt_init_weekday_c', 62)));
+          const hwtStartVol = useSplitHwt ? mash1WaterL : Math.min(4000, mash1WaterL + mash2WaterL + mash3WaterL);
           const preheatDur = calcHwtHeatMin(hwtStartVol, hwtInitTempDay, strikeTempC);
           const hwtLabel = useHwtWeakMash1
             ? `온수조 3차약맥즙 예열 (${preheatDur}분·${strikeTempC}℃)`
@@ -1240,9 +1695,9 @@
           if (plantOn) {
             steam = hasEquipLoad ? 10 : 0;
             act.forEach(tk => {
-           const stepSlots = Math.max(1, Math.ceil((tk.end - tk.start) / 5));
+          const stepSlots = Math.max(1, Math.ceil((tk.end - tk.start) / 5));
               const frac = (m < tk.end) ? (1 / stepSlots) : 0;
-              const hwtStepC = (hwtSteamKgh * EFF_STEAM_KJ) / (Math.max(800, hwtVol) * 4.186) / 12;
+              const hwtStepC = (hwtSteamKgh * EFF_STEAM_KJ) / (Math.max(800, hwtVol) * getF('water_cp_kj', 4.186)) / 12;
               if (tk.equipId === 'HWT_4T' && (tk.stage === 'preheat' || tk.stage === 'reheat')) {
                 steam += hwtSteamKgh;
                 hwtTemp = Math.min(tk.targetC || mash3TempC, hwtTemp + hwtStepC);
@@ -1255,17 +1710,17 @@
               if (tk.equipId === 'PUMP_HWT' && frac > 0) {
                 hwtVol = Math.max(0, hwtVol - (tk.waterL || 0) * frac);
               }
-              if (tk.equipId === 'MASH_1' && tk.stage === 'hold1') { steam += 65; }
+              if (tk.equipId === 'MASH_1' && tk.stage === 'hold1') { steam += getF('mash1_hold_steam_kgh', 65); }
               if (tk.equipId === 'MASH_1' && tk.stage === 'lauter2' && frac > 0) { hwtVol = Math.max(0, hwtVol - mash2WaterL * frac); }
               if (tk.equipId === 'MASH_1' && tk.stage === 'lauter3' && frac > 0) { hwtVol = Math.max(0, hwtVol - mash3WaterL * frac); }
               if (tk.equipId === 'SURGE_1' && tk.stage === 'weak_to_hwt' && frac > 0) {
                 const addV = (tk.weakVolL || weakWortL) * frac;
                 const nextV = Math.min(4000, hwtVol + addV);
-                if (nextV > 0) hwtTemp = (hwtVol * hwtTemp + addV * 78) / nextV;
+                if (nextV > 0) hwtTemp = (hwtVol * hwtTemp + addV * getF('weak_xfer_temp_c', 78)) / nextV;
                 hwtVol = nextV;
               }
               if (tk.equipId === 'PHE_1') { chiller += wortBackupChillerRt; }
-             if (tk.equipId === 'STILL_WASH' && tk.type === 'distill') {
+              if (tk.equipId === 'STILL_WASH' && tk.type === 'distill') {
                 const el = m - tk.start;
                 if (el < washFullHeatMin) {
                   steam += washHeatSteam;
@@ -2284,7 +2739,7 @@ if (id === 'SILO_2T') {
         const out1L = day.out1WortL ?? Math.round(s.mash1WaterL * 0.75);
         const out2L = day.out2WortL ?? w2;
         const bedL = day.residualBedL ?? 467;
-        const mash1FullL = Math.min(2800, s.mash1WaterL + Math.round(s.maltKg * 0.7));
+        const mash1FullL = Math.min(2800, s.mash1WaterL + Math.round(s.maltKg * getF('malt_disp_lkg', 0.7)));
         const afterL1L = Math.max(bedL, Math.round(mash1FullL - out1L - s.maltKg * 0.35));
         const afterL2L = Math.max(bedL, Math.round(afterL1L + w2 - out2L - s.maltKg * 0.15));
 
@@ -2842,6 +3297,8 @@ if (id === 'SILO_2T') {
         if (Array.isArray(json.params) && json.params.length) state.paramsList = json.params;
         if (Array.isArray(json.checklist) && json.checklist.length) state.checklist = json.checklist;
         if (Array.isArray(json.logs)) state.logs = json.logs;
+        FORMULA_API_URL = clean;
+        if (json.formulas) applyLoadedFormulas(json.formulas, true);
 
         rebuildMaps();
         state.gasUrl = clean;
