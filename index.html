@@ -1037,6 +1037,7 @@
           if (mashDaySet.has(DAY_KEYS[k])) { hasLaterMashThisWeek = true; break; }
         }
         const useHwtWeakMash1 = doMash && hwtWeakWortL > 0;
+        const useSplitHwt = doMash && (useHwtWeakMash1 || hwtFillMode === 'split');
         let dayHwtWaitMin = 0;
 
         const tasks = [];
@@ -1103,11 +1104,13 @@
 
           // 1) 오전 온수조 예열: 전일 3차 약맥즙 보관 시 약맥즙만 재가열, 그 외엔 1~3차 새물(4,000L) 예열
           const hwtInitTempDay = (d === 0 && startCold) ? gwTempC : (useHwtWeakMash1 ? 55 : (dowKey === 'MON' ? 45 : 62));
-          const hwtStartVol = useHwtWeakMash1 ? mash1WaterL : Math.min(4000, mash1WaterL + mash2WaterL + mash3WaterL);
+         const hwtStartVol = useSplitHwt ? mash1WaterL : Math.min(4000, mash1WaterL + mash2WaterL + mash3WaterL);
           const preheatDur = calcHwtHeatMin(hwtStartVol, hwtInitTempDay, strikeTempC);
           const hwtLabel = useHwtWeakMash1
             ? `온수조 3차약맥즙 예열 (${preheatDur}분·${strikeTempC}℃)`
-            : `온수조 새물 예열 (${preheatDur}분·${strikeTempC}℃)`;
+            : (useSplitHwt
+                ? `온수조 1차 새물 예열 (${mash1WaterL}L·${preheatDur}분·${strikeTempC}℃)`
+                : `온수조 새물 일괄예열 (${hwtStartVol}L·${preheatDur}분·${strikeTempC}℃)`);
           schedEquip('HWT_4T', hwtLabel, workStart - preheatDur, preheatDur, 'hwt', { stage: 'preheat', targetC: strikeTempC });
 
           const tSetup = schedRole('manager', 'MASH_1', `PLC 세팅 & ${mash1TargetC}℃ 확인`, t, Number(p.mgr_mash_setup_min) || 20);
@@ -1126,7 +1129,7 @@
           // 3) 2·3차 온수 준비 (익일 약맥즙 투입일은 빈 온수조에 2,400L 냉수 일괄 급수+가열 → 병목 가시화)
           const hwt23Vol = mash2WaterL + mash3WaterL;
           let tHwtReady = tMillEnd;
-          if (useHwtWeakMash1) {
+          if (useSplitHwt) {
             const hwtRefillMin = Math.max(5, Math.ceil(hwt23Vol / gwFlowLpm));
             const hwtReheatMin = calcHwtHeatMin(hwt23Vol, gwTempC, mash3TempC);
             const tRefillEnd = schedEquip('HWT_4T', `온수조 2·3차 냉수급수 (${hwt23Vol}L·${hwtRefillMin}분)`, tMillEnd, hwtRefillMin, 'hwt', { stage: 'refill', refillVol: hwt23Vol });
@@ -1229,7 +1232,7 @@
           ? 45
           : ((d === 0 && startCold) ? gwTempC : (useHwtWeakMash1 ? 55 : (dowKey === 'MON' ? 45 : 62)));
         let hwtVol = doMash
-          ? (useHwtWeakMash1 ? mash1WaterL : Math.min(4000, mash1WaterL + mash2WaterL + mash3WaterL))
+          ? (useSplitHwt ? mash1WaterL : Math.min(4000, mash1WaterL + mash2WaterL + mash3WaterL))
           : (hwtWeakStartL > 0 ? hwtWeakStartL : 2400);
         for (let m = 420; m <= 1260; m += 5) {
           const act = tasks.filter(tk => m >= tk.start && m <= tk.end);
@@ -1399,6 +1402,7 @@
     const pickables = [];
     let ceilingGroup, mashAgitator, ctFan, leesCartGroup, leesFillMesh, cipCartGroup, selectionRing;
     let workerAvatar, managerAvatar;
+    let hwtFillMode = 'split'; // 'split': 1차(1600L) / 2·3차(2400L) 분리, 'batch': 4000L 일괄
     let forkliftGroup, forkInnerMast, forkCarriage, forkBagGroup, forkBagBody, grainPourStream, standbyBagGroup;
     const flowBeads = [];
     let camFlight = null;
