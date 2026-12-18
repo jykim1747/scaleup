@@ -2071,79 +2071,143 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         registerEquip('PUMP_CART', g, '카트펌프');
       }
 
-      // === INSIDE RIGHT ROOM: 증류실 ===
-      buildDeck(0.954, 9.108, -3.7, -1.1, 1.35, MAT.galv, 'right');
+    // === INSIDE RIGHT ROOM: 증류실 (사진 대칭형 구리 콘덴서 + 2층 난간 데크 + 하부 리시버 3기) ===
+      {
+        const deckH = 1.35;
+        buildDeck(0.954, 9.108, -3.7, -1.1, deckH, MAT.galv, 'right');
 
-      function makeStill(id, lbl, x, z, potR, peakY, condX) {
+        // 2층 데크 스테인리스 안전난간 (사진처럼 앞면·좌측·우측 일부)
+        const railG = new THREE.Group();
+        const addRail = (len, x, y, z, rotY = 0) => {
+          const r = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, len, 8), MAT.sts);
+          r.rotation.z = Math.PI / 2;
+          r.rotation.y = rotY;
+          r.position.set(x, y, z);
+          railG.add(r);
+        };
+        const addPost = (x, z) => {
+          const p = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.0, 8), MAT.sts);
+          p.position.set(x, deckH + 0.5, z);
+          railG.add(p);
+        };
+        // 앞면 난간 (중앙 세이프 뒤쪽 ~ 좌우)
+        [deckH + 0.5, deckH + 0.98].forEach(ry => addRail(7.6, 4.9, ry, -1.15));
+        [1.1, 2.5, 3.9, 5.1, 6.3, 7.5, 8.7].forEach(px => addPost(px, -1.15));
+        // 좌측 난간
+        [deckH + 0.5, deckH + 0.98].forEach(ry => addRail(2.5, 1.0, ry, -2.4, Math.PI / 2));
+        addPost(1.0, -3.65);
+        scene.add(railG);
+      }
+
+      function makeStill(id, lbl, x, z, potR, peakY, condX, hasBoilBall = false) {
         const g = new THREE.Group();
         const baseY = 1.35;
-        const pts = [
-          new THREE.Vector2(potR * 0.75, 0.22), new THREE.Vector2(potR, 0.56),
-          new THREE.Vector2(potR * 0.92, 0.85), new THREE.Vector2(potR * 0.5, 1.15),
-          new THREE.Vector2(potR * 0.32, 1.45), new THREE.Vector2(potR * 0.15, peakY - baseY)
-        ];
+
+        // 1) 하단 지지 다리 + 검은색/진회색 스팀 자켓 하부 (사진 하부 실루엣)
+        addLegs(g, potR * 0.78, baseY);
+        const jacket = new THREE.Mesh(
+          new THREE.CylinderGeometry(potR * 0.96, potR * 0.82, 0.62, 28),
+          new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.45 })
+        );
+        jacket.position.y = baseY + 0.31;
+        g.add(jacket);
+
+        // 2) 적동 팟스틸 바디 (hasBoilBall이면 스피릿스틸 특유의 볼록한 볼 추가)
+        const pts = hasBoilBall
+          ? [
+              new THREE.Vector2(potR * 0.94, 0.56), new THREE.Vector2(potR, 0.78),
+              new THREE.Vector2(potR * 0.62, 1.02), new THREE.Vector2(potR * 0.78, 1.18), // 보일볼
+              new THREE.Vector2(potR * 0.42, 1.36), new THREE.Vector2(potR * 0.16, peakY - baseY)
+            ]
+          : [
+              new THREE.Vector2(potR * 0.94, 0.56), new THREE.Vector2(potR, 0.78),
+              new THREE.Vector2(potR * 0.68, 1.05), new THREE.Vector2(potR * 0.36, 1.38),
+              new THREE.Vector2(potR * 0.16, peakY - baseY)
+            ];
         const pot = new THREE.Mesh(new THREE.LatheGeometry(pts, 28), MAT.copper);
-        pot.position.y = baseY; g.add(pot);
-        const liq = createLiquidCylinder(potR * 0.82, 0.65, baseY + 0.24, MAT.stillAmber.clone());
+        pot.position.y = baseY;
+        g.add(pot);
+
+        const liq = createLiquidCylinder(potR * 0.80, 0.60, baseY + 0.28, MAT.stillAmber.clone());
         g.add(liq);
+
+        // 3) 라인암 (팟 상단 -> 중앙 구리 콘덴서 상부)
         const dx = condX - x;
         const arm = new THREE.CatmullRomCurve3([
-          new THREE.Vector3(0, peakY, 0), new THREE.Vector3(dx * 0.5, peakY - 0.12, 0), new THREE.Vector3(dx, peakY - 0.28, 0)
+          new THREE.Vector3(0, peakY, 0),
+          new THREE.Vector3(dx * 0.45, peakY - 0.08, 0),
+          new THREE.Vector3(dx, peakY - 0.22, 0)
         ]);
-        g.add(new THREE.Mesh(new THREE.TubeGeometry(arm, 16, 0.08, 12, false), MAT.copper));
-        const c1 = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.35, 24), MAT.sts);
-        c1.position.set(dx, baseY + 0.95, 0); g.add(c1);
-        const c2 = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.85, 16), MAT.copper);
-        c2.rotation.z = Math.PI / 2; c2.position.set(dx, baseY + 0.22, 0.4); g.add(c2);
+        g.add(new THREE.Mesh(new THREE.TubeGeometry(arm, 16, 0.085, 12, false), MAT.copper));
+
+        // 4) 구리 수직 1단 콘덴서 + 상부 플랜지 + 소형 스테인리스 2단 냉각기
+        const cond = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 1.65, 24), MAT.copper);
+        cond.position.set(dx, baseY + 1.12, 0);
+        g.add(cond);
+        const condCap = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.14, 24), MAT.sts);
+        condCap.position.set(dx, baseY + 1.98, 0);
+        g.add(condCap);
+        const subCond = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.48, 16), MAT.sts);
+        subCond.position.set(dx + (dx > 0 ? 0.48 : -0.48), baseY + 1.55, 0.15);
+        g.add(subCond);
+
+        // 5) 정면 원형 맨홀 도어
+        const manway = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.08, 16), MAT.sts);
+        manway.rotation.x = Math.PI / 2;
+        manway.position.set(0, baseY + 0.86, potR * 0.86);
+        g.add(manway);
+
         g.position.set(x, 0, z);
         registerEquip(id, g, lbl, {
           liquidMesh: liq,
           shellMeshes: [{ mesh: pot, solidMat: MAT.copper, xrayMat: MAT.copperXray }]
         });
       }
-      makeStill('STILL_WASH', '2000L 워시스틸', 2.4, -2.4, 0.9, 3.45, 4.15);
-      makeStill('STILL_SPIRIT', '1200L 스피릿스틸', 7.6, -2.4, 0.74, 3.20, 5.95);
+      makeStill('STILL_WASH', '2000L 워시스틸', 2.0, -2.4, 0.90, 3.55, 4.15, false);
+      makeStill('STILL_SPIRIT', '1200L 스피릿스틸', 8.0, -2.4, 0.74, 3.45, 5.95, true);
 
-      // SAFE_1
+      // SAFE_1 (데크 정중앙 브라스·유리 스피릿 세이프)
       {
         const g = new THREE.Group();
-        const st = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.1, 0.9, 12), MAT.brass);
-        st.position.y = 1.8; g.add(st);
-        const bx = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.5, 0.4), MAT.brass);
-        bx.position.y = 2.45; g.add(bx);
-        const gl = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.42, 0.42), MAT.glass);
-        gl.position.y = 2.45; g.add(gl);
-        g.position.set(5.05, 0, -1.5);
+        const st = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.1, 0.85, 12), MAT.brass);
+        st.position.y = 1.78; g.add(st);
+        const bx = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.52, 0.42), MAT.brass);
+        bx.position.y = 2.42; g.add(bx);
+        const gl = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.44, 0.44), MAT.glass);
+        gl.position.y = 2.42; g.add(gl);
+        g.position.set(5.05, 0, -1.65);
         registerEquip('SAFE_1', g, '스피릿 세이프');
       }
 
-      // 3 Receivers
+      // 3 Receivers (사진처럼 데크 하부 1층에 수직 스테인리스 탱크 3기 나란히 배치)
       [
-        { id:'REC_LOW', lbl:'로우와인 1200L', x:2.8, r:0.44, l:1.3 },
-        { id:'REC_HT', lbl:'초·후류 900L', x:4.8, r:0.4, l:1.15 },
-        { id:'REC_HEARTS', lbl:'본류 900L', x:6.6, r:0.4, l:1.15 }
+        { id:'REC_LOW', lbl:'로우와인 1200L', x:3.2, r:0.56, h:0.95 },
+        { id:'REC_HT', lbl:'초·후류 900L', x:5.05, r:0.52, h:0.90 },
+        { id:'REC_HEARTS', lbl:'본류 900L', x:6.9, r:0.52, h:0.90 }
       ].forEach(rc => {
         const g = new THREE.Group();
-        const b = new THREE.Mesh(new THREE.CylinderGeometry(rc.r, rc.r, rc.l, 22), MAT.sts);
-        b.rotation.z = Math.PI / 2; b.position.y = rc.r + 0.22; g.add(b);
-        const liq = createLiquidBox(rc.l * 0.88, rc.r * 1.55, rc.r * 1.4, 0.24, MAT.spirit);
+        addLegs(g, rc.r * 0.85, 0.28);
+        const b = new THREE.Mesh(new THREE.CylinderGeometry(rc.r, rc.r, rc.h, 24), MAT.sts);
+        b.position.y = 0.28 + rc.h / 2; g.add(b);
+        const top = new THREE.Mesh(new THREE.ConeGeometry(rc.r, 0.18, 24), MAT.sts);
+        top.position.y = 0.28 + rc.h + 0.09; g.add(top);
+        const liq = createLiquidCylinder(rc.r * 0.88, rc.h * 0.9, 0.31, MAT.spirit);
         g.add(liq);
-        g.position.set(rc.x, 0, -0.5);
+        g.position.set(rc.x, 0, -2.1);
         registerEquip(rc.id, g, rc.lbl, {
           liquidMesh: liq,
           shellMeshes: [{ mesh: b, solidMat: MAT.sts, xrayMat: MAT.stsXray }]
         });
       });
 
-      // Right Room Pumps
+      // Right Room Pumps (하부 우측)
       {
         const g = new THREE.Group();
         const m = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.35, 0.35), MAT.blue);
         m.position.y = 0.2; g.add(m);
-        g.position.set(8.6, 0, -0.5);
+        g.position.set(8.2, 0, -1.6);
         registerEquip('PUMP_ALC', g, '알코올펌프');
       }
-
       // Existing 6 Storage Tanks (Right-Bottom Row)
       {
         const g = new THREE.Group();
