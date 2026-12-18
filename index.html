@@ -2932,10 +2932,6 @@ if (id === 'SILO_2T') {
         <span class="whitespace-nowrap shrink-0 cursor-help" title="시뮬레이션 기간 내 당화 / 1차 워시증류 / 2차 스피릿증류 누적 횟수">당화${state.sim.totalMashBatches}·1차${state.sim.totalWashBatches}·2차${state.sim.totalSpiritBatches}</span>
         <span class="whitespace-nowrap shrink-0">연장 <strong class="font-mono-num text-amber-300">+${state.sim.maxOvertimeVal}분</strong></span>
       `; 
-        <span>종합판정: <strong class="${state.sim.overallVerdict === 'PASS' ? 'text-emerald-400' : (state.sim.overallVerdict === '주의' ? 'text-amber-400' : 'text-rose-400')}">${state.sim.overallVerdict}</strong></span>
-        <span>당화 ${state.sim.totalMashBatches} · 1차 ${state.sim.totalWashBatches} · 2차 ${state.sim.totalSpiritBatches}</span>
-        <span>최대연장 <strong class="font-mono-num text-amber-300">+${state.sim.maxOvertimeVal}분</strong></span>
-      `;
       renderCalendar();
       renderGantt();
       renderSidebarSchedule();
