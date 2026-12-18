@@ -127,6 +127,8 @@
     #app-shell .text-purple-200, #app-shell .text-purple-300 { color: #6d28d9 !important; }
 
     /* 하단 캘린더 접기 & 3D 전체화면 상태 */
+    #app-shell.bottom-expanded #viewport-wrap { height: 34% !important; }
+    #app-shell.bottom-expanded #bottom-panel { height: 66% !important; }
     #app-shell.bottom-collapsed #viewport-wrap { height: calc(100% - 38px) !important; }
     #app-shell.bottom-collapsed #bottom-panel { height: 38px !important; min-height: 38px !important; }
     #app-shell.bottom-collapsed .btab-pane { display: none !important; }
@@ -289,15 +291,16 @@
 
        <!-- LOWER 42%: TABBED ANALYSIS PANEL -->
         <section id="bottom-panel" class="h-[42%] min-h-[200px] flex flex-col bg-slate-950/95 overflow-hidden transition-all duration-200">
-          <div class="shrink-0 flex items-center justify-between border-b border-slate-800 px-2 bg-slate-900/70">
-            <div class="flex items-center text-[11px] font-semibold text-slate-400">
-              <button data-btab="calendar" class="btab-btn tab-btn active px-3 py-2">📅 운영 캘린더</button>
-              <button data-btab="gantt" class="btab-btn tab-btn px-3 py-2">📊 선택일 타임라인</button>
-              <button data-btab="utility" class="btab-btn tab-btn px-3 py-2">⚡ 유틸리티 부하 &amp; 온수조 온도</button>
+          <div class="shrink-0 flex items-center justify-between flex-nowrap gap-1.5 border-b border-slate-800 px-2 bg-slate-900/70 overflow-x-auto">
+            <div class="flex items-center flex-nowrap shrink-0 text-[11px] font-semibold text-slate-400">
+              <button data-btab="calendar" class="btab-btn tab-btn active whitespace-nowrap shrink-0 px-2.5 py-2">📅 캘린더(28일)</button>
+              <button data-btab="gantt" class="btab-btn tab-btn whitespace-nowrap shrink-0 px-2.5 py-2">📊 간트 차트</button>
+              <button data-btab="utility" class="btab-btn tab-btn whitespace-nowrap shrink-0 px-2.5 py-2">⚡ 유틸·온수조</button>
             </div>
-            <div class="flex items-center gap-2 pr-1">
-              <div id="bottom-summary-strip" class="hidden lg:flex items-center gap-3 text-[10.5px] text-slate-300"></div>
-              <button id="btn-toggle-bottom" class="btn-cam px-2 py-1 rounded text-[10.5px] font-semibold shrink-0">▼ 캘린더 접기</button>
+            <div class="flex items-center flex-nowrap gap-1.5 pr-0.5 shrink-0">
+              <div id="bottom-summary-strip" class="hidden md:flex items-center flex-nowrap gap-2 text-[10.5px] text-slate-300 whitespace-nowrap shrink-0"></div>
+              <button id="btn-expand-bottom" type="button" class="btn-cam whitespace-nowrap shrink-0 px-2 py-1 rounded text-[10.5px] font-semibold" title="하단 도크 높이 확대/복원">⇕ 확대</button>
+              <button id="btn-toggle-bottom" class="btn-cam whitespace-nowrap shrink-0 px-2 py-1 rounded text-[10.5px] font-semibold">▼ 접기</button>
             </div>
           </div>
 
@@ -418,17 +421,29 @@
             </label>
           </div>
 
-          <!-- 3. 1~3rd Mashing & HWT Thermal Balance -->
+       <!-- 3. 선택일 세로형 작업 스케줄러 -->
           <div class="bg-slate-950/60 border border-slate-800 rounded-lg p-2.5 space-y-2">
-            <div class="text-[11px] font-bold text-orange-400">3. 1~3차 당화 &amp; 온수조 보온 조건</div>
-            <div id="mash-params-grid" class="grid grid-cols-2 gap-2"></div>
+            <div class="flex items-center justify-between gap-2">
+              <div class="text-[11px] font-bold text-sky-400">3. 선택일 작업 스케줄러</div>
+              <span id="sidebar-sched-meta" class="text-[10px] font-mono-num text-slate-400">-</span>
+            </div>
+            <div id="sidebar-day-schedule" class="space-y-1 max-h-[300px] overflow-y-auto pr-0.5"></div>
           </div>
 
-          <!-- 4. Worker/Manager Manual Times & Spent Grain Cart -->
-          <div class="bg-slate-950/60 border border-slate-800 rounded-lg p-2.5 space-y-2">
-            <div class="text-[11px] font-bold text-amber-400">4. 작업자·관리자 수동시간 &amp; 맥아박 카트</div>
-            <div id="manual-params-grid" class="grid grid-cols-2 gap-2"></div>
-          </div>
+          <!-- 4. 산식 모달 이관 전 임시 접이식 -->
+          <details class="bg-slate-950/60 border border-slate-800 rounded-lg p-2.5 space-y-2">
+            <summary class="cursor-pointer text-[10.5px] font-semibold text-slate-400 flex items-center justify-between">
+              <span>상세 공정·수동시간 (산식 모달 이관 예정)</span>
+              <span class="text-sky-400 text-[10px]">열기</span>
+            </summary>
+            <div class="pt-2 space-y-2">
+              <button type="button" id="btn-open-formulas-inline" class="w-full py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-sky-500/40 text-sky-300 text-[11px] font-semibold">📘 운전조건·산식 통합 창 열기</button>
+              <div class="text-[10.5px] font-bold text-orange-400 pt-1">1~3차 당화 &amp; 온수조 보온 조건</div>
+              <div id="mash-params-grid" class="grid grid-cols-2 gap-2"></div>
+              <div class="text-[10.5px] font-bold text-amber-400 pt-1">작업자·관리자 수동시간 &amp; 맥아박 카트</div>
+              <div id="manual-params-grid" class="grid grid-cols-2 gap-2"></div>
+            </div>
+          </details>
 
           <button id="btn-save-config-1" class="w-full py-2 rounded-lg bg-sky-700 hover:bg-sky-600 text-white font-semibold text-xs transition">
             현재 공정·근무 설정을 구글시트에 저장
@@ -559,6 +574,9 @@
       <div class="px-4 py-3 bg-slate-900 text-white flex items-center justify-between gap-2 shrink-0">
         <h2 class="text-sm font-bold">📄 2,000L 위스키 증류소 유틸리티 적정성 및 공정 검증 보고서</h2>
         <div class="flex items-center gap-2">
+          <label class="flex items-center gap-1 text-[11px] text-slate-200 cursor-pointer whitespace-nowrap">
+            <input id="chk-report-include-checklist" type="checkbox" class="accent-amber-500" /> 점검표 별지 포함
+          </label> 
           <button id="btn-save-report-log" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold">Sim_Log에 보고서 저장</button>
           <button id="btn-print-report" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold">인쇄 / PDF 저장</button>
           <button id="btn-close-report" class="px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs">닫기</button>
@@ -844,6 +862,9 @@
       const wetRatio = Number(p.wet_lees_ratio) || 1.25;
 
       const millingMin = Math.round((maltKg / millRate) * 60);
+      const convPurgeMin = Math.max(0, Math.round(getF('conv_purge_min', 3)));
+      const feedTotalMin = millingMin + convPurgeMin;
+      const maxSyncWaterL = Math.round(pumpLpm * millingMin); // 선주수는 순수 분쇄 24분 기준 유지
       const maxSyncWaterL = Math.round(pumpLpm * millingMin);
       const preFillWaterL = Math.max(0, mash1WaterL - maxSyncWaterL);
       const preFillMin = Math.ceil(preFillWaterL / pumpLpm);
@@ -1121,10 +1142,13 @@ const transferPumpMin = Math.round(wortVolL / pumpLpm);
           if (preFillMin > 0) {
             t = schedEquip('PUMP_HWT', `1차 선주수 ${srcLabel} (${preFillWaterL}L)`, t, preFillMin, 'theory', { stage: 'mash1_pre', waterL: preFillWaterL });
           }
-          schedEquip('DUST_1', '집진기(외부) 가동', t, millingMin, 'theory');
+          schedEquip('DUST_1', '집진기(외부) 가동', t, feedTotalMin, 'theory');
           schedEquip('PUMP_HWT', `1차 ${srcLabel} 동시투입 (${Math.min(mash1WaterL, maxSyncWaterL)}L)`, t, millingMin, 'theory', { stage: 'mash1_sync', waterL: Math.min(mash1WaterL, maxSyncWaterL) });
-          t = schedEquip('MILL_1', `분쇄/컨베이어 (${maltKg}kg)`, t, millingMin, 'theory');
-          const tMillEnd = t;
+          t = schedEquip('MILL_1', `분쇄 (${maltKg}kg·${millingMin}분)`, t, millingMin, 'theory');
+          if (convPurgeMin > 0) {
+            t = schedEquip('CONV_2', `컨베이어 잔량배출 (${convPurgeMin}분)`, t, convPurgeMin, 'theory', { stage: 'conv_purge' });
+          }
+          const tMillEnd = t;;
 
           // 3) 2·3차 온수 준비 (익일 약맥즙 투입일은 빈 온수조에 2,400L 냉수 일괄 급수+가열 → 병목 가시화)
           const hwt23Vol = mash2WaterL + mash3WaterL;
@@ -1230,7 +1254,7 @@ const transferPumpMin = Math.round(wortVolL / pumpLpm);
         let daySteamPeak = 0, dayChillerPeak = 0, dayCtPeak = 0;
         let hwtTemp = isWeekend
           ? 45
-          : ((d === 0 && startCold) ? gwTempC : (useHwtWeakMash1 ? 55 : (dowKey === 'MON' ? 45 : 62)));
+          : ((d === 0 && startCold) ? gwTempC : (useHwtWeakMash1 ? getF('hwt_init_weak_c', 55) : (dowKey === 'MON' ? getF('hwt_init_mon_c', 45) : getF('hwt_init_weekday_c', 62))));
         let hwtVol = doMash
           ? (useSplitHwt ? mash1WaterL : Math.min(4000, mash1WaterL + mash2WaterL + mash3WaterL))
           : (hwtWeakStartL > 0 ? hwtWeakStartL : 2400);
@@ -1364,8 +1388,8 @@ const transferPumpMin = Math.round(wortVolL / pumpLpm);
         : ([steamVerdict, chillerVerdict, ctVerdict, pheVerdict, mash63Verdict].includes('주의') ? '주의' : 'PASS');
 
       const hwtColdMin = calcHwtHeatMin(3600, gwTempC, strikeTempC);
-      const hwtMonMin = calcHwtHeatMin(3600, 45, strikeTempC);
-      const hwtWkMin = calcHwtHeatMin(mash2WaterL + mash3WaterL, 62, mash2TempC);
+      const hwtMonMin = calcHwtHeatMin(3600, getF('hwt_init_mon_c', 45), strikeTempC);
+      const hwtWkMin = calcHwtHeatMin(mash2WaterL + mash3WaterL, getF('hwt_init_weekday_c', 62), mash2TempC);
    
       state.sim = {
         hwtSteamBar, washHeatBar, washFoamBar, washRunBar,
@@ -1375,7 +1399,8 @@ const transferPumpMin = Math.round(wortVolL / pumpLpm);
         spiritHeatSteam, spiritHeadsSteam, spiritHeartsSteam, spiritTailsSteam,
         spiritHeatMin, spiritHeadsMin, spiritHeartsMin, spiritTailsMin, spiritRunMin, spiritStillMin,
         simDays, workStart, workEnd, lunchStart, lunchEnd,
-        maltKg, mash1WaterL, mash1TargetC, strikeTempC, millingMin, maxSyncWaterL, preFillWaterL, preFillMin,
+        maltKg, mash1WaterL, mash1TargetC, strikeTempC, millingMin, convPurgeMin, feedTotalMin, maxSyncWaterL, preFillWaterL, preFillMin,
+        effSteamKj: EFF_STEAM_KJ, ctDeltaTFactor,
         wetLeesKg, leesTrips, leesTotalMin,
         boilerAvailKgh, pipe50ALimitKgh, supplyBar, chillerAvailRt, ctAvailRt,
         achievableWortC, wortTargetC, needsChillerWortBackup, wortBackupChillerRt,
@@ -2271,7 +2296,7 @@ if (id === 'SILO_2T') {
         res.details.push(
           ['자동 계량 설정', `${s.maltKg} kg / 배치`],
           ['금일 재고 흐름', flowDesc],
-          ['보충 조건', '작업 후 잔량 400kg 이하 시 1톤 보충'],
+          ['보충 조건', \잔량 ${getF('silo_refill_thresh_kg', 400)}kg 이하 시 ${getF('silo_tonbag_kg', 1000)}kg 보충`],`
           ['맥아 온도', `${state.utility.ambient_malt_temp_c} ℃`]
         );
     } else if (id === 'MASH_1') {
@@ -2307,6 +2332,10 @@ if (id === 'SILO_2T') {
           res.status = '투입 중'; res.badgeCls = 'bg-orange-500/20 text-orange-300 border-orange-500/40';
           tempC = +(s.strikeTempC - (s.strikeTempC - s.mash1TargetC) * prog).toFixed(1);
           stage = '분쇄+온수조 동시 투입'; remLees = Math.round(s.wetLeesKg * prog);
+          } else if (millTk && holdTk && m > millTk.end && m < holdTk.start) {
+          res.val = mash1FullL;
+          res.status = '잔량 투입 중'; res.badgeCls = 'bg-orange-500/20 text-orange-300 border-orange-500/40';
+          tempC = s.mash1TargetC; stage = `컨베이어 잔량 배출 (${s.convPurgeMin}분)`; remLees = s.wetLeesKg;
         } else if (holdTk && m >= holdTk.start && m <= holdTk.end) {
           res.val = mash1FullL;
           res.status = '가열/유지'; res.badgeCls = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
@@ -2510,7 +2539,7 @@ if (id === 'SILO_2T') {
             } else {
               const rp = (el - s.washHeatMin) / Math.max(1, s.washRunMin);
               stage = '1차 본증류 (풀스팀)'; abv = +(52 - rp * 51).toFixed(1);
-              res.steam = s.washRunSteam; res.ct = +(580 / Math.max(1, s.washRunMin) > 0 ? ((s.washRunSteam * 1935 / 1.18) / 4.184 / 3024) : 0).toFixed(1);
+              res.steam = s.washRunSteam; res.ct = +(580 / Math.max(1, s.washRunMin) > 0 ? (((s.washRunSteam * s.effSteamKj / 1.18) / 4.184 / 3024) * s.ctDeltaTFactor) : 0).toFixed(1);
               res.chiller = 3.2; condOutC = 20.5; res.flowText = `-${(580 / Math.max(1, s.washRunMin)).toFixed(1)} L/min`;
             }
           } else {
@@ -2522,17 +2551,17 @@ if (id === 'SILO_2T') {
             } else if (el < t2) {
               const k = (el - t1) / Math.max(1, s.spiritHeadsMin);
               stage = `초류(Heads) ~${cutHeads}% 컷`; abv = +(81.0 - (81.0 - cutHeads) * k).toFixed(1);
-              res.steam = s.spiritHeadsSteam; res.ct = +((s.spiritHeadsSteam * 1935 / 1.50) / 4.184 / 3024).toFixed(1);
+              res.steam = s.spiritHeadsSteam; res.ct = +(((s.spiritHeadsSteam * s.effSteamKj / 1.50) / 4.184 / 3024) * s.ctDeltaTFactor).toFixed(1);
               res.chiller = 1.6; condOutC = 20.0; res.flowText = `-${(40 / Math.max(1, s.spiritHeadsMin)).toFixed(1)} L/min`;
             } else if (el < t3) {
               const k = (el - t2) / Math.max(1, s.spiritHeartsMin);
               stage = `본류(Hearts) ${cutHeads}→${cutHearts}%`; abv = +(cutHeads - (cutHeads - cutHearts) * k).toFixed(1);
-              res.steam = s.spiritHeartsSteam; res.ct = +((s.spiritHeartsSteam * 1935 / 1.40) / 4.184 / 3024).toFixed(1);
+              res.steam = s.spiritHeartsSteam; res.ct = +(((s.spiritHeartsSteam * s.effSteamKj / 1.40) / 4.184 / 3024) * s.ctDeltaTFactor).toFixed(1);
               res.chiller = 2.0; condOutC = 20.2; res.flowText = `-${(210 / Math.max(1, s.spiritHeartsMin)).toFixed(1)} L/min`;
             } else {
               const k = (el - t3) / Math.max(1, s.spiritTailsMin);
               stage = `후류(Tails) 풀스팀 →${cutTails}%`; abv = +(cutHearts - (cutHearts - cutTails) * k).toFixed(1);
-              res.steam = s.spiritTailsSteam; res.ct = +((s.spiritTailsSteam * 1935 / 1.15) / 4.184 / 3024).toFixed(1);
+              res.steam = s.spiritTailsSteam; res.ct = +(((s.spiritTailsSteam * s.effSteamKj / 1.15) / 4.184 / 3024) * s.ctDeltaTFactor).toFixed(1);
               res.chiller = 2.8; condOutC = 21.0; res.flowText = `-${(410 / Math.max(1, s.spiritTailsMin)).toFixed(1)} L/min`;
             }
           }
@@ -2654,7 +2683,7 @@ if (id === 'SILO_2T') {
       const activeIds = new Set(active.map(tk => tk.equipId));
 
       // Rotors
-      if (mashAgitator && (activeIds.has('MASH_1') || activeIds.has('MILL_1'))) {
+      if (mashAgitator && (activeIds.has('MASH_1') || activeIds.has('MILL_1') || activeIds.has('CONV_2'))) {
         mashAgitator.rotation.y += dt * 4.5;
       }
       if (ctFan && pt && pt.ct > 0) {
@@ -2754,7 +2783,7 @@ if (id === 'SILO_2T') {
       
       // Flow Beads Activation
       const activeFlows = {
-        grain: activeIds.has('MILL_1'),
+        grain: activeIds.has('MILL_1') || activeIds.has('CONV_2'),
         dust: activeIds.has('DUST_1'),
         hwt: activeIds.has('PUMP_HWT') || active.some(tk => tk.stage === 'lauter2' || tk.stage === 'lauter3'),
         wort: activeIds.has('PHE_1') || active.some(tk => ['lauter1', 'lauter2', 'lauter3', 'weak_to_hwt'].includes(tk.stage)),
@@ -2897,18 +2926,71 @@ if (id === 'SILO_2T') {
       if (!state.sim) return;
       const day = state.sim.days[state.selectedDayIdx];
       document.getElementById('hud-day-badge').textContent = `Day ${day.dayNum} (${day.weekNum}주차 ${day.dowKo}${day.isWeekend ? '·휴무' : ''})`;
+      const calBtn = document.querySelector('[data-btab="calendar"]');
+      if (calBtn) calBtn.textContent = `📅 캘린더(${state.sim.simDays}일)`;
       document.getElementById('bottom-summary-strip').innerHTML = `
+        <span class="whitespace-nowrap shrink-0">판정: <strong class="${state.sim.overallVerdict === 'PASS' ? 'text-emerald-400' : (state.sim.overallVerdict === '주의' ? 'text-amber-400' : 'text-rose-400')}">${state.sim.overallVerdict}</strong></span>
+        <span class="whitespace-nowrap shrink-0 cursor-help" title="시뮬레이션 기간 내 당화 / 1차 워시증류 / 2차 스피릿증류 누적 횟수">당화${state.sim.totalMashBatches}·1차${state.sim.totalWashBatches}·2차${state.sim.totalSpiritBatches}</span>
+        <span class="whitespace-nowrap shrink-0">연장 <strong class="font-mono-num text-amber-300">+${state.sim.maxOvertimeVal}분</strong></span>
+      `; 
         <span>종합판정: <strong class="${state.sim.overallVerdict === 'PASS' ? 'text-emerald-400' : (state.sim.overallVerdict === '주의' ? 'text-amber-400' : 'text-rose-400')}">${state.sim.overallVerdict}</strong></span>
         <span>당화 ${state.sim.totalMashBatches} · 1차 ${state.sim.totalWashBatches} · 2차 ${state.sim.totalSpiritBatches}</span>
         <span>최대연장 <strong class="font-mono-num text-amber-300">+${state.sim.maxOvertimeVal}분</strong></span>
       `;
       renderCalendar();
       renderGantt();
+      renderSidebarSchedule();
       renderUtilityCharts();
       renderUtilityVerdictCards();
       if (state.selectedEquipId) {
         updateTelemetryPanel(state.selectedEquipId, day, state.curMin);
       }
+    }
+
+    function renderSidebarSchedule() {
+      const box = document.getElementById('sidebar-day-schedule');
+      const meta = document.getElementById('sidebar-sched-meta');
+      if (!box || !state.sim) return;
+      const day = state.sim.days[state.selectedDayIdx];
+      if (!day) return;
+
+      meta.textContent = `Day ${day.dayNum}(${day.dowKo}) · ${day.tasks.length}건`;
+      if (!day.tasks.length) {
+        box.innerHTML = `<div class="text-[10.5px] text-slate-400 text-center py-4">${day.isWeekend ? '주말 휴무 — 예정 작업 없음' : '예정된 공정 작업 없음'}</div>`;
+        return;
+      }
+
+      const sorted = [...day.tasks].sort((a, b) => a.start - b.start || a.end - b.end);
+      box.innerHTML = sorted.map((tk, i) => {
+        const dur = Math.max(1, Math.round(tk.end - tk.start));
+        const isWarn = tk.type === 'wait';
+        const isOver = tk.type === 'manual' && tk.end > state.sim.workEnd;
+        const barCol = isWarn ? 'border-l-rose-500 bg-rose-500/10'
+          : (tk.role === 'worker' ? 'border-l-sky-500 bg-slate-900'
+          : (tk.role === 'manager' ? 'border-l-amber-500 bg-slate-900'
+          : (tk.type === 'distill' ? 'border-l-purple-500 bg-slate-900'
+          : (tk.type === 'hwt' ? 'border-l-orange-500 bg-slate-900'
+          : (tk.type === 'ct' ? 'border-l-blue-500 bg-slate-900'
+          : (tk.type === 'cip' ? 'border-l-cyan-500 bg-slate-900' : 'border-l-emerald-500 bg-slate-900'))))));
+        return `<button type="button" data-sidx="${i}"
+          class="w-full text-left px-2 py-1.5 rounded border border-slate-800 border-l-4 ${barCol} hover:border-sky-400 transition">
+          <div class="flex items-center justify-between gap-1 text-[10px] font-mono-num">
+            <span class="${isOver ? 'text-rose-400 font-bold' : 'text-sky-400 font-semibold'}">${fmtHHMM(tk.start)}~${fmtHHMM(tk.end)} (${dur}분)</span>
+            <span class="text-slate-400">${tk.role === 'worker' ? '작업자' : (tk.role === 'manager' ? '관리자' : '설비')}</span>
+          </div>
+          <div class="text-[10.5px] font-semibold ${isWarn ? 'text-rose-400' : 'text-slate-100'} truncate">${tk.title}${isOver ? ' [연장]' : ''}</div>
+        </button>`;
+      }).join('');
+
+      box.querySelectorAll('[data-sidx]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const tk = sorted[Number(btn.dataset.sidx)];
+          if (!tk) return;
+          state.curMin = tk.start;
+          document.getElementById('time-scrubber').value = Math.round(tk.start);
+          selectEquipment(tk.equipId, true, false);
+        });
+      });
     }
 
     function renderCalendar() {
@@ -3367,6 +3449,13 @@ function applyHwtStartMode(mode) {
       mashGrid.innerHTML = ''; manGrid.innerHTML = '';
 
       state.paramsList.forEach(item => {
+        if (item.Param_Key === 'hwt_steam_bar') {
+          mashGrid.insertAdjacentHTML('beforeend', `<div>
+            <label class="block text-[10px] text-amber-400 truncate" title="운전조건·산식 탭 원본">온수조 가열압력 (산식 원본)</label>
+            <div class="px-2 py-1 rounded bg-slate-800 border border-amber-500/40 text-amber-300 font-mono-num text-[11px]">${getF('hwt_steam_bar', item.Value)} bar</div>
+          </div>`);
+          return;
+        }
         const html = `<div>
           <label class="block text-[10px] text-slate-400 truncate" title="${item.Label}">${item.Label} (${item.Unit})</label>
           <input data-pkey="${item.Param_Key}" type="number" step="any" value="${item.Value}"
@@ -3461,59 +3550,185 @@ function applyHwtStartMode(mode) {
     function buildReportHTML() {
       const s = state.sim;
       const nowStr = new Date().toLocaleString('ko-KR');
+      const dayKoMap = Object.fromEntries(DAY_KEYS.map((k, i) => [k, DAY_KO[i]]));
+      const mashDaysKo = String(state.params.mash_days || '')
+        .split(',').map(x => dayKoMap[x.trim().toUpperCase()] || x.trim()).filter(Boolean).join('·') || '-';
+      const srcLabel = state.isConnected
+        ? `구글시트 연동${formulaState.updatedAt ? ` (${formulaState.updatedAt})` : ''}`
+        : '로컬 기본값';
+
+      const worstDay = s.days[s.worstPeakDayIdx] || s.days[0];
+      const lastDay = s.days[s.days.length - 1] || worstDay;
+      const findPeakAt = (day, getter) => {
+        let best = { m: s.workStart, val: 0 };
+        (day?.profile || []).forEach(pt => {
+          const v = getter(pt);
+          if (v > best.val) best = { m: pt.m, val: v };
+        });
+        const overlap = (day?.tasks || [])
+          .filter(tk => tk.lane === '설비/공정' && tk.type !== 'wait' && best.m >= tk.start && best.m <= tk.end)
+          .map(tk => tk.title.split('(')[0].trim());
+        return { ...best, overlap: [...new Set(overlap)] };
+      };
+      const stmPk = findPeakAt(worstDay, pt => pt.steam);
+      const chlPk = findPeakAt(worstDay, pt => pt.chiller);
+      const ctPk  = findPeakAt(worstDay, pt => pt.ct);
+
+      const hwtWaitDays = s.days.filter(d => d.hwtWaitMin > 0);
+      const siloRefillDays = s.days.filter(d => d.didSiloRefill);
+      const overtimeDays = s.days.filter(d => d.overtimeMin > 0);
+      const preheatEarlyDays = s.days.filter(d => d.tasks.some(tk => tk.stage === 'preheat' && tk.start < s.workStart));
+      const totalMaltKg = s.totalMashBatches * s.maltKg;
+      const totalWetLeesKg = s.totalMashBatches * s.wetLeesKg;
+      const maxOtLabel = s.maxOvertimeVal > 0 ? `+${s.maxOvertimeVal}분 (Day ${s.maxOvertimeDayIdx + 1})` : '없음 (0분)';
+      const mash63Reason = s.preFillWaterL > 0 ? `주의 (선주수 ${s.preFillWaterL}L 필요)` : 'PASS (동시 투입 가능)';
+
+      // 4. 병목·주의 구간 자동 진단
+      const findings = [];
+      const addF = (sev, node, detail, action) => findings.push({ sev, node, detail, action });
+
+      if (s.boilerRatio > 100 || s.pipeRatio > 100) {
+        addF('경고', '스팀 보일러·50A 배관', `Day ${worstDay.dayNum} ${fmtHHMM(stmPk.m)} 피크 ${s.globalSteamPeak} kg/h (보일러 ${s.boilerRatio}% / 배관 ${s.pipeRatio}%)${stmPk.overlap.length ? ` — 동시가동: ${stmPk.overlap.join(' + ')}` : ''}`, '동시 예열·본증류 시차 운전 또는 50A 배관·감압 구성 재검토');
+      } else if (Math.max(s.boilerRatio, s.pipeRatio) >= 75) {
+        addF('주의', '50A 스팀 배관·동시 가동', `Day ${worstDay.dayNum} ${fmtHHMM(stmPk.m)} 피크 ${s.globalSteamPeak} / ${s.pipe50ALimitKgh} kg/h (배관 ${s.pipeRatio}%)${stmPk.overlap.length ? ` — 동시가동: ${stmPk.overlap.join(' + ')}` : ''}`, '증류 예열과 온수조 가열 시간대 분리 또는 40A 직전 PRV 압력강하 확인');
+      }
+      if (s.ctRatio > 100) {
+        addF('경고', '교체 쿨링타워 (CU-100RT)', `Day ${worstDay.dayNum} ${fmtHHMM(ctPk.m)} 피크 ${s.globalCtPeak.toFixed(1)} / ${s.ctAvailRt} RT (${s.ctRatio}%)`, '타라인 겸용 부하 축소 또는 쿨링타워 용량 재검토');
+      } else if (s.ctRatio >= 70) {
+        addF('주의', '쿨링타워 여유 마진 (턱걸이)', `PASS이나 ${s.ctRatio}% (피크 ${s.globalCtPeak.toFixed(1)} / ${s.ctAvailRt} RT, ${fmtHHMM(ctPk.m)}) — 80% 주의선 근접`, '하절기 습구온도 상승·오염 시 용량 저하 고려');
+      }
+      if (s.chillerRatio >= 70) {
+        addF(s.chillerRatio > 100 ? '경고' : '주의', '기존 칠러 (30HP)', `${fmtHHMM(chlPk.m)} 피크 ${s.globalChillerPeak.toFixed(1)} / ${s.chillerAvailRt} RT (${s.chillerRatio}%)`, '타라인 점유율 변동 시 발효·2단 콘덴서 백업 여유 확인');
+      }
+      const pheMargin = +(s.wortTargetC - s.achievableWortC).toFixed(1);
+      if (s.needsChillerWortBackup) {
+        addF('주의', '지하수 열교환기 (백업 필요)', `출구 ${s.achievableWortC}℃ > 목표 ${s.wortTargetC}℃ → 칠러 백업 +${s.wortBackupChillerRt} RT`, '하절기 지하수 수온 상승분 반영해 칠러 동시부하 재확인');
+      } else if (pheMargin <= 2.0) {
+        addF('참고', '지하수 열교환기 온도 마진', `출구 ${s.achievableWortC}℃ / 목표 ${s.wortTargetC}℃ (여유 ${pheMargin}℃뿐)`, '지하수가 1~2℃만 상승해도 칠러 백업이 필요해짐');
+      }
+      if (s.blockedDaysCount > 0) {
+        addF('경고', '발효조 탱크 막힘', `${s.simDays}일 중 ${s.blockedDaysCount}일 빈 발효조 부족으로 당화 지연`, '발효시간·당화 요일 조정 또는 발효조 증설 검토');
+      }
+      if (s.preFillWaterL > 0) {
+        addF('주의', '1차 선주수 필요 (분쇄-펌프)', `분쇄 ${s.millingMin}분(+컨베이어 배출 ${s.convPurgeMin}분) 중 동시급수 ${s.maxSyncWaterL}L 한계 → 선주수 ${s.preFillWaterL}L(${s.preFillMin}분)`, '선주수는 순수 분쇄시간 기준으로 유지해 바닥 거름판 보호');
+      }
+      if (hwtWaitDays.length > 0) {
+        addF('주의', '온수조 가열 대기 병목', `${hwtWaitDays.length}일 발생 (최대 +${Math.max(...hwtWaitDays.map(d => d.hwtWaitMin))}분, 분리 급수·가열 모드)`, '일괄 4,000L 모드 비교 또는 온수조 스팀압·유량 검토');
+      }
+      if (preheatEarlyDays.length > 0) {
+        addF('참고', '출근 전 조기 예열 구간', `${preheatEarlyDays.length}일 (${state.params.work_start} 이전 예열 시작)`, '무인 자동 예열 타이머·안전 인터록 필요 여부 확인');
+      }
+      if (overtimeDays.length > 0) {
+        addF('주의', '정규 근무 초과(연장근무)', `${overtimeDays.length}일 발생 · 최대 ${maxOtLabel}`, '관리자 보조 허용 여부, 인력 증원 또는 수동시간 단축 검토');
+      }
+      if (siloRefillDays.length > 0) {
+        addF('참고', '사일로 톤백 마감 보충', `${siloRefillDays.length}일 (Day ${siloRefillDays.map(d => d.dayNum).join(', ')})`, '마감 시 지게차 동선 및 보충 시간 확보');
+      }
+      if (s.totalMashBatches !== s.totalWashBatches || s.totalWashBatches !== s.totalSpiritBatches) {
+        addF('참고', '배치 이월 (당화·1차·2차 차이)', `당화 ${s.totalMashBatches} · 1차 ${s.totalWashBatches} · 2차 ${s.totalSpiritBatches} (말일 로우와인 잔여 ${lastDay.lowWinesEnd}배치)`, '발효 72h·주말 휴무·2차 투입 조건으로 인한 기간 말 이월 정상 여부 확인');
+      }
+
+      const sevOrd = { '경고': 0, '주의': 1, '참고': 2 };
+      findings.sort((a, b) => sevOrd[a.sev] - sevOrd[b.sev]);
+      const sevBadge = (sev) => sev === '경고'
+        ? '<span style="color:#b91c1c;font-weight:700;">● 경고</span>'
+        : (sev === '주의' ? '<span style="color:#b45309;font-weight:700;">● 주의</span>' : '<span style="color:#0369a1;font-weight:700;">● 참고</span>');
+
+      // 5. ⚠️ 임의·추정 계수 발췌
+      const estRows = (formulaState.rows || []).filter(r => (formulaState.draft[r.key]?.source ?? r.source) === '⚠️ 임의·추정');
+      const estChips = estRows.length
+        ? `<div style="display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 8px;">${estRows.map(r => {
+            const v = formulaState.draft[r.key]?.value ?? r.value ?? '';
+            return `<span style="font-size:9px;padding:2px 6px;border-radius:4px;background:#fff7ed;border:1px solid #fed7aa;color:#7c2d12;">${escF_(r.label)} <strong>${escF_(v)}${escF_(r.unit)}</strong></span>`;
+          }).join('')}</div>`
+        : `<p style="font-size:10px;color:#64748b;margin:4px 0 8px;">구글시트 미연동 상태입니다. [구글시트 연동] 후 <code>운전조건_산식</code>의 ⚠️ 임의·추정 계수 항목이 자동 표시됩니다.</p>`;
+
+      const includeChk = !!document.getElementById('chk-report-include-checklist')?.checked;
+      const chkHtml = includeChk ? `
+        <div class="page-break" style="margin-top:16px;padding-top:10px;border-top:2px dashed #94a3b8;">
+          <h3 style="font-size:13px;font-weight:700;margin:0 0 4px;">[별지] 견적·설치 9대 누락 점검표 현황</h3>
+          <table style="width:100%;border-collapse:collapse;">
+            <thead><tr style="background:#f1f5f9;"><th style="border:1px solid #cbd5e1;padding:4px;">ID</th><th style="border:1px solid #cbd5e1;padding:4px;">점검 항목</th><th style="border:1px solid #cbd5e1;padding:4px;">상태</th><th style="border:1px solid #cbd5e1;padding:4px;">메모</th></tr></thead>
+            <tbody>${state.checklist.map(c => `<tr><td style="border:1px solid #cbd5e1;padding:4px;">${escF_(c.Check_ID)}</td><td style="border:1px solid #cbd5e1;padding:4px;">${escF_(c.Issue_Title)}</td><td style="border:1px solid #cbd5e1;padding:4px;font-weight:700;">${escF_(c.Status)}</td><td style="border:1px solid #cbd5e1;padding:4px;">${escF_(c.Owner_Memo || '-')}</td></tr>`).join('')}</tbody>
+          </table>
+        </div>` : '';
+
       return `
         <div style="border-bottom:2px solid #0f172a;padding-bottom:8px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:flex-end;">
           <div>
             <h1 style="font-size:18px;font-weight:800;margin:0;color:#0f172a;">2,000L 위스키 증류소 유틸리티 적정성 및 공정 검증 보고서</h1>
-            <p style="font-size:11px;color:#475569;margin:3px 0 0;">종합 판정: <strong>${s.overallVerdict}</strong> · 시뮬레이션 기간 ${s.simDays}일 (${state.params.mash_days})</p>
+            <p style="font-size:11px;color:#475569;margin:3px 0 0;">종합 판정: <strong>${s.overallVerdict}</strong> · 기간 ${s.simDays}일 (${mashDaysKo}) · 기준: ${escF_(srcLabel)}</p>
           </div>
           <div style="font-size:10px;color:#64748b;text-align:right;">생성일시: ${nowStr}<br/>Digital Twin v2.2</div>
         </div>
 
-        <h3 style="font-size:13px;font-weight:700;margin:10px 0 4px;">1. 운영 조건 및 1차 당화 63℃ 열수지·동기화 판정</h3>
+        <h3 style="font-size:13px;font-weight:700;margin:10px 0 4px;">1. 운영 조건 및 1차 당화 열수지·동기화 판정</h3>
         <table style="width:100%;border-collapse:collapse;margin-bottom:12px;">
-          <tr><th style="border:1px solid #cbd5e1;padding:5px;background:#f1f5f9;">당화 요일 / 근무</th><td style="border:1px solid #cbd5e1;padding:5px;">${state.params.mash_days} (토·일 휴무 순연) / ${state.params.work_start}~${state.params.work_end} (작업자 ${state.params.worker_count} + 관리자 ${state.params.manager_count})</td>
-              <th style="border:1px solid #cbd5e1;padding:5px;background:#f1f5f9;">배치당 맥아 / 맥아박</th><td style="border:1px solid #cbd5e1;padding:5px;">${s.maltKg} kg / 습윤 ${s.wetLeesKg} kg (카트 ${s.leesTrips}회 왕복, ${s.leesTotalMin}분)</td></tr>
-          <tr><th style="border:1px solid #cbd5e1;padding:5px;background:#f1f5f9;">분쇄-온수 동기화</th><td style="border:1px solid #cbd5e1;padding:5px;">분쇄 ${s.millingMin}분 동안 온수 최대 ${s.maxSyncWaterL}L → <strong>${s.preFillWaterL > 0 ? `선주수 ${s.preFillWaterL}L(${s.preFillMin}분) 필요` : '동시 투입 가능'}</strong></td>
-              <th style="border:1px solid #cbd5e1;padding:5px;background:#f1f5f9;">1차 ${s.mash1TargetC}℃ 스트라이크</th><td style="border:1px solid #cbd5e1;padding:5px;">온수조 필요 온도 <strong>${s.strikeTempC}℃</strong> (판정: ${s.mash63Verdict})</td></tr>
+          <tr><th style="border:1px solid #cbd5e1;padding:5px;background:#f1f5f9;">당화 요일 / 근무</th><td style="border:1px solid #cbd5e1;padding:5px;">${mashDaysKo} (주말 순연) / ${state.params.work_start}~${state.params.work_end} (작업자 ${state.params.worker_count}+관리자 ${state.params.manager_count})</td>
+              <th style="border:1px solid #cbd5e1;padding:5px;background:#f1f5f9;">배치당 맥아 / 맥아박</th><td style="border:1px solid #cbd5e1;padding:5px;">${s.maltKg} kg / 습윤 ${s.wetLeesKg} kg (${s.leesTrips}회 왕복·${s.leesTotalMin}분)</td></tr>
+          <tr><th style="border:1px solid #cbd5e1;padding:5px;background:#f1f5f9;">분쇄-온수 동기화</th><td style="border:1px solid #cbd5e1;padding:5px;">분쇄 ${s.millingMin}분+배출버퍼 ${s.convPurgeMin}분=<strong>${s.feedTotalMin}분</strong> (1차 ${s.mash1WaterL}L 중 동시 ${s.maxSyncWaterL}L → <strong>${s.preFillWaterL > 0 ? `선주수 ${s.preFillWaterL}L·${s.preFillMin}분` : '동시 투입'}</strong>)</td>
+              <th style="border:1px solid #cbd5e1;padding:5px;background:#f1f5f9;">1차 ${s.mash1TargetC}℃ 스트라이크</th><td style="border:1px solid #cbd5e1;padding:5px;">필요 수온 <strong>${s.strikeTempC}℃</strong> · ${mash63Reason}</td></tr>
+          <tr><th style="border:1px solid #cbd5e1;padding:5px;background:#f1f5f9;">온수조 운전 모드</th><td style="border:1px solid #cbd5e1;padding:5px;" colspan="3">${hwtFillMode === 'split' ? '분리 급수·가열' : '일괄 4,000L'} / ${hwtStartMode === 'work' ? '09시 작업시작(정시 예열)' : '09시 당화착수(사전 예열)'} · 온수조 자켓 ${s.hwtSteamBar} bar (${s.hwtSteamKgh} kg/h)</td></tr>
         </table>
 
-        <h3 style="font-size:13px;font-weight:700;margin:10px 0 4px;">2. 4대 유틸리티 적정성 판정표 (${s.simDays}일 최악 피크일: Day ${s.worstPeakDayIdx + 1})</h3>
-        <table style="width:100%;border-collapse:collapse;margin-bottom:12px;">
+        <h3 style="font-size:13px;font-weight:700;margin:10px 0 4px;">2. 4대 유틸리티 적정성 판정표 (최악 피크일: Day ${worstDay.dayNum})</h3>
+        <table style="width:100%;border-collapse:collapse;margin-bottom:4px;">
           <thead><tr style="background:#f1f5f9;">
             <th style="border:1px solid #cbd5e1;padding:5px;">유틸리티</th><th style="border:1px solid #cbd5e1;padding:5px;">보유/교체 가용 스펙</th>
-            <th style="border:1px solid #cbd5e1;padding:5px;">최악 피크 부하</th><th style="border:1px solid #cbd5e1;padding:5px;">부하율</th><th style="border:1px solid #cbd5e1;padding:5px;">판정</th>
+            <th style="border:1px solid #cbd5e1;padding:5px;">최악 피크 (시각)</th><th style="border:1px solid #cbd5e1;padding:5px;">부하율</th><th style="border:1px solid #cbd5e1;padding:5px;">판정</th>
           </tr></thead>
           <tbody>
-            <tr><td style="border:1px solid #cbd5e1;padding:5px;">스팀 보일러 (1.5T×3)</td><td style="border:1px solid #cbd5e1;padding:5px;">여유 ${s.boilerAvailKgh} kg/h (50A ${s.supplyBar}bar 한계 ${s.pipe50ALimitKgh} kg/h)</td><td style="border:1px solid #cbd5e1;padding:5px;">${s.globalSteamPeak} kg/h</td><td style="border:1px solid #cbd5e1;padding:5px;">보일러 ${s.boilerRatio}% / 배관 ${s.pipeRatio}%</td><td style="border:1px solid #cbd5e1;padding:5px;font-weight:700;">${s.steamVerdict}</td></tr>
-            <tr><td style="border:1px solid #cbd5e1;padding:5px;">기존 칠러 (30HP)</td><td style="border:1px solid #cbd5e1;padding:5px;">가용 ${s.chillerAvailRt} RT (타라인 ${state.utility.chiller_existing_load_pct}% 제외)</td><td style="border:1px solid #cbd5e1;padding:5px;">${s.globalChillerPeak} RT</td><td style="border:1px solid #cbd5e1;padding:5px;">${s.chillerRatio}%</td><td style="border:1px solid #cbd5e1;padding:5px;font-weight:700;">${s.chillerVerdict}</td></tr>
-            <tr><td style="border:1px solid #cbd5e1;padding:5px;">교체 쿨링타워 (CU-100RT)</td><td style="border:1px solid #cbd5e1;padding:5px;">가용 ${s.ctAvailRt} RT (하절기 ${state.utility.ct_supply_temp_c}℃ 보정)</td><td style="border:1px solid #cbd5e1;padding:5px;">${s.globalCtPeak} RT</td><td style="border:1px solid #cbd5e1;padding:5px;">${s.ctRatio}%</td><td style="border:1px solid #cbd5e1;padding:5px;font-weight:700;">${s.ctVerdict}</td></tr>
-            <tr><td style="border:1px solid #cbd5e1;padding:5px;">지하수 2단 열교환기</td><td style="border:1px solid #cbd5e1;padding:5px;">지하수 ${state.utility.gw_temp_c}℃ / ${state.utility.gw_flow_lpm} L/min</td><td style="border:1px solid #cbd5e1;padding:5px;">출구 ${s.achievableWortC}℃ (목표 ${s.wortTargetC}℃)</td><td style="border:1px solid #cbd5e1;padding:5px;">백업 +${s.wortBackupChillerRt} RT</td><td style="border:1px solid #cbd5e1;padding:5px;font-weight:700;">${s.pheVerdict}</td></tr>
+            <tr><td style="border:1px solid #cbd5e1;padding:5px;">스팀 보일러 (1.5T×3)</td><td style="border:1px solid #cbd5e1;padding:5px;">여유 ${s.boilerAvailKgh} kg/h (50A ${s.supplyBar}bar 한계 ${s.pipe50ALimitKgh} kg/h)</td><td style="border:1px solid #cbd5e1;padding:5px;">${s.globalSteamPeak} kg/h (${fmtHHMM(stmPk.m)})</td><td style="border:1px solid #cbd5e1;padding:5px;">보일러 ${s.boilerRatio}% / 배관 ${s.pipeRatio}%</td><td style="border:1px solid #cbd5e1;padding:5px;font-weight:700;">${s.steamVerdict}</td></tr>
+            <tr><td style="border:1px solid #cbd5e1;padding:5px;">기존 칠러 (30HP)</td><td style="border:1px solid #cbd5e1;padding:5px;">가용 ${s.chillerAvailRt} RT (타라인 ${state.utility.chiller_existing_load_pct}% 제외)</td><td style="border:1px solid #cbd5e1;padding:5px;">${s.globalChillerPeak.toFixed(1)} RT (${fmtHHMM(chlPk.m)})</td><td style="border:1px solid #cbd5e1;padding:5px;">${s.chillerRatio}%</td><td style="border:1px solid #cbd5e1;padding:5px;font-weight:700;">${s.chillerVerdict}</td></tr>
+            <tr><td style="border:1px solid #cbd5e1;padding:5px;">교체 쿨링타워 (CU-100RT)</td><td style="border:1px solid #cbd5e1;padding:5px;">가용 ${s.ctAvailRt} RT (하절기 ${state.utility.ct_supply_temp_c}℃ 보정)</td><td style="border:1px solid #cbd5e1;padding:5px;">${s.globalCtPeak.toFixed(1)} RT (${fmtHHMM(ctPk.m)})</td><td style="border:1px solid #cbd5e1;padding:5px;">${s.ctRatio}%</td><td style="border:1px solid #cbd5e1;padding:5px;font-weight:700;">${s.ctVerdict}</td></tr>
+            <tr><td style="border:1px solid #cbd5e1;padding:5px;">지하수 2단 열교환기</td><td style="border:1px solid #cbd5e1;padding:5px;">지하수 ${state.utility.gw_temp_c}℃ / ${state.utility.gw_flow_lpm} L/min</td><td style="border:1px solid #cbd5e1;padding:5px;">출구 ${s.achievableWortC}℃ (목표 ${s.wortTargetC}℃)</td><td style="border:1px solid #cbd5e1;padding:5px;">${s.wortBackupChillerRt > 0 ? `백업 +${s.wortBackupChillerRt} RT` : '백업 불필요 (0 RT)'}</td><td style="border:1px solid #cbd5e1;padding:5px;font-weight:700;">${s.pheVerdict}</td></tr>
           </tbody>
         </table>
+        <p style="font-size:9px;color:#64748b;margin:0 0 12px;">※ 판정 기준: 부하율 &gt;80% 주의, &gt;100% 용량부족 (단, 1차 당화 판정은 선주수 필요 여부 기준)</p>
 
         <h3 style="font-size:13px;font-weight:700;margin:10px 0 4px;">3. ${s.simDays}일 누적 운영 요약</h3>
-        <p style="margin:0 0 10px;">총 당화 <strong>${s.totalMashBatches}회</strong> · 1차 증류 <strong>${s.totalWashBatches}회</strong> · 2차 증류 <strong>${s.totalSpiritBatches}회</strong> · 탱크 막힘 <strong>${s.blockedDaysCount}일</strong> · 주말 냉각 홀딩 <strong>${s.weekendHoldEvents}건</strong> · 최대 연장근무 <strong>+${s.maxOvertimeVal}분 (Day ${s.maxOvertimeDayIdx + 1})</strong></p>
+        <table style="width:100%;border-collapse:collapse;margin-bottom:12px;">
+          <tr>
+            <th style="border:1px solid #cbd5e1;padding:5px;background:#f1f5f9;">당화 / 1차 / 2차</th><td style="border:1px solid #cbd5e1;padding:5px;"><strong>${s.totalMashBatches}회 / ${s.totalWashBatches}회 / ${s.totalSpiritBatches}회</strong> (말일 로우와인 잔여 ${lastDay.lowWinesEnd}배치)</td>
+            <th style="border:1px solid #cbd5e1;padding:5px;background:#f1f5f9;">누적 맥아 / 습윤 맥아박</th><td style="border:1px solid #cbd5e1;padding:5px;">${(totalMaltKg / 1000).toFixed(1)}톤 / ${(totalWetLeesKg / 1000).toFixed(1)}톤 (사일로 보충 ${siloRefillDays.length}회)</td>
+          </tr>
+          <tr>
+            <th style="border:1px solid #cbd5e1;padding:5px;background:#f1f5f9;">탱크 막힘 / 주말 홀딩</th><td style="border:1px solid #cbd5e1;padding:5px;">${s.blockedDaysCount}일 / ${s.weekendHoldEvents}건</td>
+            <th style="border:1px solid #cbd5e1;padding:5px;background:#f1f5f9;">최대 연장근무</th><td style="border:1px solid #cbd5e1;padding:5px;"><strong>${maxOtLabel}</strong></td>
+          </tr>
+        </table>
 
-        <h3 style="font-size:13px;font-weight:700;margin:10px 0 4px;">4. 견적·설치 9대 누락 점검표 현황</h3>
-        <table style="width:100%;border-collapse:collapse;">
-          <thead><tr style="background:#f1f5f9;"><th style="border:1px solid #cbd5e1;padding:4px;">ID</th><th style="border:1px solid #cbd5e1;padding:4px;">점검 항목</th><th style="border:1px solid #cbd5e1;padding:4px;">상태</th><th style="border:1px solid #cbd5e1;padding:4px;">메모</th></tr></thead>
+        <h3 style="font-size:13px;font-weight:700;margin:10px 0 4px;">4. 병목·주의 구간 자동 진단 (시뮬레이션 결과 기반)</h3>
+        <table style="width:100%;border-collapse:collapse;margin-bottom:12px;">
+          <thead><tr style="background:#f1f5f9;"><th style="border:1px solid #cbd5e1;padding:4px;width:58px;">등급</th><th style="border:1px solid #cbd5e1;padding:4px;width:140px;">구간 / 항목</th><th style="border:1px solid #cbd5e1;padding:4px;">검출 내용</th><th style="border:1px solid #cbd5e1;padding:4px;width:185px;">권고 조치</th></tr></thead>
           <tbody>
-            ${state.checklist.map(c => `<tr><td style="border:1px solid #cbd5e1;padding:4px;">${c.Check_ID}</td><td style="border:1px solid #cbd5e1;padding:4px;">${c.Issue_Title}</td><td style="border:1px solid #cbd5e1;padding:4px;font-weight:700;">${c.Status}</td><td style="border:1px solid #cbd5e1;padding:4px;">${c.Owner_Memo || '-'}</td></tr>`).join('')}
+            ${findings.length ? findings.map(f => `<tr><td style="border:1px solid #cbd5e1;padding:4px;">${sevBadge(f.sev)}</td><td style="border:1px solid #cbd5e1;padding:4px;font-weight:600;">${escF_(f.node)}</td><td style="border:1px solid #cbd5e1;padding:4px;">${escF_(f.detail)}</td><td style="border:1px solid #cbd5e1;padding:4px;">${escF_(f.action)}</td></tr>`).join('')
+              : `<tr><td colspan="4" style="border:1px solid #cbd5e1;padding:8px;text-align:center;color:#047857;">검출된 병목·임계 근접 구간이 없습니다.</td></tr>`}
           </tbody>
         </table>
+
+        <h3 style="font-size:13px;font-weight:700;margin:10px 0 4px;">5. 추정 계수(⚠️ 임의·추정 ${estRows.length}건) 및 시뮬레이션 외 변동 조건</h3>
+        ${estChips}
+        <ul style="font-size:10px;color:#334155;margin:0;padding-left:16px;line-height:1.5;">
+          <li><strong>하절기 수온·외기:</strong> 지하수가 현재값(${state.utility.gw_temp_c}℃)보다 1~2℃ 오르면 출구 20℃ 초과로 칠러 백업 부하가 추가될 수 있습니다.</li>
+          <li><strong>CIP·세척 동시 부하:</strong> 200L CIP 가열 스팀/온수 소모와 증류기 50A→40A 감압(PRV) 압력강하는 시뮬레이션 피크에서 보수 마진으로 별도 확인이 필요합니다.</li>
+          <li><strong>증산 시 재검증:</strong> 현재 주 ${mashDaysKo.split('·').length}회(${mashDaysKo}) 기준 결과이므로 주 3~4회 확대 시 발효조·사일로·맥아박 반출 주기를 다시 돌려서 확인해야 합니다.</li>
+        </ul>
+        ${chkHtml}
       `;
     }
 
     // =========================================================================
     // 8. EQUIPMENT SELECTION & INSPECTOR
     // =========================================================================
-    function selectEquipment(id, moveCam = false) {
+      function selectEquipment(id, moveCam = false, switchTab = true) {
       state.selectedEquipId = id;
       eqMap.forEach((o, k) => o.labelDiv.classList.toggle('selected', k === id));
 
-      document.querySelectorAll('.stab-btn').forEach(x => x.classList.toggle('active', x.dataset.stab === 'spec'));
-      document.querySelectorAll('.stab-pane').forEach(p => p.classList.toggle('hidden', p.id !== 'stab-spec'));
+      if (switchTab) {
+        document.querySelectorAll('.stab-btn').forEach(x => x.classList.toggle('active', x.dataset.stab === 'spec'));
+        document.querySelectorAll('.stab-pane').forEach(p => p.classList.toggle('hidden', p.id !== 'stab-spec'));
+      }
 
       const eqObj = eqMap.get(id);
       if (selectionRing && eqObj) {
@@ -3600,18 +3815,36 @@ function applyHwtStartMode(mode) {
         setTimeout(() => window.dispatchEvent(new Event('resize')), 240);
       };
 
+     const btnExpandBottom = document.getElementById('btn-expand-bottom');
       btnToggleBottom.addEventListener('click', () => {
         const collapsed = appShell.classList.toggle('bottom-collapsed');
-        btnToggleBottom.textContent = collapsed ? '▲ 캘린더 펼치기' : '▼ 캘린더 접기';
+        if (collapsed) {
+          appShell.classList.remove('bottom-expanded');
+          if (btnExpandBottom) {
+            btnExpandBottom.textContent = '⇕ 확대';
+            btnExpandBottom.classList.remove('active');
+          }
+        }
+        btnToggleBottom.textContent = collapsed ? '▲ 펼치기' : '▼ 접기';
         syncResize();
       });
       document.querySelectorAll('.btab-btn').forEach(b => b.addEventListener('click', () => {
         if (appShell.classList.contains('bottom-collapsed')) {
           appShell.classList.remove('bottom-collapsed');
-          btnToggleBottom.textContent = '▼ 캘린더 접기';
+          btnToggleBottom.textContent = '▼ 접기';
           syncResize();
         }
       }));
+      if (btnExpandBottom) {
+        btnExpandBottom.addEventListener('click', () => {
+          appShell.classList.remove('bottom-collapsed');
+          btnToggleBottom.textContent = '▼ 접기';
+          const expanded = appShell.classList.toggle('bottom-expanded');
+          btnExpandBottom.textContent = expanded ? '⇕ 기본' : '⇕ 확대';
+          btnExpandBottom.classList.toggle('active', expanded);
+          syncResize();
+        });
+      }
 
       const btnFull3D = document.getElementById('btn-3d-fullscreen');
       const setFull3D = (on) => {
@@ -3690,6 +3923,7 @@ function applyHwtStartMode(mode) {
       }));
 
       document.getElementById('spec-search').addEventListener('input', e => renderSpecList(e.target.value));
+      document.getElementById('btn-open-formulas-inline')?.addEventListener('click', openFormulaModal);
 
       // Save Config Buttons
       const saveAllConfig = () => postToSheet({ action: 'save_all_config', params: state.params, utility: state.utility }, '공정 및 유틸리티 설정을 시트에 저장했습니다.');
@@ -3717,12 +3951,16 @@ function applyHwtStartMode(mode) {
 
       // Printable Report Modal
       const rModal = document.getElementById('report-modal');
-      document.getElementById('btn-open-report').addEventListener('click', () => {
+      const renderReport = () => {
         const html = buildReportHTML();
         document.getElementById('report-preview-body').innerHTML = html;
         document.getElementById('print-report-root').innerHTML = html;
+      };
+      document.getElementById('btn-open-report').addEventListener('click', () => {
+        renderReport();
         rModal.classList.remove('hidden');
       });
+      document.getElementById('chk-report-include-checklist')?.addEventListener('change', renderReport);
       document.getElementById('btn-close-report').addEventListener('click', () => rModal.classList.add('hidden'));
       document.getElementById('btn-print-report').addEventListener('click', () => window.print());
       document.getElementById('btn-save-report-log').addEventListener('click', async () => {
@@ -3830,16 +4068,9 @@ function applyHwtStartMode(mode) {
         .replace(/"/g, '&quot;');
     }
 
-    function refreshAllAfterFormula_() {
-      if (typeof runSimulation === 'function') {
-        const simRes = runSimulation();
-        if (simRes && simRes.days) state.sim = simRes;
-      }
-      if (typeof renderCalendar === 'function') renderCalendar();
-      if (typeof renderGantt === 'function') renderGantt();
-      if (typeof renderUtilityChart === 'function') renderUtilityChart();
-      if (typeof renderUtilityVerdictCards === 'function') renderUtilityVerdictCards();
-      if (typeof renderTelemetryPanel === 'function') renderTelemetryPanel();
+function refreshAllAfterFormula_() {
+      if (typeof renderSidebarInputs === 'function') renderSidebarInputs();
+      if (typeof runSimulation === 'function') runSimulation();
       if (typeof update3DFrame === 'function') update3DFrame(0);
     }
 
@@ -3850,25 +4081,20 @@ function applyHwtStartMode(mode) {
       formulaState.updatedAt = payload.updatedAt || '';
       formulaState.draft = {};
 
-      // 원본 탭 항목(Process_Params / Utility_Spec)을 메모리 state에도 즉시 동기화
       payload.rows.forEach(r => {
         if (!r || !r.key || r.owner === '계산결과') return;
         const raw = r.value;
         const num = Number(raw);
         const val = (raw !== '' && raw !== null && raw !== undefined && Number.isFinite(num)) ? num : raw;
         if (r.owner === 'Process_Params' && val !== '') {
-          if (state.params) state.params[r.key] = val;
-          if (Array.isArray(state.paramsList)) {
-            const it = state.paramsList.find(x => x && (x.key === r.key || x.param_key === r.key));
-            if (it && 'value' in it) it.value = val;
-          }
+          state.params[r.key] = val;
+          const it = state.paramsList.find(x => x && x.Param_Key === r.key);
+          if (it) it.Value = val;
         }
         if (r.owner === 'Utility_Spec' && val !== '') {
-          if (state.utility) state.utility[r.key] = val;
-          if (Array.isArray(state.utilityList)) {
-            const it = state.utilityList.find(x => x && (x.key === r.key || x.util_key === r.key));
-            if (it && 'value' in it) it.value = val;
-          }
+          state.utility[r.key] = val;
+          const it = state.utilityList.find(x => x && x.Util_Key === r.key);
+          if (it) it.Value = val;
         }
         formulaState.constants[r.key] = val;
       });
@@ -3934,7 +4160,9 @@ function applyHwtStartMode(mode) {
       const solidD  = Math.max(0.1, valOf('malt_solid_density', 1.5));
       const leesRat = valOf('wet_lees_ratio', 1.25);
 
+      const convPurge = Math.max(0, Math.round(valOf('conv_purge_min', 3)));
       const millMin   = Math.round((malt / millKgh) * 60);
+      const feedTotM  = millMin + convPurge;
       const prefillL  = Math.max(0, w1 - millMin * pumpLpm);
       const prefillM  = Math.ceil(prefillL / pumpLpm);
       const mash1Vol  = Math.round(w1 + malt * disp);
@@ -3964,6 +4192,7 @@ function applyHwtStartMode(mode) {
         calc_preheat_d1_batch: heatMin(w1 + w2 + w3, tGw, strike),
         calc_preheat_weak: heatMin(w1, tWeak0, strike),
         calc_milling_min: millMin,
+        calc_feed_total_min: feedTotM,
         calc_prefill_l: prefillL,
         calc_prefill_min: prefillM,
         calc_mash1_vol_l: mash1Vol,
@@ -4088,7 +4317,7 @@ function applyHwtStartMode(mode) {
       }
       overlay.style.display = 'flex';
       if (!FORMULA_API_URL) {
-        FORMULA_API_URL = (document.getElementById('modal-gas-url')?.value || '').trim();
+        FORMULA_API_URL = (state.gasUrl || document.getElementById('modal-gas-url')?.value || '').trim();
       }
       if (formulaState.rows.length === 0 && FORMULA_API_URL) {
         fetchFormulasFromSheet_();
