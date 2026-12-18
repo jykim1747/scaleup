@@ -2966,7 +2966,9 @@ if (id === 'SILO_2T') {
         const o = eqMap.get(tid);
         if (!o || !o.liquidMesh) return;
         const tl = computeLiveTelemetry(tid, day, m);
-        o.liquidMesh.scale.y = Math.max(0.015, tl.pct / 100);
+        const fillRatio = tl.pct / 100;
+        o.liquidMesh.visible = fillRatio > 0.001; // 0%면 아예 숨김
+        o.liquidMesh.scale.y = Math.max(0.001, fillRatio);
         if (tid === 'HWT_4T' && pt) {
           const hotRatio = Math.max(0, Math.min(1, (pt.hwtTemp - 40) / 50));
           o.liquidMesh.material.color.setRGB(0.96, 0.55 - hotRatio * 0.32, 0.12);
