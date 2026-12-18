@@ -1827,19 +1827,113 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         registerEquip('MILL_1', g, '맥아 분쇄기');
       }
 
-      // MASH_1
+      // MASH_1 (사진 실물 형상 반영: 사각 해치·슈트·2단 호퍼·하부 모터·게이지·로컬 박스)
       {
         const g = new THREE.Group();
-        addLegs(g, 0.93, 0.6);
-        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.93, 0.93, 1.75, 32), MAT.sts);
-        body.position.y = 1.475; g.add(body);
-        const liq = createLiquidCylinder(0.85, 1.62, 0.64, MAT.wort);
+
+        // 1) 4개 원형 다리 + 바닥 패드 + 하단 가로 보강 프레임
+        const legH = 1.05;
+        const legR = 0.72;
+        const legCoords = [
+          [-legR * 0.75, -legR * 0.75],
+          [ legR * 0.75, -legR * 0.75],
+          [-legR * 0.75,  legR * 0.75],
+          [ legR * 0.75,  legR * 0.75]
+        ];
+        legCoords.forEach(([lx, lz]) => {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, legH, 12), MAT.sts);
+          leg.position.set(lx, legH / 2, lz);
+          g.add(leg);
+          const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.1, 0.04, 12), MAT.stsDark);
+          pad.position.set(lx, 0.02, lz);
+          g.add(pad);
+        });
+        const barLen = legR * 1.5;
+        [-legR * 0.75, legR * 0.75].forEach(z => {
+          const b = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, barLen, 10), MAT.sts);
+          b.rotation.z = Math.PI / 2; b.position.set(0, 0.28, z); g.add(b);
+        });
+        [-legR * 0.75, legR * 0.75].forEach(x => {
+          const b = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, barLen, 10), MAT.sts);
+          b.rotation.x = Math.PI / 2; b.position.set(x, 0.28, 0); g.add(b);
+        });
+
+        // 2) 하부 중앙 교반기 모터 (사진의 파란 감속기)
+        mashAgitator = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.28, 0.26), MAT.blue);
+        mashAgitator.position.set(0, 0.72, 0);
+        g.add(mashAgitator);
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.32, 10), MAT.stsDark);
+        shaft.position.set(0, 0.9, 0);
+        g.add(shaft);
+
+        // 3) 본체 드럼 + 내부 액체 (투시 모드 호환) + 상단 평판 커버
+        const bodyH = 1.42;
+        const bodyR = 0.93;
+        const bodyY = legH + bodyH / 2;
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(bodyR, bodyR, bodyH, 32), MAT.sts);
+        body.position.y = bodyY;
+        g.add(body);
+        const liq = createLiquidCylinder(0.85, bodyH - 0.14, legH + 0.05, MAT.wort);
         g.add(liq);
-        const dome = new THREE.Mesh(new THREE.ConeGeometry(0.93, 0.3, 32), MAT.sts);
-        dome.position.y = 2.5; g.add(dome);
-        mashAgitator = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.4, 0.32), MAT.blue);
-        mashAgitator.position.y = 2.85; g.add(mashAgitator);
+        const topLid = new THREE.Mesh(new THREE.CylinderGeometry(bodyR, bodyR, 0.06, 32), MAT.sts);
+        topLid.position.y = legH + bodyH + 0.02;
+        g.add(topLid);
+
+        // 4) 정면 사각 해치 도어 + 맥아박 배출 슈트 (카트 방향: +X 쪽을 정면으로 배치)
+        const hatchGroup = new THREE.Group();
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.50, 0.62), MAT.sts);
+        frame.position.set(bodyR - 0.02, legH + 0.52, 0);
+        hatchGroup.add(frame);
+        const door = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.40, 0.52), MAT.stsDark);
+        door.position.set(bodyR + 0.06, legH + 0.52, 0);
+        hatchGroup.add(door);
+        const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.015, 8, 16), MAT.sts);
+        wheel.rotation.y = Math.PI / 2;
+        wheel.position.set(bodyR + 0.11, legH + 0.52, 0);
+        hatchGroup.add(wheel);
+        // 아래로 뻗은 경사 배출 슈트
+        const chute = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.04, 0.48), MAT.stsDark);
+        chute.position.set(bodyR + 0.24, legH + 0.16, 0);
+        chute.rotation.z = -0.58;
+        hatchGroup.add(chute);
+        g.add(hatchGroup);
+
+        // 5) 측면 원형 온도계 게이지
+        const gaugeRim = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.05, 20), MAT.stsDark);
+        gaugeRim.rotation.x = Math.PI / 2;
+        gaugeRim.position.set(0.32, legH + 0.58, bodyR - 0.01);
+        g.add(gaugeRim);
+        const gaugeFace = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.055, 20), new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
+        gaugeFace.rotation.x = Math.PI / 2;
+        gaugeFace.position.set(0.32, legH + 0.58, bodyR + 0.005);
+        g.add(gaugeFace);
+
+        // 6) 상부 2단 원뿔형 그리스트 호퍼 & 수화기(Hydrator)
+        const hydrator = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.09, 0.34, 20), MAT.sts);
+        hydrator.position.set(0.18, legH + bodyH + 0.22, -0.35);
+        g.add(hydrator);
+        const hopperCone = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.14, 0.38, 24), MAT.sts);
+        hopperCone.position.set(0.18, legH + bodyH + 0.58, -0.35);
+        g.add(hopperCone);
+        const hopperTop = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.26, 24), MAT.sts);
+        hopperTop.position.set(0.18, legH + bodyH + 0.90, -0.35);
+        g.add(hopperTop);
+
+        // 7) 상부 수직 배관 (급수/온수 인입 라인)
+        const pipeVert = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, bodyH + 0.65, 10), MAT.sts);
+        pipeVert.position.set(0.62, legH + (bodyH + 0.65) / 2 - 0.15, 0.55);
+        g.add(pipeVert);
+
+        // 8) 바닥 소형 로컬 조작반 (스테인리스 박스)
+        const ctrlBox = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.44, 0.22), MAT.stsDark);
+        ctrlBox.position.set(1.22, 0.22, 0.72);
+        g.add(ctrlBox);
+        const ctrlScreen = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.09, 0.12), new THREE.MeshBasicMaterial({ color: 0x0ea5e9 }));
+        ctrlScreen.position.set(1.38, 0.34, 0.72);
+        g.add(ctrlScreen);
+
         g.position.set(-9.9, 0, -1.2);
+        g.rotation.y = Math.PI / 2; // ← 이 줄 추가 (90도 회전)
         registerEquip('MASH_1', g, '2000L 당화조', {
           liquidMesh: liq,
           shellMeshes: [{ mesh: body, solidMat: MAT.sts, xrayMat: MAT.stsXray }]
