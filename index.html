@@ -865,7 +865,6 @@
       const convPurgeMin = Math.max(0, Math.round(getF('conv_purge_min', 3)));
       const feedTotalMin = millingMin + convPurgeMin;
       const maxSyncWaterL = Math.round(pumpLpm * millingMin); // 선주수는 순수 분쇄 24분 기준 유지
-      const maxSyncWaterL = Math.round(pumpLpm * millingMin);
       const preFillWaterL = Math.max(0, mash1WaterL - maxSyncWaterL);
       const preFillMin = Math.ceil(preFillWaterL / pumpLpm);
       const maltTempC = Number(u.ambient_malt_temp_c) || 20;
