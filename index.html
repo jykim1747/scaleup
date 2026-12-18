@@ -2295,7 +2295,7 @@ if (id === 'SILO_2T') {
         res.details.push(
           ['자동 계량 설정', `${s.maltKg} kg / 배치`],
           ['금일 재고 흐름', flowDesc],
-          ['보충 조건', \잔량 ${getF('silo_refill_thresh_kg', 400)}kg 이하 시 ${getF('silo_tonbag_kg', 1000)}kg 보충`],`
+          ['보충 조건', `잔량 ${getF('silo_refill_thresh_kg', 400)}kg 이하 시 ${getF('silo_tonbag_kg', 1000)}kg 보충`],
           ['맥아 온도', `${state.utility.ambient_malt_temp_c} ℃`]
         );
     } else if (id === 'MASH_1') {
