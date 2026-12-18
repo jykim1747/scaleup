@@ -1581,10 +1581,11 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
 
     function addFlowPipe(points, colorHex, radius, flowKey, beadCount = 6) {
       const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
-      const pipe = new THREE.Mesh(
+     const pipe = new THREE.Mesh(
         new THREE.TubeGeometry(curve, 24, radius, 10, false),
         new THREE.MeshStandardMaterial({ color: colorHex, metalness: 0.55, roughness: 0.35 })
       );
+      pipe.visible = false; // 평소엔 숨김
       scene.add(pipe);
       const bGeo = new THREE.SphereGeometry(radius * 1.5, 8, 8);
       const bMat = new THREE.MeshBasicMaterial({ color: colorHex });
@@ -1592,7 +1593,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         const mesh = new THREE.Mesh(bGeo, bMat);
         mesh.visible = false;
         scene.add(mesh);
-        flowBeads.push({ mesh, curve, t: i / beadCount, speed: 0.45, key: flowKey });
+        flowBeads.push({ mesh, pipe, curve, t: i / beadCount, speed: 0.45, key: flowKey });
       }
       return curve;
     }
@@ -2921,6 +2922,7 @@ if (id === 'SILO_2T') {
       flowBeads.forEach(b => {
         const on = !!activeFlows[b.key];
         b.mesh.visible = on;
+        if (b.pipe) b.pipe.visible = on; // 이송할 때만 배관도 표시
         if (on) {
           b.t = (b.t + dt * b.speed) % 1;
           b.mesh.position.copy(b.curve.getPointAt(b.t));
