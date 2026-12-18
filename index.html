@@ -603,7 +603,7 @@
       { ID:'CONV_2', Zone:'원료/분쇄', Name:'Flexible Screw Conveyor 2', Status:'신규', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:1000, Rate_Unit:'kg/h', Power_kW:2.2, Dim_mm:'Ø89', Material:'SUS304', Notes:'분쇄기 → 당화조 호퍼 이송' },
       { ID:'DUST_1', Zone:'좌측외부', Name:'Dual-arm Dust Collector', Status:'신규(외부)', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:20, Rate_Unit:'㎡(여과)', Power_kW:1.5, Dim_mm:'650×950×1500', Material:'Polyester', Notes:'모델 DB3000-2, 당화조 왼편 외부 배치 + 벽체 관통 흡입 덕트' },
       { ID:'CT_NEW_150', Zone:'좌측외부', Name:'신규 교체 쿨링타워 (CU-100RT)', Status:'신규교체', Work_Vol_L:6000, Total_Vol_L:6000, Capacity_Rate:100, Rate_Unit:'RT', Power_kW:0, Dim_mm:'스키드 4.5×2.2m', Material:'FRP/STS', Notes:'당화조 왼편 외부 배치, 6T 수조 + DP125-114 펌프 → 증류실 1단 콘덴서 배관' },
-      { ID:'MASH_1', Zone:'당화/발효실', Name:'Mash Lauter Tun', Status:'신규', Work_Vol_L:2000, Total_Vol_L:2800, Capacity_Rate:400, Rate_Unit:'kg/batch', Power_kW:2.2, Dim_mm:'Ø1860×H3050', Material:'SUS304 (3/2mm)', Notes:'스팀 자켓(보온 80mm), 1차 63℃·2차·3차 당화, 역회전 측면 맥아박 배출' },
+      { ID:'MASH_1', Zone:'당화/발효실', Name:'Mash Lauter Tun', Status:'신규', Work_Vol_L:2000, Total_Vol_L:2800, Capacity_Rate:400, Rate_Unit:'kg/batch', Power_kW:2.2, Dim_mm:'Ø1860×H3050', Material:'SUS304 (3/2mm)', Notes:'스팀 자켓(보온 80mm), 1차·2차·3차 당화(설정온도 기준), 역회전 측면 맥아박 배출' },
       { ID:'SURGE_1', Zone:'당화/발효실', Name:'Weak Wort / Surge Tank', Status:'신규', Work_Vol_L:2000, Total_Vol_L:2800, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'Ø1500×H2530', Material:'SUS304 (3mm)', Notes:'단층(무보온·무자켓) — 3차 약맥즙 보온 필요 시 스펙 보완 검토' },
       { ID:'PUMP_WORT', Zone:'당화/발효실', Name:'Wort Delivery Pump', Status:'신규', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:3, Rate_Unit:'T/H', Power_kW:2.2, Dim_mm:'양정 30m', Material:'SUS304', Notes:'위생 원심펌프, 인버터 제어 (50L/min)' },
       { ID:'PHE_1', Zone:'당화/발효실', Name:'Plate Heat Exchanger (2단)', Status:'신규', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:16, Rate_Unit:'㎡(8+8)', Power_kW:0, Dim_mm:'Ø51 포트', Material:'SUS316L/304', Notes:'1단: 온수조 열회수 / 2단: 지하수(1.5S) 맥즙 냉각' },
@@ -619,7 +619,7 @@
       { ID:'STILL_WASH', Zone:'증류실', Name:'2000L Wash Still (1차 증류기)', Status:'신규', Work_Vol_L:2000, Total_Vol_L:3200, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'H~3450(스완넥)', Material:'T2 적동(5/3mm)', Notes:'스팀 ≤0.3MPa, 1단 웜코일(CT100)+2단 냉수(칠러), L-DENS 7400' },
       { ID:'STILL_SPIRIT', Zone:'증류실', Name:'1200L Spirit Still (2차 증류기)', Status:'신규', Work_Vol_L:1200, Total_Vol_L:1700, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'H~3200', Material:'T2 적동(5/3mm)', Notes:'스팀 ≤0.3MPa, 1단 웜코일(CT100)+2단 냉수(칠러), L-DENS 7400' },
       { ID:'SAFE_1', Zone:'증류실', Name:'Spirit Safe', Status:'신규', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'오픈커버형', Material:'SUS304/아크릴', Notes:'관리자 초류/본류/후류 컷팅 조작 및 L-DENS 확인' },
-      { ID:'REC_LOW', Zone:'증류실', Name:'Low Wines Receiver', Status:'신규', Work_Vol_L:1200, Total_Vol_L:1200, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'-', Material:'SUS304 (3mm)', Notes:'1차 조류액(Low Wines) 2배치 저장 후 2차 증류 투입' },
+      { ID:'REC_LOW', Zone:'증류실', Name:'Low Wines Receiver', Status:'신규', Work_Vol_L:1200, Total_Vol_L:1200, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'-', Material:'SUS304 (3mm)', Notes:'1차 조류액(Low Wines) 1배치 저장 후 (1:1 확정) 2차 증류 투입' },
       { ID:'REC_HT', Zone:'증류실', Name:'Heads & Tails Receiver', Status:'신규', Work_Vol_L:900, Total_Vol_L:900, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'-', Material:'SUS304 (3mm)', Notes:'초류/후류 저장 (최종견적 900L 확정)' },
       { ID:'REC_HEARTS', Zone:'증류실', Name:'Hearts Receiver Tank', Status:'신규', Work_Vol_L:900, Total_Vol_L:900, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'-', Material:'SUS304 (3mm)', Notes:'본류(New Make) 저장 (최종견적 900L 확정)' },
       { ID:'PUMP_CIP_DIST', Zone:'증류실', Name:'Distillation CIP / H&T Pump', Status:'신규', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:3, Rate_Unit:'T/H', Power_kW:2.2, Dim_mm:'방폭형', Material:'SUS304', Notes:'증류기 CIP 순환 및 초·후류 이송 겸용' },
@@ -899,50 +899,54 @@ const transferPumpMin = Math.round(wortVolL / pumpLpm);
         return Math.round(((uaKwK * dT) * 3600) / effHfg);
       };
 
-      const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.8), 1.8);
-      const washHeatBar = clampBar(p.wash_heat_steam_bar, 2.5);
-      const washFoamBar = clampBar(p.wash_foam_steam_bar, 0.8);
-      const washRunBar = clampBar(p.wash_run_steam_bar, 2.5);
-      const spiritHeatBar = clampBar(p.spirit_heat_steam_bar, 2.0);
-      const spiritHeadsBar = clampBar(p.spirit_heads_steam_bar, 0.6);
-      const spiritHeartsBar = clampBar(p.spirit_hearts_steam_bar, 0.8);
-      const spiritTailsBar = clampBar(p.spirit_tails_steam_bar, 2.5);
+const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.8), 1.8);
+      const washHeatBar = clampBar(getF('wash_heat_steam_bar', p.wash_heat_steam_bar), 2.5);
+      const washFoamBar = clampBar(getF('wash_foam_steam_bar', p.wash_foam_steam_bar), 0.8);
+      const washRunBar = clampBar(getF('wash_run_steam_bar', p.wash_run_steam_bar), 2.5);
+      const spiritHeatBar = clampBar(getF('spirit_heat_steam_bar', p.spirit_heat_steam_bar), 2.0);
+      const spiritHeadsBar = clampBar(getF('spirit_heads_steam_bar', p.spirit_heads_steam_bar), 0.6);
+      const spiritHeartsBar = clampBar(getF('spirit_hearts_steam_bar', p.spirit_hearts_steam_bar), 0.8);
+      const spiritTailsBar = clampBar(getF('spirit_tails_steam_bar', p.spirit_tails_steam_bar), 2.5);
 
-     const hwtSteamKgh = barToKgh(hwtSteamBar, getF('hwt_ua_kwk', 2.2), getF('hwt_tliq_avg_c', 65));
-      const washHeatSteam = barToKgh(washHeatBar, 3.2, 60);
-      const washFoamSteam = barToKgh(washFoamBar, 3.2, 93);
-      const washRunSteam = barToKgh(washRunBar, 3.2, 94);
-      const spiritHeatSteam = barToKgh(spiritHeatBar, 2.3, 55);
-      const spiritHeadsSteam = barToKgh(spiritHeadsBar, 2.3, 81);
-      const spiritHeartsSteam = barToKgh(spiritHeartsBar, 2.3, 84);
-      const spiritTailsSteam = barToKgh(spiritTailsBar, 2.3, 92);
+      const washUa = getF('wash_ua_kwk', 3.2);
+      const spiritUa = getF('spirit_ua_kwk', 2.3);
+      const hwtSteamKgh = barToKgh(hwtSteamBar, getF('hwt_ua_kwk', 2.2), getF('hwt_tliq_avg_c', 65));
+      const washHeatSteam = barToKgh(washHeatBar, washUa, getF('wash_tliq_heat_c', 60));
+      const washFoamSteam = barToKgh(washFoamBar, washUa, getF('wash_tliq_foam_c', 93));
+      const washRunSteam = barToKgh(washRunBar, washUa, getF('wash_tliq_run_c', 94));
+      const spiritHeatSteam = barToKgh(spiritHeatBar, spiritUa, getF('spirit_tliq_heat_c', 55));
+      const spiritHeadsSteam = barToKgh(spiritHeadsBar, spiritUa, getF('spirit_tliq_heads_c', 81));
+      const spiritHeartsSteam = barToKgh(spiritHeartsBar, spiritUa, getF('spirit_tliq_hearts_c', 84));
+      const spiritTailsSteam = barToKgh(spiritTailsBar, spiritUa, getF('spirit_tliq_tails_c', 92));
 
       const calcHwtHeatMin = (volL, fromC, toC) =>
         Math.max(getF('hwt_min_heat_min', 10), Math.round((volL * getF('water_cp_kj', 4.186) * Math.max(5, toC - fromC)) / (Math.max(1, hwtSteamKgh) * Math.max(100, EFF_STEAM_KJ)) * 60));
-      const washFoamMin = 15;
-      // 1차 워시 증류: 풀스팀 예열 → 끓기 직전 15분 거품 제어 감속 → 본증류 풀스팀
-      const washHeatTotalSteamKg = (wortVolL * 4.15 * (93 - 25)) / EFF_STEAM_KJ;
+      const washFoamMin = Math.max(0, getF('wash_foam_min', 15));
+      const washReflux = Math.max(0.1, getF('wash_reflux_factor', 1.18));
+      const washHeatTotalSteamKg = (wortVolL * getF('wash_cp_kj', 4.15) * Math.max(0, getF('wash_t_boil_c', 93) - getF('wash_t_start_c', 25))) / EFF_STEAM_KJ;
       const washFoamSteamKg = washFoamSteam * (washFoamMin / 60);
-      const washFullHeatMin = Math.max(10, Math.round((Math.max(0, washHeatTotalSteamKg - washFoamSteamKg) / washHeatSteam) * 60));
+      const washFullHeatMin = Math.max(10, Math.round((Math.max(0, washHeatTotalSteamKg - washFoamSteamKg) / Math.max(1, washHeatSteam)) * 60));
       const washHeatMin = washFullHeatMin + washFoamMin;
-      const washRunMin = Math.round(((wortVolL * 0.06 * 840 + wortVolL * 0.22 * 2260) * 1.18) / (washRunSteam * EFF_STEAM_KJ) * 60);
+      const washRunMin = Math.round(((wortVolL * 0.06 * 840 + wortVolL * 0.22 * 2260) * washReflux) / (Math.max(1, washRunSteam) * EFF_STEAM_KJ) * 60);
       const washStillMin = washHeatMin + washRunMin;
-      const washBaseCtRt = +(((washRunSteam * EFF_STEAM_KJ) / 1.18) / 4.184 / 3024).toFixed(1);
+      const washBaseCtRt = +(((washRunSteam * EFF_STEAM_KJ) / washReflux) / 4.184 / 3024).toFixed(1);
 
-      // 2차 스피릿 증류 (1:1 장입 1,030L 기준): 예열 → 초류(~76.9%) → 본류(→69.4%) → 후류 풀스팀(→3.0%)
-      const spiritChargeL = lowPerSpirit === 1 ? 1030 : 1150;
+      const spiritChargeL = lowPerSpirit === 1 ? getF('spirit_charge_1_l', 1030) : getF('spirit_charge_2_l', 1150);
       const chargeScale = spiritChargeL / 1030;
-      const spiritHeatMin = Math.round((spiritChargeL * 0.96 * 3.9 * (85 - 20)) / (spiritHeatSteam * EFF_STEAM_KJ) * 60);
-      const spiritHeadsMin = Math.max(5, Math.round((((25 * 840 + 9 * 2260) * 1.50 * chargeScale) / (spiritHeadsSteam * EFF_STEAM_KJ)) * 60));
-      const spiritHeartsMin = Math.max(15, Math.round((((122 * 840 + 64 * 2260) * 1.40 * chargeScale) / (spiritHeartsSteam * EFF_STEAM_KJ)) * 60));
-      const spiritTailsMin = Math.max(20, Math.round((((83 * 840 + 314 * 2260) * 1.15 * chargeScale) / (spiritTailsSteam * EFF_STEAM_KJ)) * 60));
+      const spRefHeads = Math.max(0.1, getF('spirit_reflux_heads', 1.50));
+      const spRefHearts = Math.max(0.1, getF('spirit_reflux_hearts', 1.40));
+      const spRefTails = Math.max(0.1, getF('spirit_reflux_tails', 1.15));
+      const spiritHeatMin = Math.round((spiritChargeL * 0.96 * 3.9 * (85 - 20)) / (Math.max(1, spiritHeatSteam) * EFF_STEAM_KJ) * 60);
+      const spiritHeadsMin = Math.max(5, Math.round((((25 * 840 + 9 * 2260) * spRefHeads * chargeScale) / (Math.max(1, spiritHeadsSteam) * EFF_STEAM_KJ)) * 60));
+      const spiritHeartsMin = Math.max(15, Math.round((((122 * 840 + 64 * 2260) * spRefHearts * chargeScale) / (Math.max(1, spiritHeartsSteam) * EFF_STEAM_KJ)) * 60));
+      const spiritTailsMin = Math.max(20, Math.round((((83 * 840 + 314 * 2260) * spRefTails * chargeScale) / (Math.max(1, spiritTailsSteam) * EFF_STEAM_KJ)) * 60));
       const spiritRunMin = spiritHeadsMin + spiritHeartsMin + spiritTailsMin;
       const spiritStillMin = spiritHeatMin + spiritRunMin;
 
       const calcSpiritCt = (stm, reflux) => +(((stm * EFF_STEAM_KJ) / reflux) / 4.184 / 3024).toFixed(1);
-      const spiritHeadsCtRt = calcSpiritCt(spiritHeadsSteam, 1.50);
-      const spiritHeartsCtRt = calcSpiritCt(spiritHeartsSteam, 1.40);
-      const spiritTailsCtRt = calcSpiritCt(spiritTailsSteam, 1.15);
+      const spiritHeadsCtRt = calcSpiritCt(spiritHeadsSteam, spRefHeads);
+      const spiritHeartsCtRt = calcSpiritCt(spiritHeartsSteam, spRefHearts);
+      const spiritTailsCtRt = calcSpiritCt(spiritTailsSteam, spRefTails);
       const cipMin = Number(p.cip_cycle_min) || 40;
 
       // Utility Capacities
@@ -954,11 +958,11 @@ const transferPumpMin = Math.round(wortVolL / pumpLpm);
       const chillerAvailRt = +(Number(u.chiller_rt || 27) * (1 - (Number(u.chiller_existing_load_pct) || 0) / 100)).toFixed(1);
       const ctAvailRt = +(Number(u.ct_capacity_rt || 100) * (1 - (Number(u.ct_existing_load_pct) || 0) / 100)).toFixed(1);
       const ctSupplyC = Number(u.ct_supply_temp_c) || 32;
-      const ctDeltaTFactor = 1 + Math.max(0, ctSupplyC - 28) * 0.08;
+      const ctDeltaTFactor = 1 + Math.max(0, ctSupplyC - 28) * getF('ct_dt_factor_per_c', 0.08);
 
       const gwTempC = Number(u.gw_temp_c) || 16;
       const wortTargetC = Number(u.wort_cool_target_c) || 20;
-      const achievableWortC = +(gwTempC + 3.0).toFixed(1);
+      const achievableWortC = +(gwTempC + getF('phe_approach_c', 3.0)).toFixed(1);
       const needsChillerWortBackup = achievableWortC > wortTargetC;
       const wortBackupChillerRt = needsChillerWortBackup
         ? +((pheLpm * 60 * (achievableWortC - wortTargetC)) / 3024).toFixed(1)
@@ -1303,7 +1307,7 @@ const transferPumpMin = Math.round(wortVolL / pumpLpm);
                 } else {
                   steam += washRunSteam;
                   ct += washBaseCtRt * ctDeltaTFactor;
-                  chiller += 3.2;
+                  chiller += getF('wash_chiller_rt', 3.2);
                 }
               }
               if (tk.equipId === 'STILL_SPIRIT' && tk.type === 'distill') {
@@ -1313,15 +1317,15 @@ const transferPumpMin = Math.round(wortVolL / pumpLpm);
                 } else if (el < spiritHeatMin + spiritHeadsMin) {
                   steam += spiritHeadsSteam;
                   ct += spiritHeadsCtRt * ctDeltaTFactor;
-                  chiller += 1.6;
+                  chiller += getF('spirit_chiller_heads_rt', 1.6);
                 } else if (el < spiritHeatMin + spiritHeadsMin + spiritHeartsMin) {
                   steam += spiritHeartsSteam;
                   ct += spiritHeartsCtRt * ctDeltaTFactor;
-                  chiller += 2.0;
+                  chiller += getF('spirit_chiller_hearts_rt', 2.0);
                 } else {
                   steam += spiritTailsSteam; // 후류 풀스팀
                   ct += spiritTailsCtRt * ctDeltaTFactor;
-                  chiller += 2.8;
+                  chiller += getF('spirit_chiller_tails_rt', 2.8);
                 }
               }
             });
@@ -1397,6 +1401,7 @@ const transferPumpMin = Math.round(wortVolL / pumpLpm);
         washHeatSteam, washFoamSteam, washFoamMin, washFullHeatMin, washRunSteam, washHeatMin, washRunMin, washStillMin,
         spiritHeatSteam, spiritHeadsSteam, spiritHeartsSteam, spiritTailsSteam,
         spiritHeatMin, spiritHeadsMin, spiritHeartsMin, spiritTailsMin, spiritRunMin, spiritStillMin,
+        washBaseCtRt, spiritHeadsCtRt, spiritHeartsCtRt, spiritTailsCtRt,
         simDays, workStart, workEnd, lunchStart, lunchEnd,
         maltKg, mash1WaterL, mash1TargetC, strikeTempC, millingMin, convPurgeMin, feedTotalMin, maxSyncWaterL, preFillWaterL, preFillMin,
         effSteamKj: EFF_STEAM_KJ, ctDeltaTFactor,
@@ -2515,9 +2520,9 @@ if (id === 'SILO_2T') {
         const isWash = id === 'STILL_WASH';
         const distTk = day.tasks.find(tk => tk.equipId === id && tk.type === 'distill');
         const xferTk = isWash ? day.tasks.find(tk => tk.equipId === 'PUMP_CART' && tk.type === 'theory') : null;
-        const cutHeads = Number(p.cut_heads_abv) || 76.9;
-        const cutHearts = Number(p.cut_hearts_abv) || 69.4;
-        const cutTails = Number(p.cut_tails_abv) || 3.0;
+        const cutHeads = getF('cut_heads_abv', Number(p.cut_heads_abv) || 76.9);
+        const cutHearts = getF('cut_hearts_abv', Number(p.cut_hearts_abv) || 69.4);
+        const cutTails = getF('cut_tails_abv', Number(p.cut_tails_abv) || 3.0);
         let stage = '대기', abv = 0, condOutC = 20;
 
         if (xferTk && m >= xferTk.start && m <= xferTk.end) {
@@ -2525,7 +2530,7 @@ if (id === 'SILO_2T') {
           res.val = Math.round(cap * prog); res.flowText = `+${p.pump_rate_lpm} L/min`;
           res.status = '투입 중'; res.badgeCls = 'bg-purple-500/20 text-purple-300 border-purple-500/40';
           stage = '발효액 이송 중'; abv = 8.0;
- } else if (distTk && m >= distTk.start && m <= distTk.end) {
+        } else if (distTk && m >= distTk.start && m <= distTk.end) {
           const el = m - distTk.start;
           const prog = el / Math.max(1, distTk.end - distTk.start);
           res.val = Math.round(cap * (1 - prog * 0.35));
@@ -2538,8 +2543,8 @@ if (id === 'SILO_2T') {
             } else {
               const rp = (el - s.washHeatMin) / Math.max(1, s.washRunMin);
               stage = '1차 본증류 (풀스팀)'; abv = +(52 - rp * 51).toFixed(1);
-              res.steam = s.washRunSteam; res.ct = +(580 / Math.max(1, s.washRunMin) > 0 ? (((s.washRunSteam * s.effSteamKj / 1.18) / 4.184 / 3024) * s.ctDeltaTFactor) : 0).toFixed(1);
-              res.chiller = 3.2; condOutC = 20.5; res.flowText = `-${(580 / Math.max(1, s.washRunMin)).toFixed(1)} L/min`;
+              res.steam = s.washRunSteam; res.ct = +(s.washBaseCtRt * s.ctDeltaTFactor).toFixed(1);
+              res.chiller = getF('wash_chiller_rt', 3.2); condOutC = 20.5; res.flowText = `-${(580 / Math.max(1, s.washRunMin)).toFixed(1)} L/min`;
             }
           } else {
             const t1 = s.spiritHeatMin;
@@ -2550,18 +2555,18 @@ if (id === 'SILO_2T') {
             } else if (el < t2) {
               const k = (el - t1) / Math.max(1, s.spiritHeadsMin);
               stage = `초류(Heads) ~${cutHeads}% 컷`; abv = +(81.0 - (81.0 - cutHeads) * k).toFixed(1);
-              res.steam = s.spiritHeadsSteam; res.ct = +(((s.spiritHeadsSteam * s.effSteamKj / 1.50) / 4.184 / 3024) * s.ctDeltaTFactor).toFixed(1);
-              res.chiller = 1.6; condOutC = 20.0; res.flowText = `-${(40 / Math.max(1, s.spiritHeadsMin)).toFixed(1)} L/min`;
+              res.steam = s.spiritHeadsSteam; res.ct = +(s.spiritHeadsCtRt * s.ctDeltaTFactor).toFixed(1);
+              res.chiller = getF('spirit_chiller_heads_rt', 1.6); condOutC = 20.0; res.flowText = `-${(40 / Math.max(1, s.spiritHeadsMin)).toFixed(1)} L/min`;
             } else if (el < t3) {
               const k = (el - t2) / Math.max(1, s.spiritHeartsMin);
               stage = `본류(Hearts) ${cutHeads}→${cutHearts}%`; abv = +(cutHeads - (cutHeads - cutHearts) * k).toFixed(1);
-              res.steam = s.spiritHeartsSteam; res.ct = +(((s.spiritHeartsSteam * s.effSteamKj / 1.40) / 4.184 / 3024) * s.ctDeltaTFactor).toFixed(1);
-              res.chiller = 2.0; condOutC = 20.2; res.flowText = `-${(210 / Math.max(1, s.spiritHeartsMin)).toFixed(1)} L/min`;
+              res.steam = s.spiritHeartsSteam; res.ct = +(s.spiritHeartsCtRt * s.ctDeltaTFactor).toFixed(1);
+              res.chiller = getF('spirit_chiller_hearts_rt', 2.0); condOutC = 20.2; res.flowText = `-${(210 / Math.max(1, s.spiritHeartsMin)).toFixed(1)} L/min`;
             } else {
               const k = (el - t3) / Math.max(1, s.spiritTailsMin);
               stage = `후류(Tails) 풀스팀 →${cutTails}%`; abv = +(cutHearts - (cutHearts - cutTails) * k).toFixed(1);
-              res.steam = s.spiritTailsSteam; res.ct = +(((s.spiritTailsSteam * s.effSteamKj / 1.15) / 4.184 / 3024) * s.ctDeltaTFactor).toFixed(1);
-              res.chiller = 2.8; condOutC = 21.0; res.flowText = `-${(410 / Math.max(1, s.spiritTailsMin)).toFixed(1)} L/min`;
+              res.steam = s.spiritTailsSteam; res.ct = +(s.spiritTailsCtRt * s.ctDeltaTFactor).toFixed(1);
+              res.chiller = getF('spirit_chiller_tails_rt', 2.8); condOutC = 21.0; res.flowText = `-${(410 / Math.max(1, s.spiritTailsMin)).toFixed(1)} L/min`;
             }
           }
         }
@@ -2573,7 +2578,7 @@ if (id === 'SILO_2T') {
             : ['컷팅 기준 (1:1)', `초류 ${cutHeads}% · 본류 ${cutHearts}% · 종료 ${cutTails}%`]
         );
       } else if (id === 'REC_LOW' || id === 'REC_HT' || id === 'REC_HEARTS') {
-        const lowPer = Math.max(1, Number(p.low_wines_per_spirit) || 2);
+        const lowPer = Math.max(1, Number(p.low_wines_per_spirit) || 1);
         if (id === 'REC_LOW') {
           res.val = Math.min(cap, day.lowWinesEnd * 580);
           res.status = day.lowWinesEnd >= lowPer ? '2차 증류 대기' : (day.lowWinesEnd > 0 ? '저장 중' : '대기');
@@ -3444,10 +3449,15 @@ function applyHwtStartMode(mode) {
       mashGrid.innerHTML = ''; manGrid.innerHTML = '';
 
       state.paramsList.forEach(item => {
-        if (item.Param_Key === 'hwt_steam_bar') {
+        const formulaOnlyKeys = [
+          'hwt_steam_bar',
+          'wash_heat_steam_bar', 'wash_foam_steam_bar', 'wash_run_steam_bar',
+          'spirit_heat_steam_bar', 'spirit_heads_steam_bar', 'spirit_hearts_steam_bar', 'spirit_tails_steam_bar'
+        ];
+        if (formulaOnlyKeys.includes(item.Param_Key)) {
           mashGrid.insertAdjacentHTML('beforeend', `<div>
-            <label class="block text-[10px] text-amber-400 truncate" title="운전조건·산식 탭 원본">온수조 가열압력 (산식 원본)</label>
-            <div class="px-2 py-1 rounded bg-slate-800 border border-amber-500/40 text-amber-300 font-mono-num text-[11px]">${getF('hwt_steam_bar', item.Value)} bar</div>
+            <label class="block text-[10px] text-amber-400 truncate" title="운전조건·산식 탭 원본">${item.Label} (산식 원본)</label>
+            <div class="px-2 py-1 rounded bg-slate-800 border border-amber-500/40 text-amber-300 font-mono-num text-[11px]">${getF(item.Param_Key, item.Value)} ${item.Unit}</div>
           </div>`);
           return;
         }
@@ -4032,7 +4042,7 @@ function applyHwtStartMode(mode) {
     let FORMULA_API_URL = '';
 
     const FORMULA_SOURCES = ['📄 견적서', '📚 문헌·물리', '⚙️ 운전 SOP', '⚠️ 임의·추정'];
-    const FORMULA_STAGES  = ['전체', '0.공통/스팀', '1.온수조예열', '2.선주수/분쇄', '3.당화/2·3차온수', '4.여과/냉각', '5.3차/마감'];
+    const FORMULA_STAGES  = ['전체', '0.공통/스팀', '1.온수조예열', '2.선주수/분쇄', '3.당화/2·3차온수', '4.여과/냉각', '5.3차/마감', '6.1차워시증류', '7.2차스피릿증류', '8.기타운전/유틸'];
 
     let formulaState = {
       rows: [],
@@ -4178,6 +4188,44 @@ function refreshAllAfterFormula_() {
       const bedVol    = Math.max(60, Math.round(retained + (malt * insolP / 100) / solidD));
       const wetLees   = Math.round(malt * leesRat);
 
+      const b2k = (pb, u, tl) => {
+        const l = Math.log(Math.min(3, Math.max(0.2, pb)) + 1.01325);
+        const ts = 99.97 + 28.15 * l + 1.65 * l * l;
+        return Math.round((u * Math.max(4, ts - tl) * 3600) / ((2257 - 2.85 * (ts - 100)) * eff));
+      };
+      const wUa = valOf('wash_ua_kwk', 3.2), sUa = valOf('spirit_ua_kwk', 2.3);
+      const wStmH = b2k(valOf('wash_heat_steam_bar', 2.5), wUa, valOf('wash_tliq_heat_c', 60));
+      const wStmF = b2k(valOf('wash_foam_steam_bar', 0.8), wUa, valOf('wash_tliq_foam_c', 93));
+      const wStmR = b2k(valOf('wash_run_steam_bar', 2.5), wUa, valOf('wash_tliq_run_c', 94));
+      const wFoamM = Math.max(0, valOf('wash_foam_min', 15));
+      const wRef = Math.max(0.1, valOf('wash_reflux_factor', 1.18));
+      const wHeatKg = (mainWort * valOf('wash_cp_kj', 4.15) * Math.max(0, valOf('wash_t_boil_c', 93) - valOf('wash_t_start_c', 25))) / effLat;
+      const wFullM = Math.max(10, Math.round((Math.max(0, wHeatKg - wStmF * (wFoamM / 60)) / Math.max(1, wStmH)) * 60));
+      const wHeatM = wFullM + wFoamM;
+      const wRunM = Math.round(((mainWort * (0.06 * 840 + 0.22 * 2260)) * wRef) / (Math.max(1, wStmR) * effLat) * 60);
+      const wCt = +(((wStmR * effLat) / wRef) / 4.184 / 3024).toFixed(1);
+
+      const spChg = Math.round(valOf('low_wines_per_spirit', 1)) === 1 ? valOf('spirit_charge_1_l', 1030) : valOf('spirit_charge_2_l', 1150);
+      const spScl = spChg / 1030;
+      const spStmH = b2k(valOf('spirit_heat_steam_bar', 2.0), sUa, valOf('spirit_tliq_heat_c', 55));
+      const spStmHd = b2k(valOf('spirit_heads_steam_bar', 0.6), sUa, valOf('spirit_tliq_heads_c', 81));
+      const spStmHr = b2k(valOf('spirit_hearts_steam_bar', 0.8), sUa, valOf('spirit_tliq_hearts_c', 84));
+      const spStmTl = b2k(valOf('spirit_tails_steam_bar', 2.5), sUa, valOf('spirit_tliq_tails_c', 92));
+      const spRHd = Math.max(0.1, valOf('spirit_reflux_heads', 1.50));
+      const spRHr = Math.max(0.1, valOf('spirit_reflux_hearts', 1.40));
+      const spRTl = Math.max(0.1, valOf('spirit_reflux_tails', 1.15));
+      const spHM = Math.round((spChg * 0.96 * 3.9 * 65) / (Math.max(1, spStmH) * effLat) * 60);
+      const spHdM = Math.max(5, Math.round((((25 * 840 + 9 * 2260) * spRHd * spScl) / (Math.max(1, spStmHd) * effLat)) * 60));
+      const spHrM = Math.max(15, Math.round((((122 * 840 + 64 * 2260) * spRHr * spScl) / (Math.max(1, spStmHr) * effLat)) * 60));
+      const spTlM = Math.max(20, Math.round((((83 * 840 + 314 * 2260) * spRTl * spScl) / (Math.max(1, spStmTl) * effLat)) * 60));
+      const spHdCt = +(((spStmHd * effLat) / spRHd) / 4.184 / 3024).toFixed(1);
+      const spHrCt = +(((spStmHr * effLat) / spRHr) / 4.184 / 3024).toFixed(1);
+      const spTlCt = +(((spStmTl * effLat) / spRTl) / 4.184 / 3024).toFixed(1);
+
+      const ctFac = +(1 + Math.max(0, valOf('ct_supply_temp_c', 32) - 28) * valOf('ct_dt_factor_per_c', 0.08)).toFixed(2);
+      const pheExit = +(tGw + valOf('phe_approach_c', 3.0)).toFixed(1);
+      const wTgt = valOf('wort_cool_target_c', 20);
+      const pheBk = pheExit > wTgt ? +((pheLpm * 60 * (pheExit - wTgt)) / 3024).toFixed(1) : 0;
       return {
         calc_t_sat_c: +tSat.toFixed(1),
         calc_hfg_eff_kj: +hfgEff.toFixed(1),
@@ -4206,7 +4254,13 @@ function refreshAllAfterFormula_() {
         calc_weak_xfer_min: weakXfer,
         calc_retained_water_l: retained,
         calc_residual_bed_l: bedVol,
-        calc_wet_lees_kg: wetLees
+        calc_wet_lees_kg: wetLees,
+        calc_wash_heat_steam: wStmH, calc_wash_foam_steam: wStmF, calc_wash_run_steam: wStmR,
+        calc_wash_full_heat_min: wFullM, calc_wash_heat_min: wHeatM, calc_wash_run_min: wRunM, calc_wash_still_min: wHeatM + wRunM, calc_wash_base_ct_rt: wCt,
+        calc_spirit_heat_steam: spStmH, calc_spirit_heads_steam: spStmHd, calc_spirit_hearts_steam: spStmHr, calc_spirit_tails_steam: spStmTl,
+        calc_spirit_heat_min: spHM, calc_spirit_heads_min: spHdM, calc_spirit_hearts_min: spHrM, calc_spirit_tails_min: spTlM, calc_spirit_still_min: spHM + spHdM + spHrM + spTlM,
+        calc_spirit_heads_ct_rt: spHdCt, calc_spirit_hearts_ct_rt: spHrCt, calc_spirit_tails_ct_rt: spTlCt,
+        calc_ct_dt_factor: ctFac, calc_peak_ct_rt: +((wCt + spTlCt) * ctFac).toFixed(1), calc_phe_exit_c: pheExit, calc_phe_backup_rt: pheBk
       };
     }
 
