@@ -156,6 +156,27 @@
   </style>
 </head>
 <body>
+  <div id="auth-overlay" style="position:fixed;inset:0;z-index:99999;background:linear-gradient(135deg,#0f172a,#1e293b);display:flex;align-items:center;justify-content:center;padding:16px;">
+    <form id="auth-form" style="width:100%;max-width:360px;background:#ffffff;color:#0f172a;border-radius:14px;padding:24px;box-shadow:0 24px 60px rgba(0,0,0,0.45);display:flex;flex-direction:column;gap:12px;">
+      <div>
+        <div style="font-size:16px;font-weight:800;">🥃 증류소 시뮬레이터 로그인</div>
+        <div style="font-size:11px;color:#64748b;margin-top:3px;">구글시트 데이터 보호를 위해 비밀번호 확인 후 열립니다.</div>
+      </div>
+      <div id="auth-url-wrap" style="display:none;flex-direction:column;gap:4px;">
+        <label style="font-size:10.5px;font-weight:600;color:#334155;">Apps Script 웹앱 URL (최초 1회)</label>
+        <input id="auth-gas-url" type="url" placeholder="https://script.google.com/macros/s/.../exec"
+          style="padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:11.5px;color:#0f172a;" />
+      </div>
+      <div style="display:flex;flex-direction:column;gap:4px;">
+        <label style="font-size:10.5px;font-weight:600;color:#334155;">비밀번호</label>
+        <input id="auth-pw-input" type="password" autocomplete="current-password" required placeholder="비밀번호 입력"
+          style="padding:9px 11px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;color:#0f172a;" />
+      </div>
+      <div id="auth-err-msg" style="display:none;font-size:11px;color:#b91c1c;background:#fee2e2;padding:6px 8px;border-radius:6px;"></div>
+      <button id="auth-submit-btn" type="submit" style="padding:10px;border:none;border-radius:8px;background:#0284c7;color:#fff;font-size:13px;font-weight:700;cursor:pointer;">잠금 해제</button>
+      <button id="auth-toggle-url" type="button" style="background:none;border:none;color:#64748b;font-size:10.5px;cursor:pointer;text-decoration:underline;align-self:flex-end;">연동 URL 설정/변경</button>
+    </form>
+  </div>
   <div id="toast-box"></div>
 
   <!-- =======================================================================
@@ -194,6 +215,7 @@
         <button id="btn-open-report" class="px-2.5 py-1 rounded-md bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-semibold transition">
           📄 검증 보고서(PDF)
         </button>
+        <button id="btn-logout-lock" type="button" class="px-2 py-1 rounded-md bg-slate-800 hover:bg-rose-700 text-slate-200 hover:text-white text-[11px] border border-slate-700" title="세션 종료 및 잠금">🔒 잠금</button>
         <button id="btn-toggle-sidebar" class="px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] border border-slate-700">
           패널 ❯
         </button>
@@ -2863,6 +2885,73 @@ if (id === 'SILO_2T') {
       }
     }
 
+    const AUTH_TOK_KEY = 'distillery_auth_tok_v1';
+    const getAuthToken_ = () => sessionStorage.getItem(AUTH_TOK_KEY) || '';
+    const isUnlocked_   = () => !!getAuthToken_();
+
+    function showAuthOverlay_(errMsg = '') {
+      const ov = document.getElementById('auth-overlay');
+      const urlWrap = document.getElementById('auth-url-wrap');
+      const urlInp = document.getElementById('auth-gas-url');
+      const errEl = document.getElementById('auth-err-msg');
+      if (urlInp) urlInp.value = state.gasUrl || '';
+      if (urlWrap) urlWrap.style.display = state.gasUrl ? 'none' : 'flex';
+      if (errEl) { errEl.textContent = errMsg; errEl.style.display = errMsg ? 'block' : 'none'; }
+      if (ov) ov.style.display = 'flex';
+    }
+
+    function forceRelogin_(msg) {
+      sessionStorage.removeItem(AUTH_TOK_KEY);
+      showAuthOverlay_(msg || '세션이 만료되었습니다. 다시 로그인해 주세요.');
+    }
+
+    async function handleAuthSubmit_(e) {
+      e.preventDefault();
+      const btn = document.getElementById('auth-submit-btn');
+      const url = (document.getElementById('auth-gas-url').value || state.gasUrl || '').trim();
+      const pw  = document.getElementById('auth-pw-input').value;
+      const errEl = document.getElementById('auth-err-msg');
+      if (!url) {
+        document.getElementById('auth-url-wrap').style.display = 'flex';
+        errEl.textContent = 'Apps Script 웹앱 URL을 먼저 입력해 주세요.'; errEl.style.display = 'block';
+        return;
+      }
+      btn.disabled = true; btn.textContent = '확인 중...'; errEl.style.display = 'none';
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'login', password: pw })
+        });
+        const json = await res.json();
+        if (!json.ok || !json.token) throw new Error(json.error || '로그인 실패');
+        sessionStorage.setItem(AUTH_TOK_KEY, json.token);
+        state.gasUrl = url; FORMULA_API_URL = url;
+        localStorage.setItem('distillery_gas_url_v2', url);
+        document.getElementById('auth-pw-input').value = '';
+        document.getElementById('auth-overlay').style.display = 'none';
+        window.dispatchEvent(new Event('resize'));
+        await loadFromSheet(url);
+      } catch (err) {
+        errEl.textContent = err.message; errEl.style.display = 'block';
+      } finally {
+        btn.disabled = false; btn.textContent = '잠금 해제';
+      }
+    }
+
+    async function logoutLock_() {
+      const tok = getAuthToken_();
+      if (state.gasUrl && tok) {
+        fetch(state.gasUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'logout', token: tok })
+        }).catch(() => {});
+      }
+      sessionStorage.removeItem(AUTH_TOK_KEY);
+      showAuthOverlay_();
+    }
+
     // =========================================================================
     // 6. GOOGLE SHEETS BI-DIRECTIONAL SYNC (APPS SCRIPT v2.1)
     // =========================================================================
@@ -2872,8 +2961,13 @@ if (id === 'SILO_2T') {
       const pill = document.getElementById('sync-status-pill');
       pill.textContent = '● 동기화 중...';
       try {
-        const res = await fetch(clean, { method: 'GET' });
+        const res = await fetch(clean, {
+       method: 'POST',
+       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+       body: JSON.stringify({ action: 'getAll', token: getAuthToken_() })
+     });
         const json = await res.json();
+        if (json.authRequired) { forceRelogin_(json.error); return; }
         if (!json.ok) throw new Error(json.error || '응답 오류');
 
         if (Array.isArray(json.equipment) && json.equipment.length) state.equipment = json.equipment;
@@ -2911,9 +3005,10 @@ if (id === 'SILO_2T') {
         const res = await fetch(state.gasUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(payload)
+          body: JSON.stringify({ ...payload, token: getAuthToken_() })
         });
         const json = await res.json();
+        if (json.authRequired) { forceRelogin_(json.error); return false; }
         if (!json.ok) throw new Error(json.error || '저장 실패');
         showToast(`✅ ${successMsg || json.message}`, 'ok');
         return true;
@@ -4032,7 +4127,18 @@ function applyHwtStartMode(mode) {
       runSimulation();
       bindUI();
       selectEquipment('MASH_1', false);
-      if (state.gasUrl) loadFromSheet(state.gasUrl);
+      document.getElementById('auth-form').addEventListener('submit', handleAuthSubmit_);
+   document.getElementById('auth-toggle-url').addEventListener('click', () => {
+     const w = document.getElementById('auth-url-wrap');
+     w.style.display = w.style.display === 'none' ? 'flex' : 'none';
+   });
+   document.getElementById('btn-logout-lock')?.addEventListener('click', logoutLock_);
+   if (isUnlocked_() && state.gasUrl) {
+     document.getElementById('auth-overlay').style.display = 'none';
+     loadFromSheet(state.gasUrl);
+   } else {
+     showAuthOverlay_();
+   }
       animate();
     });
      // ============================================================
@@ -4311,8 +4417,13 @@ function refreshAllAfterFormula_() {
       renderFormulaModal_();
       try {
         const sep = FORMULA_API_URL.includes('?') ? '&' : '?';
-        const res = await fetch(`${FORMULA_API_URL}${sep}action=getFormulas&_=${Date.now()}`);
+        const res = await fetch(FORMULA_API_URL, {
+       method: 'POST',
+       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+       body: JSON.stringify({ action: 'getFormulas', token: getAuthToken_() })
+     });
         const json = await res.json();
+        if (json.authRequired) { closeFormulaModal(); forceRelogin_(json.error); return; }
         if (!json.ok || !json.formulas) throw new Error(json.error || '응답 형식 오류');
         applyLoadedFormulas(json.formulas);
         formulaState.statusMsg = `시트 불러오기 완료 (${json.formulas.rows.length}행)`;
@@ -4341,7 +4452,7 @@ function refreshAllAfterFormula_() {
         const res = await fetch(FORMULA_API_URL, {
           method: 'POST',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'saveFormulas', updates })
+          body: JSON.stringify({ action: 'saveFormulas', updates, token: getAuthToken_() })
         });
         const json = await res.json();
         if (!json.ok || !json.formulas) throw new Error(json.error || '저장 응답 오류');
