@@ -1017,6 +1017,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
 
       // 실시간 수취·누적 상태값
       let lowWinesStockL = 0;   // REC_LOW 현재 잔량
+      let spiritStagedL = 0; // 전날 2차 증류기에 미리 옮겨둔 로우와인 양
       let feintsStockL   = 0;   // REC_HT (초·후류) 현재 잔량
       let heartsStockL   = 0;   // REC_HEARTS (본류) 현재 잔량
       let tank3NewMakeL  = 0;   // 기존 저장탱크 왼쪽 3번째 제성조(4,300L) 누적 생산량
@@ -1238,7 +1239,8 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
           totalSpiritBatches++;
           // 직전 2차 증류 완료 이후에만 다음 장입 시작
           let sStart = schedRole('manager', 'STILL_SPIRIT', '증류 시작 점검 (5분)', workStart, 5);
-          const useLowL = Math.min(lowWinesStockL > 0 ? lowWinesStockL : spiritChargeL, 1300);
+          const useLowL = Math.min(spiritStagedL > 0 ? spiritStagedL : (lowWinesStockL > 0 ? lowWinesStockL : spiritChargeL), 1300);
+          spiritStagedL = Math.max(0, spiritStagedL - useLowL);
 
           // (2) 2회차부터 초·후류(REC_HT) 분리 이송 (총량 1,300L 상한)
           const remainCapL = Math.max(0, 1300 - useLowL);
@@ -1298,6 +1300,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
           const lowXferMin = Math.max(5, Math.round(useLowL / pumpLpm));
           rStart = schedEquip('REC_LOW', `로우와인 이송 (${Math.round(useLowL)}L→2차·${lowXferMin}분)`, rStart, lowXferMin, 'theory', { stage: 'low_to_spirit', chargeL: useLowL });
           lowWinesStockL = Math.max(0, lowWinesStockL - useLowL);
+          spiritStagedL += useLowL;
           schedRole('worker', 'REC_LOW', '로우와인 호스해체 (5분)', rStart, 5, { stage: 'hose_off' });  
 
           // (3) 1차 증류 후 세척: 평상시 배출·온수 수세(15분), 5일마다 약품 CIP(50분)
