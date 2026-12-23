@@ -1237,7 +1237,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
           if (doSpirit) {
           totalSpiritBatches++;
           // 직전 2차 증류 완료 이후에만 다음 장입 시작
-          let sStart = Math.max(workStart + 15, lastSpiritEndMin);
+          let sStart = schedRole('manager', 'STILL_SPIRIT', '증류 시작 점검 (5분)', workStart, 5);
           const useLowL = Math.min(lowWinesStockL > 0 ? lowWinesStockL : spiritChargeL, 1300);
 
           // (2) 2회차부터 초·후류(REC_HT) 분리 이송 (총량 1,300L 상한)
@@ -1280,9 +1280,15 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
           wStart = schedRole('worker', 'PUMP_CART', '워시스틸 호스연결 (5분)', wStart, 5, 'prep', { stage: 'hose_wash' });
           wStart = schedEquip('PUMP_CART', `발효액 이송 (${washChargeL}L→1차·${washXferMin}분)`, wStart, washXferMin, 'theory', { stage: 'wash_charge', chargeL: washChargeL, srcFerm: washTank.id });
           wStart = schedRole('worker', 'PUMP_CART', '워시스틸 호스해체 (5분)', wStart, 5, 'prep', { stage: 'hose_off' });
+          // 발효액 이송 완료 후 비워진 발효조 CIP (50분: 연결 5 + 약품 30 + 린스 10 + 해체 5)
+          let fCip = schedRole('worker', washTank.id, `${washTank.name} CIP 연결 (5분)`, wStart, 5, { stage: 'cip_hose_on' });
+          fCip = schedEquip('CIP_200', `${washTank.name} 약품 CIP (30분)`, fCip, 30, 'cip', { stage: 'ferm_cip' });
+          fCip = schedEquip('CIP_200', `${washTank.name} 물 린스 (10분)`, fCip, 10, 'cip', { stage: 'ferm_rinse' });
+          schedRole('worker', washTank.id, `${washTank.name} CIP 해체 (5분)`, fCip, 5, { stage: 'cip_hose_off' });
 
           // (2) 1차 워시스틸 증류 실행 + 로우와인(REC_LOW) 회수량 누적
           const washEnd = schedEquip('STILL_WASH', `1차 워시 (${washChargeL}L)`, wStart, washStillMin, 'distill', { stage: 'wash_run', chargeL: washChargeL });
+          schedRole('worker', 'STILL_WASH', `1차 거품제어 감시 (${washFoamMin}분)`, wStart + washFullHeatMin, washFoamMin);  
           const lowMadeL = Math.round(washChargeL * lowWinesPct);
           lowWinesStockL += lowMadeL;
           // 1차 증류 종료 시점과 (당일 2차 증류가 있으면) 2차 증류+CIP 완료 시점 중 늦은 때에 이송
