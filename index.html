@@ -1010,10 +1010,10 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
       let totalSpiritBatches = 0;
    
       // 증류 회수율 (시트 Process_Params 연동, 미연동 시 기본값)
-      const lowWinesPct = (getParam('low_wines_recovery_pct') ?? 33) / 100;
-      const heartsPct   = (getParam('hearts_recovery_pct')   ?? 25) / 100;
-      const feintsPct   = (getParam('feints_recovery_pct')   ?? 25) / 100;
-      const TANK3_CAP_L =  getParam('tank3_cap_l')           ?? 4300;
+      const lowWinesPct = 33 / 100;
+      const heartsPct   = 25 / 100;
+      const feintsPct   = 25 / 100;
+      const TANK3_CAP_L = 4300;
 
       // 실시간 수취·누적 상태값
       let lowWinesStockL = 0;   // REC_LOW 현재 잔량
