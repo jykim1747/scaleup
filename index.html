@@ -639,7 +639,7 @@
       { ID:'PUMP_CART', Zone:'당화/발효실', Name:'Mobile Cart Pump', Status:'이동식', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:3, Rate_Unit:'T/H', Power_kW:2.2, Dim_mm:'코드 25m', Material:'SUS304', Notes:'식품용 호스(6m×2, 8m×2), 발효액→워시스틸 수동 체결' },
       { ID:'CIP_200', Zone:'당화/발효실', Name:'200L Mobile CIP Cart', Status:'이동식', Work_Vol_L:200, Total_Vol_L:200, Capacity_Rate:3, Rate_Unit:'T/H', Power_kW:1.5, Dim_mm:'이동식 카트', Material:'SUS304', Notes:'단일 탱크 가열식 이동형 CIP' },
       { ID:'STILL_WASH', Zone:'증류실', Name:'2000L Wash Still (1차 증류기)', Status:'신규', Work_Vol_L:2000, Total_Vol_L:3200, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'H~3450(스완넥)', Material:'T2 적동(5/3mm)', Notes:'스팀 ≤0.3MPa, 1단 웜코일(CT100)+2단 냉수(칠러), L-DENS 7400' },
-      { ID:'STILL_SPIRIT', Zone:'증류실', Name:'1200L Spirit Still (2차 증류기)', Status:'신규', Work_Vol_L:1200, Total_Vol_L:1700, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'H~3200', Material:'T2 적동(5/3mm)', Notes:'스팀 ≤0.3MPa, 1단 웜코일(CT100)+2단 냉수(칠러), L-DENS 7400' },
+      { ID:'STILL_SPIRIT', Zone:'증류실', Name:'1300L Spirit Still (2차 증류기)', Status:'신규', Work_Vol_L:1300, Total_Vol_L:1850, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'H~3200', Material:'T2 적동(5/3mm)', Notes:'스팀 ≤0.3MPa, 1단 웜코일(CT100)+2단 냉수(칠러), L-DENS 7400' },
       { ID:'SAFE_1', Zone:'증류실', Name:'Spirit Safe', Status:'신규', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'오픈커버형', Material:'SUS304/아크릴', Notes:'관리자 초류/본류/후류 컷팅 조작 및 L-DENS 확인' },
       { ID:'REC_LOW', Zone:'증류실', Name:'Low Wines Receiver', Status:'신규', Work_Vol_L:1200, Total_Vol_L:1200, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'-', Material:'SUS304 (3mm)', Notes:'1차 조류액(Low Wines) 1배치 저장 후 (1:1 확정) 2차 증류 투입' },
       { ID:'REC_HT', Zone:'증류실', Name:'Heads & Tails Receiver', Status:'신규', Work_Vol_L:900, Total_Vol_L:900, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'-', Material:'SUS304 (3mm)', Notes:'초류/후류 저장 (최종견적 900L 확정)' },
@@ -2164,7 +2164,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         });
       }
       makeStill('STILL_WASH', '2000L 워시스틸', 2.0, -2.4, 0.90, 3.55, 4.15, false);
-      makeStill('STILL_SPIRIT', '1200L 스피릿스틸', 8.0, -2.4, 0.74, 3.45, 5.95, true);
+      makeStill('STILL_SPIRIT', '1300L 스피릿스틸', 8.0, -2.4, 0.74, 3.45, 5.95, true);
 
       // SAFE_1 (데크 정중앙 브라스·유리 스피릿 세이프)
       {
@@ -2235,9 +2235,9 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
       // Silo -> Mill -> Mash Tun (Flexible Screw Conveyors 1 & 2)
       addFlowPipe([[-13.2, 0.65, -3.1], [-11.6, 0.85, -3.15], [-10.1, 1.35, -3.2]], 0xfacc15, 0.045, 'grain', 5);
       addFlowPipe([[-10.1, 0.45, -3.2], [-10.0, 2.8, -2.3], [-9.72, 3.55, -1.55]], 0xfacc15, 0.045, 'grain', 5);
-      // Dust Collector Ducts (Exterior DB3000-2 -> Mill & Mash Hopper)
-      addFlowPipe([[-12.7, 1.75, -1.0], [-11.5, 2.35, -1.5], [-10.1, 1.4, -3.1]], 0x94a3b8, 0.055, 'dust', 4);
-      addFlowPipe([[-12.7, 1.75, -1.0], [-11.5, 3.1, -1.4], [-9.72, 3.55, -1.55]], 0x94a3b8, 0.055, 'dust', 4);
+      // Dust Collector Ducts (Mill & Mash Hopper -> Exterior DB3000-2 흡입)
+      addFlowPipe([[-10.1, 1.4, -3.1], [-11.5, 2.35, -1.5], [-12.7, 1.75, -1.0]], 0x94a3b8, 0.055, 'dust', 4);
+      addFlowPipe([[-9.72, 3.55, -1.55], [-11.5, 3.1, -1.4], [-12.7, 1.75, -1.0]], 0x94a3b8, 0.055, 'dust', 4);
       // Hot Water Supply (HWT -> Mash Tun)
       addFlowPipe([[-6.1, 0.6, 3.0], [-4.8, 0.3, 3.0], [-7.5, 3.35, 0.6], [-9.72, 3.55, -1.55]], 0xf97316, 0.038, 'hwt', 6);
       // Wort Cooling & Transfer (Surge -> PHE -> 공용 헤더 -> FERM_1~4 분기)
