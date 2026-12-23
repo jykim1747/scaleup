@@ -2770,11 +2770,11 @@ if (id === 'SILO_2T') {
           res.status = day.lowWinesEnd >= lowPer ? '2차 증류 대기' : (day.lowWinesEnd > 0 ? '저장 중' : '대기');
           res.details.push(['누적 조류 배치', `${day.lowWinesEnd} / ${lowPer} 배치`], ['추정 도수', '약 24~26 % ABV']);
         } else if (id === 'REC_HEARTS') {
-          res.val = day.doSpirit ? 320 : 180;
+          res.val = day.doSpirit ? 320 : 0;
           res.status = day.doSpirit ? '본류 채취 중' : '저장 중';
           res.details.push(['추정 도수 (New Make)', '약 68~70 % ABV'], ['최종 견적 용량', '900 L 확정']);
         } else {
-          res.val = day.doSpirit ? 260 : 120;
+          res.val = day.doSpirit ? 260 : 0;
           res.status = day.doSpirit ? '초·후류 회수' : '저장 중';
           res.details.push(['추정 도수', '초류 76% / 후류 35%'], ['최종 견적 용량', '900 L 확정']);
         }
