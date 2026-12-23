@@ -1241,9 +1241,9 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
 
           // (1) 발효조 -> 1차 워시스틸 이송 (호스 연결 5분 -> 이송 -> 해체 5분)
           const washXferMin = Math.max(5, Math.round(washChargeL / pumpLpm));
-          wStart = schedEquip('PUMP_CART', '워시스틸 호스연결 (5분)', wStart, 5, 'prep', { stage: 'hose_wash' });
+          wStart = schedRole('worker', 'PUMP_CART', '워시스틸 호스연결 (5분)', wStart, 5, 'prep', { stage: 'hose_wash' });
           wStart = schedEquip('PUMP_CART', `발효액 이송 (${washChargeL}L→1차·${washXferMin}분)`, wStart, washXferMin, 'theory', { stage: 'wash_charge', chargeL: washChargeL, srcFerm: washTank.id });
-          wStart = schedEquip('PUMP_CART', '워시스틸 호스해체 (5분)', wStart, 5, 'prep', { stage: 'hose_off' });
+          wStart = schedRole('worker', 'PUMP_CART', '워시스틸 호스해체 (5분)', wStart, 5, 'prep', { stage: 'hose_off' });
 
           // (2) 1차 워시스틸 증류 실행 + 로우와인(REC_LOW) 회수량 누적
           const washEnd = schedEquip('STILL_WASH', `1차 워시 (${washChargeL}L)`, wStart, washStillMin, 'distill', { stage: 'wash_run', chargeL: washChargeL });
@@ -1252,10 +1252,10 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
 
           // (3) 1차 증류 후 세척: 평상시 배출·온수 수세(15분), 5일마다 약품 CIP(50분)
           if (d % 5 === 0) {
-            let cStart = schedEquip('STILL_WASH', '워시스틸 CIP 연결 (5분)', washEnd, 5, 'prep', { stage: 'cip_hose_on' });
+            let cStart = schedRole('worker', 'STILL_WASH', '워시스틸 CIP 연결 (5분)', washEnd, 5, 'prep', { stage: 'cip_hose_on' });
             cStart = schedEquip('STILL_WASH', '워시스틸 약품 CIP (30분)', cStart, 30, 'cip', { stage: 'wash_cip' });
             cStart = schedEquip('STILL_WASH', '워시스틸 물 린스 (10분)', cStart, 10, 'cip', { stage: 'wash_rinse' });
-            schedEquip('STILL_WASH', '워시스틸 CIP 해체 (5분)', cStart, 5, 'prep', { stage: 'cip_hose_off' });
+            schedRole('worker', 'STILL_WASH', '워시스틸 CIP 해체 (5분)', cStart, 5, 'prep', { stage: 'cip_hose_off' });
           } else {
             schedEquip('STILL_WASH', '잔액 배출·온수 수세 (15분)', washEnd, 15, 'cip', { stage: 'wash_rinse' });
           }
@@ -1269,20 +1269,20 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
           // (1) 로우와인 분리 이송 (호스연결 5분 -> 이송 -> 해체 5분)
           const useLowL = Math.min(lowWinesStockL > 0 ? lowWinesStockL : spiritChargeL, 1300);
           const lowXferMin = Math.max(5, Math.round(useLowL / pumpLpm));
-          sStart = schedEquip('REC_LOW', '로우와인 호스연결 (5분)', sStart, 5, 'prep', { stage: 'hose_low' });
+          sStart = schedRole('worker', 'REC_LOW', '로우와인 호스연결 (5분)', sStart, 5, 'prep', { stage: 'hose_low' });
           sStart = schedEquip('REC_LOW', `로우와인 이송 (${Math.round(useLowL)}L→2차·${lowXferMin}분)`, sStart, lowXferMin, 'theory', { stage: 'low_to_spirit', chargeL: useLowL });
           lowWinesStockL = Math.max(0, lowWinesStockL - useLowL);
-          sStart = schedEquip('REC_LOW', '로우와인 호스해체 (5분)', sStart, 5, 'prep', { stage: 'hose_off' });
+          sStart = schedRole('worker', 'REC_LOW', '로우와인 호스해체 (5분)', sStart, 5, 'prep', { stage: 'hose_off' });
 
           // (2) 2회차부터 초·후류(REC_HT) 분리 이송 (총량 1,300L 상한)
           const remainCapL = Math.max(0, 1300 - useLowL);
           const useFeintsL = totalSpiritBatches > 1 ? Math.min(feintsStockL, remainCapL) : 0;
           if (useFeintsL > 0) {
             const htXferMin = Math.max(5, Math.round(useFeintsL / pumpLpm));
-            sStart = schedEquip('REC_HT', '초·후류 호스연결 (5분)', sStart, 5, 'prep', { stage: 'hose_ht' });
+            sStart = schedRole('worker', 'REC_HT', '초·후류 호스연결 (5분)', sStart, 5, 'prep', { stage: 'hose_ht' });
             sStart = schedEquip('REC_HT', `초·후류 이송 (${Math.round(useFeintsL)}L→2차·${htXferMin}분)`, sStart, htXferMin, 'theory', { stage: 'ht_to_spirit', chargeL: useFeintsL });
             feintsStockL = Math.max(0, feintsStockL - useFeintsL);
-            sStart = schedEquip('REC_HT', '초·후류 호스해체 (5분)', sStart, 5, 'prep', { stage: 'hose_off' });
+            sStart = schedRole('worker', 'REC_HT', '초·후류 호스해체 (5분)', sStart, 5, 'prep', { stage: 'hose_off' });
           }
 
           // (3) 2차 스피릿 증류 실행
@@ -1297,11 +1297,11 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
 
           // (4) 본류(뉴메이크) -> 기존 저장탱크 3번 제성조(4,300L) 이송
           const heartsXferMin = Math.max(5, Math.round(heartsMadeL / pumpLpm));
-          let hStart = schedEquip('REC_HEARTS', '제성조 호스연결 (5분)', spiritEnd, 5, 'prep', { stage: 'hose_tank3' });
+          let hStart = schedRole('worker', 'REC_HEARTS', '제성조 호스연결 (5분)', spiritEnd, 5, 'prep', { stage: 'hose_tank3' });
           hStart = schedEquip('REC_HEARTS', `본류→3번 제성조 이송 (${heartsMadeL}L·${heartsXferMin}분)`, hStart, heartsXferMin, 'theory', { stage: 'hearts_to_tank3', chargeL: heartsMadeL });
           heartsStockL = Math.max(0, heartsStockL - heartsMadeL);
           tank3NewMakeL = Math.min(TANK3_CAP_L, tank3NewMakeL + heartsMadeL);
-          lastSpiritEndMin = schedEquip('REC_HEARTS', '제성조 호스해체 (5분)', hStart, 5, 'prep', { stage: 'hose_off' });
+          lastSpiritEndMin = schedRole('worker', 'REC_HEARTS', '제성조 호스해체 (5분)', hStart, 5, 'prep', { stage: 'hose_off' });
         }
         if (needSiloRefill) {
           const lastHumanEnd = Math.max(
@@ -1447,6 +1447,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
           fermEndState: ferm.map(f => ({ ...f })),
           fermStartState: fermSnapshot,
           lowWinesEnd: lowWinesBatches,
+          tank3EndL: tank3NewMakeL,
           tasks, profile,
           daySteamPeak, dayChillerPeak, dayCtPeak,
           maxHumanEnd, overtimeMin
@@ -2270,11 +2271,16 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         const g = new THREE.Group();
         const xs = [1.4, 3.3, 5.2, 7.1, 9.0, 10.9];
         const shells = [];
-        xs.forEach(tx => {
+        let tank3Liq = null;
+        xs.forEach((tx, idx) => {
           const sg = new THREE.Group();
           addLegs(sg, 0.65, 0.42);
           const body = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 1.55, 20), MAT.sts);
           body.position.y = 1.2; sg.add(body);
+          if (idx === 2) {
+            tank3Liq = createLiquidCylinder(0.58, 1.42, 0.45, MAT.spirit.clone());
+            sg.add(tank3Liq);
+          }
           const top = new THREE.Mesh(new THREE.ConeGeometry(0.65, 0.22, 20), MAT.sts);
           top.position.y = 2.08; sg.add(top);
           sg.position.set(tx, 0, 2.9);
@@ -2283,6 +2289,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         });
         registerEquip('EX_TANK_1_6', g, '기존 저장/제성 탱크 (6기)', {
           labelPos: { x: 6.1, y: 2.6, z: 2.9 },
+          liquidMesh: tank3Liq,
           shellMeshes: shells
         });
       }
@@ -2859,6 +2866,28 @@ if (id === 'SILO_2T') {
         res.val = myTask ? 180 : 120;
         if (myTask) { res.status = 'CIP 세척'; res.badgeCls = 'bg-sky-500/20 text-sky-300 border-sky-500/40'; res.kw = 1.5; res.flowText = '50 L/min 순환'; }
         res.details.push(['세척수 온도', myTask ? '70 ℃ (가열 순환)' : '25 ℃ 대기']);
+      } else if (id === 'EX_TANK_1_6') {
+        res.cap = Number(p.tank3_cap_l) || getF('tank3_cap_l', 4300);
+        const endL = day.tank3EndL || 0;
+        const xferTk = day.tasks.find(tk => tk.stage === 'hearts_to_tank3');
+        if (xferTk) {
+          const madeL = xferTk.chargeL || 0;
+          const startL = Math.max(0, endL - madeL);
+          if (m < xferTk.start) {
+            res.val = startL;
+          } else if (m <= xferTk.end) {
+            const prog = (m - xferTk.start) / Math.max(1, xferTk.end - xferTk.start);
+            res.val = Math.round(startL + madeL * prog);
+            res.status = '본류 이송 중';
+            res.badgeCls = 'bg-sky-500/20 text-sky-300 border-sky-500/40';
+            res.flowText = `+${p.pump_rate_lpm} L/min`;
+          } else {
+            res.val = endL;
+          }
+        } else {
+          res.val = endL;
+        }
+        res.details.push(['3번 제성조 누적', `${res.val.toLocaleString()} / ${res.cap.toLocaleString()} L`]);
       } else if (id === 'CT_NEW_150') {
         res.val = 5400;
         if (pt.ct > 0) { res.status = '가동 중'; res.badgeCls = 'bg-blue-500/20 text-blue-300 border-blue-500/40'; res.ct = pt.ct; res.kw = 4.5; res.flowText = '순환 가동'; }
@@ -3095,7 +3124,7 @@ if (id === 'SILO_2T') {
 
       // Sync all 3D internal liquid meshes with live telemetry
       ['SILO_2T', 'MASH_1', 'SURGE_1', 'HWT_4T', 'FERM_1', 'FERM_2', 'FERM_3', 'FERM_4',
-       'STILL_WASH', 'STILL_SPIRIT', 'REC_LOW', 'REC_HT', 'REC_HEARTS', 'CIP_200', 'CT_NEW_150'].forEach(tid => {
+       'STILL_WASH', 'STILL_SPIRIT', 'REC_LOW', 'REC_HT', 'REC_HEARTS', 'CIP_200', 'CT_NEW_150', 'EX_TANK_1_6'].forEach(tid => {
         const o = eqMap.get(tid);
         if (!o || !o.liquidMesh) return;
         const tl = computeLiveTelemetry(tid, day, m);
