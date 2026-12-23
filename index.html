@@ -1716,12 +1716,12 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         edges.position.copy(m.position);
         scene.add(edges);
       };
-      addWall(24.0, CEILING_H, 0.16, 0.5, CEILING_H / 2, -4.25);
+      addWall(24.0, CEILING_H, 0.16, 0.5, CEILING_H / 2, 4.25);
       addWall(0.16, CEILING_H, 8.5, -11.5, CEILING_H / 2, 0);
       addWall(0.16, CEILING_H, 8.5, 12.5, CEILING_H / 2, 0);
-      addWall(0.16, CEILING_H, 1.35, 0, CEILING_H / 2, -3.575);
-      addWall(0.16, CEILING_H - 2.2, 1.4, 0, 2.2 + (CEILING_H - 2.2) / 2, -2.2);
-      addWall(0.16, CEILING_H, 5.75, 0, CEILING_H / 2, 1.375);
+      addWall(0.16, CEILING_H, 0.30, 0, CEILING_H / 2, -4.10);               // 뒤쪽 짧은 벽 (30cm: -4.25 ~ -3.95)
+      addWall(0.16, CEILING_H - 2.2, 1.4, 0, 2.2 + (CEILING_H - 2.2) / 2, -3.25); // 문 상인방 (폭 1.4m: -3.95 ~ -2.55)
+      addWall(0.16, CEILING_H, 6.80, 0, CEILING_H / 2, 0.85);                // 앞쪽 긴 벽 (6.80m: -2.55 ~ +4.25)
 
       // Ceiling Reference Plane Y = 3.647m
       ceilingGroup = new THREE.Group();
