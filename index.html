@@ -2792,7 +2792,8 @@ if (id === 'SILO_2T') {
         } else if (distTk && m >= distTk.start && m <= distTk.end) {
           const el = m - distTk.start;
           const prog = el / Math.max(1, distTk.end - distTk.start);
-          res.val = Math.round(cap * (1 - prog * 0.35));
+          const startL = distTk.chargeL || cap;
+          res.val = Math.round(startL * (1 - prog * 0.35));
           res.status = '증류 중'; res.badgeCls = 'bg-purple-500/25 text-purple-200 border-purple-400/50';
           if (isWash) {
             if (el < s.washFullHeatMin) {
