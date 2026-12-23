@@ -1235,6 +1235,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         }
 
        if (doWash) {
+          const washChargeL = 2000; // 1차 워시스틸 장입량 (L) — 기존 변수명이 있다면 그 변수로 교체 가능
           let wStart = workStart + 10;
 
           // (1) 발효조 -> 1차 워시스틸 이송 (호스 연결 5분 -> 이송 -> 해체 5분)
