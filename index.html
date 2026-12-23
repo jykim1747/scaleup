@@ -1010,10 +1010,10 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
       let totalSpiritBatches = 0;
    
       // 증류 회수율 (시트 Process_Params 연동, 미연동 시 기본값)
-      const lowWinesPct = 33 / 100;
-      const heartsPct   = 25 / 100;
-      const feintsPct   = 25 / 100;
-      const TANK3_CAP_L = 4300;
+      const lowWinesPct = (Number(p.low_wines_recovery_pct) || getF('low_wines_recovery_pct', 33)) / 100;
+      const heartsPct   = (Number(p.hearts_recovery_pct)   || getF('hearts_recovery_pct', 25)) / 100;
+      const feintsPct   = (Number(p.feints_recovery_pct)   || getF('feints_recovery_pct', 25)) / 100;
+      const TANK3_CAP_L =  Number(p.tank3_cap_l)            || getF('tank3_cap_l', 4300);
 
       // 실시간 수취·누적 상태값
       let lowWinesStockL = 0;   // REC_LOW 현재 잔량
@@ -1234,14 +1234,15 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
           schedEquip('CIP_200', '당화조 CIP 세척 순환', tCipMove, cipMin, 'cip');
         }
 
-       if (doWash) {
-          const washChargeL = 2000; // 1차 워시스틸 장입량 (L) — 기존 변수명이 있다면 그 변수로 교체 가능
+          if (doWash) {
+          totalWashBatches++;
+          const washChargeL = mainWortL; // 1차 워시스틸 장입량 = 본맥즙량(mainWortL)
           let wStart = workStart + 10;
 
           // (1) 발효조 -> 1차 워시스틸 이송 (호스 연결 5분 -> 이송 -> 해체 5분)
           const washXferMin = Math.max(5, Math.round(washChargeL / pumpLpm));
           wStart = schedEquip('PUMP_CART', '워시스틸 호스연결 (5분)', wStart, 5, 'prep', { stage: 'hose_wash' });
-          wStart = schedEquip('PUMP_CART', `발효액 이송 (${washChargeL}L→1차·${washXferMin}분)`, wStart, washXferMin, 'theory', { stage: 'wash_charge', chargeL: washChargeL });
+          wStart = schedEquip('PUMP_CART', `발효액 이송 (${washChargeL}L→1차·${washXferMin}분)`, wStart, washXferMin, 'theory', { stage: 'wash_charge', chargeL: washChargeL, srcFerm: washTank.id });
           wStart = schedEquip('PUMP_CART', '워시스틸 호스해체 (5분)', wStart, 5, 'prep', { stage: 'hose_off' });
 
           // (2) 1차 워시스틸 증류 실행 + 로우와인(REC_LOW) 회수량 누적
@@ -1249,9 +1250,8 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
           const lowMadeL = Math.round(washChargeL * lowWinesPct);
           lowWinesStockL += lowMadeL;
 
-          // (3) 1차 증류 후 세척: 평상시 배출·온수 수세(15분), 5일차(주 1회) 약품 CIP(50분)
-          // 방법 1: 기존 반복문 변수가 dayIdx라면
-          if (dayIdx % 5 === 0) {
+          // (3) 1차 증류 후 세척: 평상시 배출·온수 수세(15분), 5일마다 약품 CIP(50분)
+          if (d % 5 === 0) {
             let cStart = schedEquip('STILL_WASH', '워시스틸 CIP 연결 (5분)', washEnd, 5, 'prep', { stage: 'cip_hose_on' });
             cStart = schedEquip('STILL_WASH', '워시스틸 약품 CIP (30분)', cStart, 30, 'cip', { stage: 'wash_cip' });
             cStart = schedEquip('STILL_WASH', '워시스틸 물 린스 (10분)', cStart, 10, 'cip', { stage: 'wash_rinse' });
