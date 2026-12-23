@@ -1234,45 +1234,11 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
           schedEquip('CIP_200', '당화조 CIP 세척 순환', tCipMove, cipMin, 'cip');
         }
 
-          if (doWash) {
-          totalWashBatches++;
-          const washChargeL = mainWortL; // 1차 워시스틸 장입량 = 본맥즙량(mainWortL)
-          let wStart = workStart + 10;
-
-          // (1) 발효조 -> 1차 워시스틸 이송 (호스 연결 5분 -> 이송 -> 해체 5분)
-          const washXferMin = Math.max(5, Math.round(washChargeL / pumpLpm));
-          wStart = schedRole('worker', 'PUMP_CART', '워시스틸 호스연결 (5분)', wStart, 5, 'prep', { stage: 'hose_wash' });
-          wStart = schedEquip('PUMP_CART', `발효액 이송 (${washChargeL}L→1차·${washXferMin}분)`, wStart, washXferMin, 'theory', { stage: 'wash_charge', chargeL: washChargeL, srcFerm: washTank.id });
-          wStart = schedRole('worker', 'PUMP_CART', '워시스틸 호스해체 (5분)', wStart, 5, 'prep', { stage: 'hose_off' });
-
-          // (2) 1차 워시스틸 증류 실행 + 로우와인(REC_LOW) 회수량 누적
-          const washEnd = schedEquip('STILL_WASH', `1차 워시 (${washChargeL}L)`, wStart, washStillMin, 'distill', { stage: 'wash_run', chargeL: washChargeL });
-          const lowMadeL = Math.round(washChargeL * lowWinesPct);
-          lowWinesStockL += lowMadeL;
-
-          // (3) 1차 증류 후 세척: 평상시 배출·온수 수세(15분), 5일마다 약품 CIP(50분)
-          if (d % 5 === 0) {
-            let cStart = schedRole('worker', 'STILL_WASH', '워시스틸 CIP 연결 (5분)', washEnd, 5, 'prep', { stage: 'cip_hose_on' });
-            cStart = schedEquip('STILL_WASH', '워시스틸 약품 CIP (30분)', cStart, 30, 'cip', { stage: 'wash_cip' });
-            cStart = schedEquip('STILL_WASH', '워시스틸 물 린스 (10분)', cStart, 10, 'cip', { stage: 'wash_rinse' });
-            schedRole('worker', 'STILL_WASH', '워시스틸 CIP 해체 (5분)', cStart, 5, 'prep', { stage: 'cip_hose_off' });
-          } else {
-            schedEquip('STILL_WASH', '잔액 배출·온수 수세 (15분)', washEnd, 15, 'cip', { stage: 'wash_rinse' });
-          }
-        }
-
-       if (doSpirit) {
+          if (doSpirit) {
           totalSpiritBatches++;
           // 직전 2차 증류 완료 이후에만 다음 장입 시작
           let sStart = Math.max(workStart + 15, lastSpiritEndMin);
-
-          // (1) 로우와인 분리 이송 (호스연결 5분 -> 이송 -> 해체 5분)
           const useLowL = Math.min(lowWinesStockL > 0 ? lowWinesStockL : spiritChargeL, 1300);
-          const lowXferMin = Math.max(5, Math.round(useLowL / pumpLpm));
-          sStart = schedRole('worker', 'REC_LOW', '로우와인 호스연결 (5분)', sStart, 5, 'prep', { stage: 'hose_low' });
-          sStart = schedEquip('REC_LOW', `로우와인 이송 (${Math.round(useLowL)}L→2차·${lowXferMin}분)`, sStart, lowXferMin, 'theory', { stage: 'low_to_spirit', chargeL: useLowL });
-          lowWinesStockL = Math.max(0, lowWinesStockL - useLowL);
-          sStart = schedRole('worker', 'REC_LOW', '로우와인 호스해체 (5분)', sStart, 5, 'prep', { stage: 'hose_off' });
 
           // (2) 2회차부터 초·후류(REC_HT) 분리 이송 (총량 1,300L 상한)
           const remainCapL = Math.max(0, 1300 - useLowL);
@@ -1303,6 +1269,43 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
           tank3NewMakeL = Math.min(TANK3_CAP_L, tank3NewMakeL + heartsMadeL);
           lastSpiritEndMin = schedRole('worker', 'REC_HEARTS', '제성조 호스해체 (5분)', hStart, 5, 'prep', { stage: 'hose_off' });
         }
+        
+          if (doWash) {
+          totalWashBatches++;
+          const washChargeL = mainWortL; // 1차 워시스틸 장입량 = 본맥즙량(mainWortL)
+          let wStart = workStart + 10;
+
+          // (1) 발효조 -> 1차 워시스틸 이송 (호스 연결 5분 -> 이송 -> 해체 5분)
+          const washXferMin = Math.max(5, Math.round(washChargeL / pumpLpm));
+          wStart = schedRole('worker', 'PUMP_CART', '워시스틸 호스연결 (5분)', wStart, 5, 'prep', { stage: 'hose_wash' });
+          wStart = schedEquip('PUMP_CART', `발효액 이송 (${washChargeL}L→1차·${washXferMin}분)`, wStart, washXferMin, 'theory', { stage: 'wash_charge', chargeL: washChargeL, srcFerm: washTank.id });
+          wStart = schedRole('worker', 'PUMP_CART', '워시스틸 호스해체 (5분)', wStart, 5, 'prep', { stage: 'hose_off' });
+
+          // (2) 1차 워시스틸 증류 실행 + 로우와인(REC_LOW) 회수량 누적
+          const washEnd = schedEquip('STILL_WASH', `1차 워시 (${washChargeL}L)`, wStart, washStillMin, 'distill', { stage: 'wash_run', chargeL: washChargeL });
+          const lowMadeL = Math.round(washChargeL * lowWinesPct);
+          lowWinesStockL += lowMadeL;
+          // 1차 증류 종료 시점과 (당일 2차 증류가 있으면) 2차 증류+CIP 완료 시점 중 늦은 때에 이송
+          const rReady = doSpirit ? Math.max(washEnd, lastSpiritEndMin) : washEnd;
+          let rStart = schedRole('worker', 'REC_LOW', '로우와인 호스연결 (5분)', rReady, 5, { stage: 'hose_low' });
+          const useLowL = Math.min(lowWinesStockL, 1300);
+          const lowXferMin = Math.max(5, Math.round(useLowL / pumpLpm));
+          rStart = schedEquip('REC_LOW', `로우와인 이송 (${Math.round(useLowL)}L→2차·${lowXferMin}분)`, rStart, lowXferMin, 'theory', { stage: 'low_to_spirit', chargeL: useLowL });
+          lowWinesStockL = Math.max(0, lowWinesStockL - useLowL);
+          schedRole('worker', 'REC_LOW', '로우와인 호스해체 (5분)', rStart, 5, { stage: 'hose_off' });  
+
+          // (3) 1차 증류 후 세척: 평상시 배출·온수 수세(15분), 5일마다 약품 CIP(50분)
+          if (d % 5 === 0) {
+            let cStart = schedRole('worker', 'STILL_WASH', '워시스틸 CIP 연결 (5분)', washEnd, 5, 'prep', { stage: 'cip_hose_on' });
+            cStart = schedEquip('STILL_WASH', '워시스틸 약품 CIP (30분)', cStart, 30, 'cip', { stage: 'wash_cip' });
+            cStart = schedEquip('STILL_WASH', '워시스틸 물 린스 (10분)', cStart, 10, 'cip', { stage: 'wash_rinse' });
+            schedRole('worker', 'STILL_WASH', '워시스틸 CIP 해체 (5분)', cStart, 5, 'prep', { stage: 'cip_hose_off' });
+          } else {
+            schedEquip('STILL_WASH', '잔액 배출·온수 수세 (15분)', washEnd, 15, 'cip', { stage: 'wash_rinse' });
+          }
+        }
+
+
         if (needSiloRefill) {
           const lastHumanEnd = Math.max(
             workStart,
