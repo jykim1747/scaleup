@@ -2074,7 +2074,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
     // === INSIDE RIGHT ROOM: 증류실 (사진 대칭형 구리 콘덴서 + 2층 난간 데크 + 하부 리시버 3기) ===
       {
         const deckH = 1.35;
-        buildDeck(0.954, 9.108, -3.7, -1.1, deckH, MAT.galv, 'right');
+        buildDeck(1.200, 9.354, -3.7, -1.1, deckH, MAT.galv, 'right');
 
         // 2층 데크 스테인리스 안전난간 (사진처럼 앞면·좌측·우측 일부)
         const railG = new THREE.Group();
@@ -2091,11 +2091,11 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
           railG.add(p);
         };
         // 앞면 난간 (중앙 세이프 뒤쪽 ~ 좌우)
-        [deckH + 0.5, deckH + 0.98].forEach(ry => addRail(7.6, 4.9, ry, -1.15));
-        [1.1, 2.5, 3.9, 5.1, 6.3, 7.5, 8.7].forEach(px => addPost(px, -1.15));
+        [deckH + 0.5, deckH + 0.98].forEach(ry => addRail(7.6, 5.146, ry, -1.15));
+        [1.346, 2.746, 4.146, 5.346, 6.546, 7.746, 8.946].forEach(px => addPost(px, -1.15));
         // 좌측 난간
-        [deckH + 0.5, deckH + 0.98].forEach(ry => addRail(2.5, 1.0, ry, -2.4, Math.PI / 2));
-        addPost(1.0, -3.65);
+        [deckH + 0.5, deckH + 0.98].forEach(ry => addRail(2.5, 1.246, ry, -2.4, Math.PI / 2));
+        addPost(1.246, -3.65);
         scene.add(railG);
       }
 
@@ -2163,8 +2163,8 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
           shellMeshes: [{ mesh: pot, solidMat: MAT.copper, xrayMat: MAT.copperXray }]
         });
       }
-      makeStill('STILL_WASH', '2000L 워시스틸', 2.0, -2.4, 0.90, 3.55, 4.15, false);
-      makeStill('STILL_SPIRIT', '1300L 스피릿스틸', 8.0, -2.4, 0.74, 3.45, 5.95, true);
+      makeStill('STILL_WASH', '2000L 워시스틸', 2.246, -2.4, 0.90, 3.55, 4.396, false);
+      makeStill('STILL_SPIRIT', '1300L 스피릿스틸', 8.246, -2.4, 0.74, 3.45, 6.196, true);
 
       // SAFE_1 (데크 정중앙 브라스·유리 스피릿 세이프)
       {
@@ -2175,15 +2175,15 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         bx.position.y = 2.42; g.add(bx);
         const gl = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.44, 0.44), MAT.glass);
         gl.position.y = 2.42; g.add(gl);
-        g.position.set(5.05, 0, -1.65);
+        g.position.set(5.296, 0, -1.65);
         registerEquip('SAFE_1', g, '스피릿 세이프');
       }
 
       // 3 Receivers (사진처럼 데크 하부 1층에 수직 스테인리스 탱크 3기 나란히 배치)
       [
-        { id:'REC_LOW', lbl:'로우와인 1200L', x:3.2, r:0.56, h:0.95 },
-        { id:'REC_HT', lbl:'초·후류 900L', x:5.05, r:0.52, h:0.90 },
-        { id:'REC_HEARTS', lbl:'본류 900L', x:6.9, r:0.52, h:0.90 }
+        { id:'REC_LOW', lbl:'로우와인 1200L', x:3.446, r:0.56, h:0.95 },
+        { id:'REC_HT', lbl:'초·후류 900L', x:5.296, r:0.52, h:0.90 },
+        { id:'REC_HEARTS', lbl:'본류 900L', x:7.146, r:0.52, h:0.90 }
       ].forEach(rc => {
         const g = new THREE.Group();
         addLegs(g, rc.r * 0.85, 0.28);
@@ -2205,7 +2205,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         const g = new THREE.Group();
         const m = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.35, 0.35), MAT.blue);
         m.position.y = 0.2; g.add(m);
-        g.position.set(8.2, 0, -1.6);
+        g.position.set(8.446, 0, -1.6);
         registerEquip('PUMP_ALC', g, '알코올펌프');
       }
       // Existing 6 Storage Tanks (Right-Bottom Row)
