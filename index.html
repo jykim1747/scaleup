@@ -1214,8 +1214,12 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
 
           // 5) 2차 당화·여과 (HWT → MASH_1 → SURGE_1) → 본맥즙 냉각·이송 (SURGE_1 → PHE_1 → FERM)
           const tL2Start = Math.max(tL1End, tHwtReady);
+         const cool1Min = Math.round(out1WortL / pheLpm);
+          const cool2Min = Math.max(5, pheCoolMin - cool1Min);
+          // 1차 여과 시작 10분 뒤(서지 최소 수위 확보)부터 바로 냉각·이송 동시 진행
+          const tCool1End = schedEquip('PHE_1', `1차 맥즙 냉각·이송 (${out1WortL}L → ${mashTank.name})`, tL1Start + 10, cool1Min, 'theory', { stage: 'phe_cool', targetFerm: mashTank.id, wortVolL: out1WortL });
           const tL2End = schedEquip('MASH_1', `2차 당화·여과 (${out2WortL}L → 서지)`, tL2Start, lauter2Min, 'physics', { stage: 'lauter2' });
-          const tCoolEnd = schedEquip('PHE_1', `본맥즙 냉각·이송 (${mainWortL}L → ${mashTank.name})`, tL2End, pheCoolMin, 'theory', { stage: 'phe_cool', targetFerm: mashTank.id, wortVolL: mainWortL });
+          const tCoolEnd = schedEquip('PHE_1', `2차 맥즙 냉각·이송 (${out2WortL}L → ${mashTank.name})`, Math.max(tL2End, tCool1End), cool2Min, 'theory', { stage: 'phe_cool', targetFerm: mashTank.id, wortVolL: out2WortL });
 
           // 6) 3차 스파징·여과 (HWT → MASH_1 → 빈 SURGE_1) → 주중이면 HWT 이송, 주 마지막 날이면 비움
           const tL3End = schedEquip('MASH_1', `3차 스파징·여과 (${weakWortL}L → 서지)`, tCoolEnd, lauter3Min, 'physics', { stage: 'lauter3' });
