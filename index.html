@@ -1689,7 +1689,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
       scene.fog = new THREE.FogExp2(0xe6ebf1, 0.006);
 
       camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 140);
-      camera.position.set(-1.5, 16.5, 19.5);
+      camera.position.set(-1.5, 16.5, -19.5);
 
       renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
       renderer.setSize(container.clientWidth, container.clientHeight);
