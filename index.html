@@ -378,7 +378,11 @@
         <div id="stab-process" class="stab-pane flex-1 overflow-y-auto p-3 space-y-3 text-xs">
           <!-- 1. Schedule Mode & Mash Days -->
           <div class="bg-slate-950/60 border border-slate-800 rounded-lg p-2.5 space-y-2">
-            <div class="text-[11px] font-bold text-sky-400">1. 운영 스케줄 &amp; 당화 요일</div>
+          <details class="group">
+              <summary class="cursor-pointer list-none flex items-center justify-between text-[11px] font-bold text-sky-400">
+                <span>1. 운영 스케줄</span>
+                <span class="text-slate-400 text-[10px] group-open:rotate-180">▼</span>
+              </summary>
             <div class="grid grid-cols-2 gap-2">
               <div>
                 <label class="block text-[10px] text-slate-400 mb-0.5">시작 상태</label>
@@ -413,12 +417,17 @@
                 <button data-preset="MON,TUE,THU,FRI" class="preset-day-btn py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-200 border border-slate-700">주4회(월·화·목·금)</button>
               </div>
             </div>
+           </details>
           </div>
 
           <!-- 2. Flexible Shift & Staff Roles -->
           <div class="bg-slate-950/60 border border-slate-800 rounded-lg p-2.5 space-y-2">
           <div class="mb-2">
-  <div class="font-bold text-emerald-700">2. 현장 관리/작업자 설정</div>
+  <details class="group">
+  <summary class="cursor-pointer list-none flex items-center justify-between font-bold text-emerald-700">
+    <span>2. 관리자 및 작업자 설정</span>
+    <span class="text-slate-400 text-xs group-open:rotate-180">▼</span>
+  </summary>
   <div class="text-[10.5px] font-mono-num text-slate-400 mt-0.5">근무 09 ~ 18시 · 점심 12 ~ 13시 고정</div>
 </div>
             <div class="grid grid-cols-2 gap-2">
@@ -441,6 +450,7 @@
               <input id="inp-mgr-assist" type="checkbox" checked class="accent-emerald-400" />
               작업자 병목 시 관리자 현장 보조 허용
             </label>
+           </details>
           </div>
 
        <!-- 3. 선택일 세로형 작업 스케줄러 -->
