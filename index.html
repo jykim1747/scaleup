@@ -942,7 +942,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
 
       const washUa = getF('wash_ua_kwk', 3.2);
       const spiritUa = getF('spirit_ua_kwk', 2.3);
-      const hwtSteamKgh = barToKgh(hwtSteamBar, getF('hwt_ua_kwk', 2.2), getF('hwt_tliq_avg_c', 65));
+      const hwtSteamKgh = barToKgh(hwtSteamBar, getF('hwt_ua_kwk', 5.2), getF('hwt_tliq_avg_c', 65));
       const washHeatSteam = barToKgh(washHeatBar, washUa, getF('wash_tliq_heat_c', 60));
       const washFoamSteam = barToKgh(washFoamBar, washUa, getF('wash_tliq_foam_c', 93));
       const washRunSteam = barToKgh(washRunBar, washUa, getF('wash_tliq_run_c', 94));
@@ -4519,7 +4519,7 @@ function refreshAllAfterFormula_() {
       };
 
       const pBar    = valOf('hwt_steam_bar', 1.8);
-      const ua      = valOf('hwt_ua_kwk', 2.2);
+      const ua      = valOf('hwt_ua_kwk', 5.2);
       const tLiq    = valOf('hwt_tliq_avg_c', 65);
       const effPct  = valOf('steam_eff_pct', 90);
       const eff     = effPct / 100;
