@@ -2192,7 +2192,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
 
     // 이동 장비의 보관 위치와 작업 위치 (x, z)
     const LEES_HOME = [-8.02, -1.27], LEES_OUT = [-7.7, -6.1], LEES_PARK = [-4.6, -2.85];
-    const CIP_HOME = [-6.56, -3.1], CIP_MASH = [-8.3, 0.35];
+    const CIP_HOME = [-6.56, -3.1], CIP_MASH = [-7.7, -1.0], CIP_STILL = [2.75, 0];
     const LADDER_HOME = [-3.35, -2.6, 0];
     const PUMP_HOME = [-5.62, -2.95];
     const ALC_HOME = [10.4, -0.4], ALC_WORK = [7.6, -0.35];
@@ -2201,10 +2201,10 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
     const fermValve = id => { const [x, z] = FERM_XZ[id], [a, b] = FERM_DIR(id); return [x + a * 0.8, 0.4, z + b * 0.8]; };
     const pumpAt = id => { const [x, z] = FERM_XZ[id]; return /[12]$/.test(id) ? [x + 0.25, z - 1.65] : [x - 1.75, z - 0.2]; };
     const STILL_IN = [1.0, 0.95, -1.3]; // 발효액 고정 배관의 아래쪽 연결구 (높이와 자리는 추정)
-    // CIP 연결: [탱크, 카트 자리, 공급 연결구, 회수 연결구, 호스가 휘는 쪽] (당화조·워시스틸 연결구 자리는 추정)
+    // CIP 연결: [탱크, 카트 자리, 공급 연결구, 회수 연결구, 호스가 휘는 쪽] 공정도: 발효조는 탱크 옆 1.5인치 밸브, 당화조·온수조·서지탱크는 배치도의 탱크 옆 CIP 밸브. 워시스틸은 저장조 배관 끝 밸브(공급)와 하단 배출 밸브(회수)로 봄
     const CIP_AT = [...Object.entries(FERM_XZ).map(([id, [x, z]]) => /[12]$/.test(id) ? [id, [x - 1.0, z - 1.5], [x + .7, .58, z - .4], [x, .4, z - .8], 1] : [id, [x - 1.5, z - .95], [x - .4, .58, z - .7], [x - .8, .4, z], -1]),
-      ['MASH_1', [-8.3, .35], [-9.2, 1.2, -.27], [-9.7, .5, -.25], 1], ['STILL_WASH', [1.0, -1.1], [1.0, .95, -1.3], [1.75, .75, -1.6], 1]];
-    let cipFlow = {};
+      ['MASH_1', CIP_MASH, [-9.16, .62, -2.14], [-9.4, .42, .1], -1], ['STILL_WASH', CIP_STILL, [3.95, .4, -.98], [1.85, .42, -1.28], -1]];
+    let cipFlow = {}, hoseView = false;
     const WORT_OUT = [-7.33, 0.4, 2.2]; // 열교환기 워트 출구 (자리는 추정)
     let hoseOn = {};
     const hosePipes = {}, carryCoils = {}; // 바닥에 깔린 호스, 사람이 들고 가는 호스
@@ -3093,7 +3093,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
       addFlowPipe([[-9.95, 1.05, -0.7], [-9.95, 0.4, -0.7], [-10.02, 0.4, 0.15]], 0xc9861f, 0.026, 'wort_dir', 3, 'pipe');
       addFlowPipe([[-10.02, 0.42, 0.32], [-10.5, 0.42, 0.32], [-10.5, 2.36, 0.32], [-10.35, 2.36, -0.75], [-10.35, 2.1, -0.85]], 0xc9861f, 0.026, 'wort_rec', 6, 'pipe');
       addFlowPipe([[-9.81, 0.6, 1.5], [-9.81, 0.22, 1.5], [-10.02, 0.22, 1.5], [-10.02, 0.22, 0.55]], 0xc9861f, 0.026, 'wort_sp', 3, 'pipe');
-      addFlowPipe([[-10.02, 0.3, 0.32], [-8.9, 0.3, 0.32], [-8.9, 0.3, 2.35], [-7.8, 0.3, 2.35]], 0xc9861f, 0.026, 'wort_phe', 6, 'pipe');
+      addFlowPipe([[-10.02, 0.3, 0.32], [-8.9, 0.3, 0.32], [-8.9, 2.5, 0.32], [-8.9, 2.5, 2.35], [-7.95, 2.5, 2.35], [-7.95, 0.3, 2.35], [-7.8, 0.3, 2.35]], 0xc9861f, 0.026, 'wort_phe', 6, 'pipe');
       // 워트 → 발효조는 식품용 호스 (연결했을 때만)
 Object.keys(FERM_XZ).forEach(id => {
         const v = fermValve(id), [a, b] = FERM_DIR(id), end = a ? [v[0] + a * .6, v[2] - .25] : [v[0] - .2, v[2] + b * .55];
@@ -3149,8 +3149,27 @@ Object.keys(FERM_XZ).forEach(id => {
         sup([[5.75, ys, zh], [5.75, ys, -2.42], [5.75, 2.07, -2.42]], 'chw_wash', 3, 0.018); ret([[4.91, yr, zh], [4.91, yr, -2.42], [4.91, 2.07, -2.42]], 'chw_wash', 3, 0.018);
         sup([[4.81, ys, zh], [4.81, ys, -2.26], [4.81, 1.76, -2.26], [4.81, 1.76, -2.36]], 'chw_spirit', 3, 0.018); ret([[5.65, yr, zh], [5.65, yr, -2.26], [5.65, 1.76, -2.26], [5.65, 1.76, -2.36]], 'chw_spirit', 3, 0.018);
       }
-      // 호스걸이: 발효실 벽(워트, CIP), 워시스틸 옆 벽(워시), 알코올펌프 뒤 벽(제성조)
-      addHoseRack(-1.45, 1.72, -3.78, 0, [{ key: 'wort', name: '워트', color: 0xc9861f, loops: 4, drop: 0.95 }, { key: 'cip1', name: 'CIP 공급', color: 0x2f7fb5, loops: 3, drop: 0.85, r: 0.021 }, { key: 'cip2', name: 'CIP 회수', color: 0x7fb4d6, loops: 3, drop: 0.85, r: 0.021 }]);
+      { // 고정 CIP 배관 (공정도 Φ38). 호스는 배관 입구까지만 연결하고, 그 뒤는 배관으로 흐름
+        const B = 0x2f7fb5, C = 0x7fb4d6, fx = (id, pts, col, n) => addFlowPipe(pts, col, .02, 'cfix_' + id, n, 'pipe');
+        const port = (x, y, z, dir) => { const v = new THREE.Mesh(new THREE.BoxGeometry(.08, .09, .08), MAT.blue), c = new THREE.Mesh(new THREE.CylinderGeometry(.036, .036, .018, 24), MAT.sts); v.position.set(x, y, z); c.position.set(x + dir[0] * .05, y, z + dir[1] * .05); if (dir[0]) c.rotation.z = Math.PI / 2; else c.rotation.x = Math.PI / 2; scene.add(v, c); };
+        // 배치도: 탱크마다 상부 세척볼에서 옆으로 내려온 관 끝에 1.5인치 밸브
+        fx('MASH_1', [[-9.16, .62, -2.14], [-9.22, .62, -2.14], [-9.22, 2.32, -2.14], [-9.7, 2.42, -1.45]], B, 5);
+        fx('surge', [[-9.36, .62, 2.42], [-9.36, 2.3, 2.42], [-9.7, 2.42, 1.75]], B, 3);
+        fx('HWT_4T', [[-5.02, .62, 1.85], [-5.02, 2.72, 1.85], [-5.6, 2.86, 2.25]], B, 4);
+        fx('MASH_1', [[-9.81, .5, .1], [-9.6, .5, .1], [-9.4, .42, .1]], C, 2);
+        port(-9.2, .62, -2.14, [1, 0]); port(-9.36, .62, 2.42, [0, 1]); port(-5.02, .62, 1.85, [0, -1]); port(-9.44, .42, .1, [1, 0]);
+        // 증류 쪽: 저장조 배관 끝 밸브 → CIP 펌프(P-04) → 워시스틸 목(S-AV-13)과 몸통(S-AV-12) 세척볼, 하단 배출 밸브로 회수
+        fx('STILL_WASH', [[3.95, .4, -.98], [3.95, .22, -1.08], [3.2, .22, -1.08], [3.2, .22, -1.25]], B, 4);
+        fx('STILL_WASH', [[3.2, .36, -1.4], [3.2, 1.9, -1.4], [2.75, 1.9, -1.95]], B, 4);
+        fx('STILL_WASH', [[3.2, 1.9, -1.4], [3.2, 2.85, -1.4], [2.4, 2.85, -2.2]], B, 3);
+        fx('STILL_WASH', [[2.205, .5, -2.1], [1.9, .36, -1.75], [1.85, .42, -1.28]], C, 3);
+        port(3.95, .4, -1.02, [0, 1]); port(1.85, .42, -1.32, [0, 1]);
+        const pump = new THREE.Group(), add = (geo, mat, x, y, z, rx = 0) => { const q = new THREE.Mesh(geo, mat); q.position.set(x, y, z); q.rotation.x = rx; q.castShadow = true; pump.add(q); };
+        add(new THREE.BoxGeometry(.26, .06, .5), MAT.stsDark, 0, .03, 0); add(new THREE.CylinderGeometry(.1, .1, .08, 28), MAT.sts, 0, .22, .16, Math.PI / 2); add(new THREE.CylinderGeometry(.085, .085, .24, 28), MAT.blue, 0, .22, -.04, Math.PI / 2);
+        pump.position.set(3.2, 0, -1.5); registerEquip('PUMP_CIP_DIST', pump, '증류실 CIP 펌프');
+      }
+      // 호스걸이: 서지탱크와 열교환기 사이 뒷벽(워트, CIP), 워시스틸 옆 벽(워시), 알코올펌프 뒤 벽(제성조)
+      addHoseRack(-8.75, 1.72, 3.96, Math.PI, [{ key: 'wort', name: '워트', color: 0xc9861f, loops: 4, drop: 0.95 }, { key: 'cip1', name: 'CIP 공급', color: 0x2f7fb5, loops: 3, drop: 0.85, r: 0.021 }, { key: 'cip2', name: 'CIP 회수', color: 0x7fb4d6, loops: 3, drop: 0.85, r: 0.021 }]);
       addHoseRack(0.27, 1.72, -0.35, Math.PI / 2, [{ key: 'suc', name: '워시 흡입', color: 0x9a6bb8, loops: 2, drop: 0.6 }, { key: 'dis', name: '워시 이송', color: 0x9a6bb8, loops: 5, drop: 0.95 }]);
       addHoseRack(10.4, 1.72, -3.97, 0, [{ key: 'alc1', name: '제성 흡입', color: 0x4aa3c7, loops: 2, drop: 0.6, r: 0.021 }, { key: 'alc2', name: '제성 이송', color: 0x4aa3c7, loops: 4, drop: 0.85, r: 0.021 }]);
       // 쿨링타워 → 1단 콘덴서
@@ -3945,9 +3964,13 @@ if (id === 'SILO_2T') {
 
     // 호스 작업: 걸이에서 내림 → 들고 감 → 연결하며 깔기, 끝나면 반대로 풀어서 다시 걸기.
     // 위치를 작업 시간의 비율로 정하므로 재생 속도나 시간 이동과 상관없이 늘 같은 동작이 나옴
-    const RACK_WASH = [.95, -.4, .27, -.45], RACK_WORT = [-1.95, -2.98, -1.95, -3.78], RACK_CIP = [-1.2, -2.98, -1.2, -3.78], RACK_ALC = [10.4, -3.2, 10.4, -3.97];
+    const RACK_WASH = [.95, -.4, .27, -.45], RACK_WORT = [-8.29, 3.2, -8.29, 3.96], RACK_CIP = [-8.95, 3.2, -8.95, 3.96], RACK_ALC = [10.4, -3.2, 10.4, -3.97];
     function walkPath(a, b) {
-      const pts = [a], L = [], door = [[-.45, -2.85], [.55, -2.85]];
+      const nook = p => p[0] < -7.9 && p[1] > 2.6, gap = [[-8.4, 2.6], [-8.35, 1.2]]; // 서지탱크와 열교환기 사이 통로
+      if (nook(a) && nook(b)) return [a, b];
+      if (nook(a)) return [a, gap[0], ...walkPath(gap[1], b)];
+      if (nook(b)) return [...walkPath(a, gap[1]), gap[0], b];
+      const pts = [a], door = [[-.45, -2.85], [.55, -2.85]];
       const near = p => p[0] < .2 ? (p[1] > -1.6 ? [[-2.1, -1.7]] : []) : (p[1] > -1.5 ? [[.62, -1.2]] : []);
       if ((a[0] < .2) !== (b[0] < .2)) pts.push(...near(a), ...(a[0] < .2 ? door : [...door].reverse()), ...near(b).reverse());
       else if ((a[0] > 9.6 && a[1] < -2) !== (b[0] > 9.6 && b[1] < -2) && a[0] > 6 && b[0] > 6) pts.push([9.9, -1.0]);
@@ -3995,13 +4018,13 @@ if (id === 'SILO_2T') {
         const conf = CIP_AT.find(q => q[0] === (on.equipId === 'CIP_200' ? 'MASH_1' : on.equipId)); if (!conf) { cartAt = CIP_HOME; return; }
         const [id, c, sv, rv] = conf, off = man.find(t => /CIP 해체/.test(t.title) && t.start >= on.end - .01), still = id === 'STILL_WASH', mash = id === 'MASH_1', K = RACK_CIP;
         const tx = (sv[0] + rv[0]) / 2, tz = (sv[2] + rv[2]) / 2, n = Math.hypot(tx - c[0], tz - c[1]) || 1, ux = (tx - c[0]) / n, uz = (tz - c[1]) / n;
-        const C = still ? [.45, -.55, c[0], c[1]] : [c[0] - uz * .62 - ux * .1, c[1] + ux * .62 - uz * .1, c[0], c[1]], G = still ? [1.35, -.78, rv[0], rv[2]] : mash ? [-8.95, .42, tx, tz] : /[12]$/.test(id) ? [sv[0] - .3, sv[2] - .85, tx, tz] : [rv[0] - .62, rv[2] - .45, tx, tz];
+        const C = still ? [2.7, .65, c[0], c[1]] : mash ? [-7.35, -1.6, c[0], c[1]] : [c[0] - uz * .62 - ux * .1, c[1] + ux * .62 - uz * .1, c[0], c[1]], two = still || mash, G1 = still ? [3.6, -.4, sv[0], sv[2]] : [-8.5, -2.3, sv[0], sv[2]], G = still ? [1.75, -.65, rv[0], rv[2]] : mash ? [-8.75, .15, rv[0], rv[2]] : /[12]$/.test(id) ? [sv[0] - .3, sv[2] - .85, tx, tz] : [rv[0] - .62, rv[2] - .45, tx, tz];
         const from = cartAt, B = [from[0] + .75, from[1] + .1, from[0], from[1]]; cartAt = c;
         const [h0, h1, k1, l1, e1] = still ? [.2, .55, .68, .74, 1] : mash ? [.14, .34, .48, .56, .95] : [.18, .34, .4, .45, .56];
         const x0 = mash || still ? 0 : .36, q = f => x0 + (1 - x0) * f, ks = 'cips_' + id, kr = 'cipr_' + id;
         pair(on, off, { cip: 1, ks, kr, hang: { cip1: [h0 * .55, q(.9)], cip2: [h0 * .55, q(.9)] }, hose: { [ks]: [k1, l1, q(.18), q(.28)], [kr]: [k1, l1, q(.18), q(.28)] },
           coil: { cip1: [[h0 * .55, 1], [k1, 1], [l1, 0]], cip2: [[h0 * .55, 1], [k1, 1], [l1, 0]] }, coilOff: { cip1: [[q(.18), 0], [q(.28), 1], [q(.9), 1]], cip2: [[q(.18), 0], [q(.28), 1], [q(.9), 1]] }, cart: [h0, k1],
-          onS: [W(0, h0 * .3, K), S(h0 * .3, h0 * .6, K, { up: 1 }), W(h0 * .6, h0, B), S(h1, k1, C, { kneel: 1 }), W(k1, l1, G), S(l1, e1, G, { kneel: 1 })],
+          onS: [W(0, h0 * .3, K), S(h0 * .3, h0 * .6, K, { up: 1 }), W(h0 * .6, h0, B), S(h1, k1, C, { kneel: 1 }), ...(two ? [W(k1, l1, G1), S(l1, l1 + (e1 - l1) * .4, G1, { kneel: 1 }), W(l1 + (e1 - l1) * .4, l1 + (e1 - l1) * .6, G, { via: [[c[0] - (still ? 0 : .45), c[1] - (still ? .1 : 0)]] }), S(l1 + (e1 - l1) * .6, e1, G, { kneel: 1 })] : [W(k1, l1, G), S(l1, e1, G, { kneel: 1 })])],
           offS: [W(x0, q(.06), G), S(q(.06), q(.18), G, { kneel: 1 }), W(q(.18), q(.28), C), S(q(.28), q(.45), C, { kneel: 1 }), W(q(.45), q(.8), K), S(q(.8), 1, K, { up: 1 })] });
       });
       const C01 = x => Math.min(1, Math.max(0, x)), kf = (ks, k) => { if (k < ks[0][0] || k > ks[ks.length - 1][0] + 1e-6) return 0; for (let i = 1; i < ks.length; i++) if (k <= ks[i][0]) { const [a, va] = ks[i - 1], [b, vb] = ks[i]; return va + (vb - va) * (k - a) / Math.max(1e-6, b - a); } return 0; };
@@ -4012,7 +4035,7 @@ if (id === 'SILO_2T') {
         if (!j.off && a > 1) return;
         Object.entries(j.hang).forEach(([k, [x, y]]) => { if (a >= x && b < y) out[k] = true; });
         Object.entries(j.hose).forEach(([k, [x0, x1, y0, y1]]) => { const f = C01((a - x0) / (x1 - x0)) * (1 - C01((b - y0) / (y1 - y0))); if (f > .005) lay[k] = f; });
-        if (j.cip && a > 1 && b < 0) { cipFlow[j.ks] = cipFlow[j.kr] = true; }
+        if (j.cip && a > 1 && b < 0) { cipFlow[j.ks] = cipFlow[j.kr] = cipFlow[j.ks.replace('cips_', 'cfix_')] = true; }
         const phase = a <= 1 ? [j.on, a, j.onS, j.coil] : b >= 0 ? [j.off, b, j.offS, j.coilOff] : null;
         if (!phase) return;
         const [t, k, steps, coil] = phase, who = t.role === 'manager' ? managerAvatar : workerAvatar; if (!who) return;
@@ -4022,7 +4045,7 @@ if (id === 'SILO_2T') {
         if (st) {
           let x, z, fx, fz;
           if (st.walk) {
-            const prev = i > 0 && Math.abs(steps[i - 1].b - st.a) < .001 ? steps[i - 1].at : u.from, path = st.key ? [prev.slice(0, 2), ...curveWalk(st.key, st.back), st.at.slice(0, 2)] : walkPath(prev.slice(0, 2), st.at.slice(0, 2));
+            const prev = i > 0 && Math.abs(steps[i - 1].b - st.a) < .001 ? steps[i - 1].at : u.from, path = st.key ? [prev.slice(0, 2), ...curveWalk(st.key, st.back), st.at.slice(0, 2)] : st.via ? [prev.slice(0, 2), ...st.via, st.at.slice(0, 2)] : walkPath(prev.slice(0, 2), st.at.slice(0, 2));
             [x, z, fx, fz] = alongPath(path, (k - st.a) / (st.b - st.a));
           } else { [x, z] = st.at; fx = st.at[2] - x; fz = st.at[3] - z; }
           who.position.set(x, 0, z); if (fx || fz) who.rotation.y = Math.atan2(-fx, -fz);
@@ -4141,7 +4164,7 @@ if (id === 'SILO_2T') {
       const nearEq = (id, dx, dz) => { const g = eqMap.get(id).group.position; return [g.x + dx, g.z + dz]; };
       placeCart(cipCartGroup, CIP_HOME, man.filter(t => /CIP 이동|CIP 연결/.test(t.title)).map(t => ({
         start: t.start, end: t.end, role: t.role,
-        to: t.equipId === 'CIP_200' ? CIP_MASH : (t.equipId === 'STILL_WASH' ? [1.0, -1.1] : (/FERM_[12]/.test(t.equipId) ? nearEq(t.equipId, -1.0, -1.5) : nearEq(t.equipId, -1.5, -0.95))),
+        to: t.equipId === 'CIP_200' ? CIP_MASH : (t.equipId === 'STILL_WASH' ? CIP_STILL : (/FERM_[12]/.test(t.equipId) ? nearEq(t.equipId, -1.0, -1.5) : nearEq(t.equipId, -1.5, -0.95))),
         ...(t.equipId === 'HWT_4T' ? { frac: 0.7 } : t.equipId === 'STILL_WASH' ? { s: .2, frac: .35 } : t.equipId === 'CIP_200' ? { s: .14, frac: .2 } : { s: .18, frac: .16 })
       })), m, hauls);
       const pumpMoves = (g, home, work, re, frac) => placeCart(g, home, man.filter(t => re.test(t.title)).map(t => ({ frac, start: t.start, end: t.end, role: t.role, back: /해체/.test(t.title), to: /해체/.test(t.title) ? home : work })), m, hauls);
@@ -6599,7 +6622,7 @@ function refreshAllAfterFormula_() {
       root.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
         const v = b.dataset.view;
         controls.minDistance = v === 'inside' ? 0.5 : 2;
-        if (v === 'hose') flyTo([3.1, 3.1, 2.5], [-.55, 1.15, -1.95]);
+        if (v === 'hose') { hoseView = !hoseView; hoseView ? flyTo([-7.9, 2.5, -.6], [-8.6, 1.1, 3.6]) : flyTo([4.2, 2.7, 1.2], [.3, 1.1, -.7]); } // 누를 때마다 발효실, 증류실 걸이를 번갈아 보여줌
         else if (v === 'inside') flyTo([-9.16, 2.02, -0.68], [-9.93, 1.36, -1.42]);
         else if (v === 'hopper') flyTo([-6.9, 2.95, -1.35], [-9.7, 2.3, -1.7]);
         else if (v === 'chill') flyTo([3.4, 9.4, 10.8], [.4, 1.0, -.6]);
