@@ -203,6 +203,7 @@
     .ops-zoom button:last-child { border-right-width: 1px; }
     .ops-zoom button:hover { background: #e3ebe8; }
     #ops-stage.big { position: fixed; inset: 0; z-index: 60; background: #dde6e3; }
+    #ops-view:has(#ops-stage.big) { z-index: 47; overflow: hidden; }
     #ops-stage #viewport-wrap { height: 100% !important; min-height: 0; border: 0 !important; background: #dde6e3 !important; }
     #ops-stage #viewport-wrap > div:not(#viewport):not(#labels-layer) { display: none; }
     #ops-stage .eq-label, #ops-stage .eq-label.selected { background: #fff !important; border: 1px solid #9fb3ad !important; color: var(--ink) !important; font-size: 13px; font-weight: 600; padding: 4px 9px; border-radius: 2px; box-shadow: none !important; }
