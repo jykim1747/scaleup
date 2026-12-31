@@ -6,7 +6,7 @@
   <title>2,000L 위스키 증류소 3D 공정 &amp; 유틸리티 검증 시뮬레이터 (v2.2)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Sans+KR:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
   <script type="importmap">
     {
       "imports": {
@@ -153,6 +153,158 @@
       #print-report-root th { background: #f1f5f9 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; font-weight: 700; }
       .page-break { page-break-before: always; }
     }
+
+/* === 운용 점검 화면: 구리와 녹청, 스테인리스 === */
+    :root {
+      --patina-900: #0f2f2b; --patina-800: #173f39; --patina-600: #2f6b60; --patina-200: #b9d2ca;
+      --steel: #edf1f0; --rule: #cfd8d5; --ink: #14211f; --ink-2: #51625e;
+      --copper: #b0602b; --copper-light: #e5a679; --alarm: #b8322a; --alarm-light: #ff9c8f; --ok: #1f6b52; --warn: #8f5a00;
+    }
+    #app-shell { position: relative; }
+    #app-shell header.site-head {
+      height: 60px; flex-shrink: 0; display: flex; align-items: center; gap: 32px; padding: 0 28px;
+      background: var(--patina-900) !important; color: #fff; z-index: 46; border-bottom: 1px solid rgba(255,255,255,.12) !important;
+    }
+    .site-head *, #ops-view, #ops-view * { font-family: 'IBM Plex Sans KR', 'Noto Sans KR', sans-serif; }
+    .site-brand { display: flex; align-items: center; gap: 12px; color: var(--copper-light); }
+    #app-shell .site-brand h1 { margin: 0; font-size: 16px; font-weight: 600; color: #fff !important; white-space: nowrap; }
+    .site-modes { display: flex; align-self: stretch; }
+    .site-modes button { border: 0; background: none; color: var(--patina-200); font-size: 15px; font-weight: 500; padding: 0 16px; cursor: pointer; box-shadow: inset 0 -3px 0 transparent; white-space: nowrap; }
+    .site-modes button[aria-pressed="true"] { color: #fff; box-shadow: inset 0 -3px 0 var(--copper-light); }
+    .site-actions { margin-left: auto; display: flex; align-items: center; gap: 2px; }
+    .site-actions button { border: 0; background: none; color: #dfeae6; font-size: 13px; padding: 9px 11px; border-radius: 3px; cursor: pointer; white-space: nowrap; }
+    .site-actions button:hover, .site-modes button:hover { color: #fff; background: rgba(255,255,255,.08); }
+    .site-actions #btn-save-all { background: var(--copper); color: #fff; font-weight: 600; margin-right: 6px; }
+    .site-actions #btn-save-all:hover { background: #9a5224; }
+    #sync-status-pill { font-size: 12.5px; color: var(--patina-200); margin-right: 12px; white-space: nowrap; }
+    .site-head :focus-visible, #ops-view :focus-visible { outline: 2px solid var(--copper-light); outline-offset: 2px; }
+
+    /* 3D 화면의 강조색도 같은 계열로 */
+    #app-shell .btn-cam.active { background: var(--patina-600) !important; border-color: var(--patina-600) !important; }
+    #app-shell .btn-cam:hover { background: #e2ece8 !important; border-color: var(--patina-600) !important; color: var(--patina-800) !important; }
+    #app-shell .btn-cam.active:hover { color: #fff !important; background: var(--patina-800) !important; }
+    #app-shell .tab-btn.active { border-bottom-color: var(--copper) !important; color: var(--patina-800) !important; background: transparent !important; }
+    #app-shell .eq-label:hover, #app-shell .eq-label.selected { background: var(--patina-800) !important; border-color: var(--patina-900) !important; }
+    #app-shell .text-sky-200, #app-shell .text-sky-300, #app-shell .text-sky-400 { color: var(--patina-600) !important; }
+
+    #ops-view { position: absolute; top: 60px; left: 0; right: 0; bottom: 0; z-index: 45; overflow-y: auto; background: var(--steel) !important; color: var(--ink); font-size: 15px; line-height: 1.55; word-break: keep-all; }
+    #app-shell.mode-plant #ops-view { display: none; }
+    #ops-view button, #ops-view input, #ops-view select { font-size: inherit; color: inherit; }
+    #ops-view h2 { font-size: 21px; font-weight: 600; margin: 0; letter-spacing: -.01em; }
+    #ops-view .wrap { max-width: 1440px; margin: 0 auto; padding: 0 40px; }
+    #ops-view .num { font-variant-numeric: tabular-nums; }
+
+    /* 판정과 운용 형태 */
+    .ops-top { background: var(--patina-900); color: #fff; }
+    .ops-verdict { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; padding: 44px 0 36px; align-items: end; }
+    .ops-verdict .say { font-size: clamp(30px, 3.5vw, 50px); font-weight: 300; line-height: 1.22; letter-spacing: -.03em; margin: 0; }
+    .ops-verdict .where { color: var(--patina-200); margin: 0 0 14px; font-size: 15px; }
+    .ops-reasons { list-style: none; margin: 0; padding: 0; }
+    .ops-reasons li { padding: 11px 0 11px 18px; border-top: 1px solid rgba(255,255,255,.16); position: relative; }
+    .ops-reasons li::before { content: ''; position: absolute; left: 0; top: 13px; bottom: 13px; width: 4px; background: var(--copper-light); }
+    .ops-reasons li.bad::before { background: var(--alarm-light); }
+    .ops-reasons li.ok::before { background: #7cc3a9; }
+    .ops-reasons strong { font-weight: 600; display: block; }
+    .ops-reasons span { color: #d3e2dd; font-size: 14px; }
+
+    .ops-plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(250px, .95fr); border-top: 1px solid rgba(255,255,255,.2); }
+    .ops-plans > * { border-left: 1px solid rgba(255,255,255,.2); padding: 18px 22px 20px; }
+    .ops-plans > :first-child { border-left: 0; }
+    .ops-plan { background: none; border-width: 0 0 0 1px; border-style: solid; text-align: left; cursor: pointer; color: #dfeae6 !important; }
+    .ops-plan:hover { background: rgba(255,255,255,.05); }
+    .ops-plan[aria-pressed="true"] { background: var(--steel); color: var(--ink) !important; }
+    .ops-plan b { font-size: 20px; font-weight: 600; }
+    .ops-plan .days { margin-left: 8px; }
+    .ops-plan .res { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; font-size: 14px; }
+    .ops-plan .tag { font-weight: 600; }
+    .ops-start legend { font-size: 14px; color: #dfeae6; padding: 0; margin-bottom: 7px; float: left; width: 100%; }
+    fieldset.ops-start { border-top: 0; border-right: 0; border-bottom: 0; margin: 0; min-width: 0; }
+    .ops-start label { display: flex; gap: 9px; align-items: center; cursor: pointer; padding: 2px 0; clear: both; }
+    .ops-start input { accent-color: var(--copper-light); width: 16px; height: 16px; }
+
+    /* 하루 운전 그래프 */
+    .ops-day { padding: 34px 0 40px; }
+    .ops-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; flex-wrap: wrap; margin-bottom: 16px; }
+    .ops-row p { margin: 4px 0 0; color: var(--ink-2); }
+    .ops-days { display: flex; gap: 18px; flex-wrap: wrap; }
+    .ops-days div { display: flex; align-items: center; }
+    .ops-days span { font-size: 13px; color: var(--ink-2); margin-right: 6px; }
+    .ops-days button { border: 1px solid var(--rule); border-right-width: 0; background: #fff; min-width: 38px; height: 38px; cursor: pointer; position: relative; }
+    .ops-days button:last-child { border-right-width: 1px; }
+    .ops-days button:hover { background: #e0e9e6; }
+    .ops-days button[aria-pressed="true"] { background: var(--patina-800); color: #fff !important; border-color: var(--patina-800); }
+    .ops-days button.hot::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: 5px; height: 3px; background: var(--copper); }
+    .ops-days button.over::after { background: var(--alarm); }
+    #ops-chart { background: #fff; border: 1px solid var(--rule); position: relative; }
+    #ops-chart svg { display: block; width: 100%; height: auto; }
+    #ops-chart text { font-size: 13px; fill: var(--ink-2); font-variant-numeric: tabular-nums; }
+    #ops-chart text.strong { fill: var(--ink); font-weight: 600; }
+    #ops-chart text.inbar { fill: #fff; font-size: 12.5px; font-weight: 500; pointer-events: none; }
+    .ops-key { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 12px; font-size: 13.5px; color: var(--ink-2); }
+    .ops-key i { display: inline-block; width: 18px; height: 10px; margin-right: 7px; vertical-align: baseline; }
+    #ops-read { min-height: 24px; margin-left: auto; color: var(--ink); }
+
+    /* 설정과 비교 */
+    .ops-two { display: grid; grid-template-columns: minmax(330px, 5fr) 8fr; gap: 56px; border-top: 1px solid var(--rule); padding: 36px 0 44px; }
+    .ops-set { display: grid; grid-template-columns: 1fr auto; align-items: center; border-bottom: 1px solid var(--rule); padding: 7px 0; }
+    .ops-set label { padding-right: 12px; }
+    .ops-step { display: flex; align-items: center; }
+    .ops-step button { width: 34px; height: 34px; border: 1px solid var(--rule); background: #fff; cursor: pointer; font-size: 18px; line-height: 1; }
+    .ops-step button:hover { background: #e0e9e6; }
+    .ops-step input { width: 66px; height: 34px; text-align: center; border: 1px solid var(--rule); border-width: 1px 0; background: #fff; font-weight: 600; border-radius: 0; -moz-appearance: textfield; }
+    .ops-step input::-webkit-inner-spin-button { appearance: none; }
+    .ops-step em { font-style: normal; color: var(--ink-2); width: 46px; padding-left: 9px; font-size: 13.5px; }
+    .ops-set.changed label { font-weight: 600; color: var(--copper); }
+    .ops-set.changed input { color: var(--copper); }
+    .ops-link { border: 0; background: none; color: var(--patina-600) !important; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 6px 0; }
+    .ops-btn { border: 1px solid var(--patina-800); background: var(--patina-800); color: #fff !important; padding: 9px 16px; cursor: pointer; border-radius: 3px; font-weight: 500; }
+    .ops-btn:hover { background: var(--patina-900); }
+    .ops-btn.quiet { background: none; color: var(--patina-800) !important; }
+    .ops-btn.quiet:hover { background: #dfe8e5; }
+    #ops-view table { width: 100%; border-collapse: collapse; }
+    #ops-view th { text-align: right; font-weight: 500; color: var(--ink-2); font-size: 14px; padding: 6px 0 9px; border-bottom: 2px solid var(--ink); }
+    #ops-view th:first-child, #ops-view td:first-child { text-align: left; }
+    #ops-view td { text-align: right; padding: 10px 0; border-bottom: 1px solid var(--rule); font-variant-numeric: tabular-nums; }
+    #ops-view td.cur { font-size: 18px; font-weight: 600; }
+    #ops-view td.d { color: var(--ink-2); width: 24%; }
+    #ops-view .bad { color: var(--alarm); } #ops-view .warn { color: var(--warn); } #ops-view .ok { color: var(--ok); }
+    #ops-view .ops-reasons .bad, #ops-view .ops-reasons .ok { color: inherit; }
+    #ops-view .ops-plan[aria-pressed="false"] .bad { color: var(--alarm-light); } #ops-view .ops-plan[aria-pressed="false"] .warn { color: var(--copper-light); } #ops-view .ops-plan[aria-pressed="false"] .ok { color: #8fd0b8; }
+
+    /* 할 일 */
+    .ops-todo { background: #fff; border-top: 1px solid var(--rule); padding: 36px 0 64px; }
+    .ops-people { display: grid; grid-template-columns: 1fr 1fr; gap: 56px; }
+    .ops-people h3 { font-size: 17px; font-weight: 600; margin: 0; padding-bottom: 9px; border-bottom: 2px solid var(--ink); display: flex; justify-content: space-between; }
+    .ops-people h3 span { font-weight: 400; color: var(--ink-2); font-size: 14px; }
+    .ops-people ol { list-style: none; margin: 0; padding: 0; }
+    .ops-people li { display: grid; grid-template-columns: 112px 1fr auto; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+    .ops-people li time { font-variant-numeric: tabular-nums; color: var(--ink-2); }
+    .ops-people li.fix b { font-weight: 600; } .ops-people li b { font-weight: 400; }
+    .ops-people li small { display: block; font-size: 13.5px; color: var(--warn); }
+    .ops-people .none { color: var(--ink-2); padding: 12px 0; margin: 0; }
+    .ops-add { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-top: 30px; padding-top: 20px; border-top: 1px solid var(--rule); }
+    .ops-add label { font-size: 13.5px; color: var(--ink-2); display: grid; gap: 4px; }
+    .ops-add input, .ops-add select { height: 40px; border: 1px solid #9fb0ab; border-radius: 3px; padding: 0 10px; background: #fff; color: var(--ink) !important; font-size: 15px !important; }
+    .ops-add p { flex-basis: 100%; margin: 0; color: var(--ink-2); font-size: 14px; }
+
+    @media (max-width: 1180px) {
+      #app-shell header.site-head { gap: 14px; padding: 0 16px; }
+      .site-brand h1, #sync-status-pill { display: none; }
+      .ops-plans { grid-template-columns: repeat(3, 1fr); }
+      .ops-plans > fieldset { grid-column: 1 / -1; border-left: 0; border-top: 1px solid rgba(255,255,255,.2); }
+    }
+    @media (max-width: 860px) {
+      #ops-view .wrap { padding: 0 18px; }
+      #app-shell header.site-head { overflow-x: auto; }
+      .ops-verdict, .ops-two, .ops-people { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+      .ops-verdict { padding: 28px 0 24px; }
+      .ops-plans { grid-template-columns: 1fr; }
+      .ops-plans > * { border-left: 0; border-top: 1px solid rgba(255,255,255,.2); padding: 13px 14px; }
+      #ops-chart { overflow-x: auto; } #ops-chart svg { min-width: 820px; }
+      .ops-people li { grid-template-columns: 98px 1fr auto; }
+    }
+    @media print { #print-report-root .todo-page { page-break-after: always; } #print-report-root .todo-page:last-child { page-break-after: auto; } }
+
   </style>
 </head>
 <body>
@@ -185,42 +337,25 @@
   <div id="app-shell" class="w-full h-full flex flex-col overflow-hidden">
 
     <!-- TOP HEADER -->
-    <header class="h-12 shrink-0 bg-slate-950/95 border-b border-slate-800 px-3 flex items-center justify-between gap-2 z-40">
-      <div class="flex items-center gap-2 min-w-0">
-        <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-amber-500 to-orange-700 flex items-center justify-center text-sm shrink-0">🥃</div>
-        <div class="truncate">
-          <h1 class="text-xs sm:text-sm font-bold text-white truncate">2,000L 위스키 증류소 3D 공정 &amp; 유틸리티 검증 시뮬레이터</h1>
-          <p class="text-[10px] text-slate-400 hidden sm:block">v2.2 · 탱크 내부 수위 · 실시간 현황(Telemetry) · 교체 100RT/집진기 외부 · 28일 누적 · 유틸 역산</p>
-        </div>
+    <header class="site-head">
+      <div class="site-brand">
+        <svg viewBox="0 0 34 40" width="26" height="31" aria-hidden="true"><path d="M13.6 3.2C12.6 9 12.8 13 10.4 16.6 7.6 19.4 4 22.6 4 28.4 4 34 8.4 37 15 37s11-3 11-8.6c0-5.800-3.600-9-6.400-11.800C17.600 13.600 17.200 10 17.400 6.400 21.500 5.800 26 7.500 31 11.500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <h1>위스키 증류소 시뮬레이터</h1>
       </div>
-
-      <!-- Camera Presets -->
-      <div class="hidden xl:flex items-center gap-1">
-        <button data-cam="overview" class="btn-cam active px-2 py-1 rounded text-[11px] text-slate-200">전체 조감</button>
-        <button data-cam="topdown" class="btn-cam px-2 py-1 rounded text-[11px] text-slate-200">평면 대조</button>
-        <button data-cam="exterior" class="btn-cam px-2 py-1 rounded text-[11px] text-slate-200">외부 100RT/집진</button>
-        <button data-cam="mashing" class="btn-cam px-2 py-1 rounded text-[11px] text-slate-200">당화·온수</button>
-        <button data-cam="distill" class="btn-cam px-2 py-1 rounded text-[11px] text-slate-200">증류 데크</button>
-        <button data-cam="ceiling" class="btn-cam px-2 py-1 rounded text-[11px] text-slate-200">천장고</button>
-      </div>
-
-      <!-- Right Actions -->
-      <div class="flex items-center gap-1.5 shrink-0">
-        <span id="sync-status-pill" class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-800 text-slate-300 border border-slate-700">
-          ● 로컬 기본값
-        </span>
-        <button id="btn-open-sheet-modal" class="px-2.5 py-1 rounded-md bg-sky-700 hover:bg-sky-600 text-white text-[11px] font-semibold transition">
-          구글시트 연동
-        </button>
-        <button id="btn-open-report" class="px-2.5 py-1 rounded-md bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-semibold transition">
-          📄 검증 보고서(PDF)
-        </button>
-        <button id="btn-logout-lock" type="button" class="px-2 py-1 rounded-md bg-slate-800 hover:bg-rose-700 text-slate-200 hover:text-white text-[11px] border border-slate-700" title="세션 종료 및 잠금">🔒 잠금</button>
-        <button id="btn-toggle-sidebar" class="px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] border border-slate-700">
-          패널 ❯
-        </button>
+      <nav class="site-modes" aria-label="화면 전환">
+        <button type="button" data-mode="ops" aria-pressed="true">운용 점검</button>
+        <button type="button" data-mode="plant" aria-pressed="false">3D 설비</button>
+      </nav>
+      <div class="site-actions">
+        <span id="sync-status-pill">● 로컬 기본값</span>
+        <button type="button" id="btn-save-all">전체 설정 저장</button>
+        <button type="button" id="btn-open-formulas">운전조건·산식</button>
+        <button type="button" id="btn-open-sheet-modal">구글시트 연동</button>
+        <button type="button" id="btn-open-report">검증 보고서</button>
+        <button type="button" id="btn-logout-lock" title="세션 종료 및 잠금">잠금</button>
       </div>
     </header>
+    <main id="ops-view" aria-label="운용 점검"></main>
     <!-- FIXED SIMULATION & VIEW TOOLBAR -->
     <section id="sim-control-bar" class="shrink-0 bg-slate-50 border-b border-slate-300 z-30 select-none">
       <!-- 1줄: 날짜·시계·재생·배속 + 타임 스크러버 + 탱크 투시/천장고/라벨 -->
@@ -268,7 +403,16 @@
           <span id="pill-chiller" class="px-2 py-0.5 rounded bg-cyan-50 border border-cyan-200 text-cyan-700 font-mono-num whitespace-nowrap">칠러: 0 RT</span>
           <span id="pill-ct" class="px-2 py-0.5 rounded bg-blue-50 border border-blue-200 text-blue-700 font-mono-num whitespace-nowrap">CT100: 0 RT</span>
         </div>
+            <div class="hidden xl:flex items-center gap-1 shrink-0">
+          <button data-cam="overview" class="btn-cam active px-2 py-0.5 rounded text-[11px]">전체 조감</button>
+          <button data-cam="topdown" class="btn-cam px-2 py-0.5 rounded text-[11px]">평면 대조</button>
+          <button data-cam="exterior" class="btn-cam px-2 py-0.5 rounded text-[11px]">외부 100RT/집진</button>
+          <button data-cam="mashing" class="btn-cam px-2 py-0.5 rounded text-[11px]">당화·온수</button>
+          <button data-cam="distill" class="btn-cam px-2 py-0.5 rounded text-[11px]">증류 데크</button>
+          <button data-cam="ceiling" class="btn-cam px-2 py-0.5 rounded text-[11px]">천장고</button>
+        </div>
         <div class="flex items-center gap-1.5 shrink-0">
+          <button id="btn-toggle-sidebar" class="btn-cam px-2 py-0.5 rounded text-[11px]">패널 ❯</button>
           <button id="btn-jump-peak" class="px-2.5 py-0.5 rounded bg-rose-600 hover:bg-rose-500 text-white text-[10.5px] font-semibold shadow-sm whitespace-nowrap">
             ⚡ 최대 부하일로 이동
           </button>
@@ -462,24 +606,6 @@
             <div id="sidebar-day-schedule" class="space-y-1 max-h-[500px] overflow-y-auto pr-0.5"></div>
           </div>
 
-          <!-- 4. 산식 모달 이관 전 임시 접이식 -->
-          <details class="bg-slate-950/60 border border-slate-800 rounded-lg p-2.5 space-y-2">
-            <summary class="cursor-pointer text-[10.5px] font-semibold text-slate-400 flex items-center justify-between">
-              <span>상세 공정·수동시간 (산식 모달 이관 예정)</span>
-              <span class="text-sky-400 text-[10px]">열기</span>
-            </summary>
-            <div class="pt-2 space-y-2">
-              <button type="button" id="btn-open-formulas-inline" class="w-full py-1.5 rounded bg-slate-800 hover:bg-slate-700 border border-sky-500/40 text-sky-300 text-[11px] font-semibold">📘 운전조건·산식 통합 창 열기</button>
-              <div class="text-[10.5px] font-bold text-orange-400 pt-1">1~3차 당화 &amp; 온수조 보온 조건</div>
-              <div id="mash-params-grid" class="grid grid-cols-2 gap-2"></div>
-              <div class="text-[10.5px] font-bold text-amber-400 pt-1">작업자·관리자 수동시간 &amp; 맥아박 카트</div>
-              <div id="manual-params-grid" class="grid grid-cols-2 gap-2"></div>
-            </div>
-          </details>
-
-          <button id="btn-save-config-1" class="w-full py-2 rounded-lg bg-sky-700 hover:bg-sky-600 text-white font-semibold text-xs transition">
-            현재 공정·근무 설정을 구글시트에 저장
-          </button>
         </div>
 
         <!-- Sidebar Tab 2: Utility Reverse-Engineering Verdict -->
@@ -491,9 +617,6 @@
             <div id="util-inputs-grid" class="grid grid-cols-2 gap-2"></div>
           </div>
 
-          <button id="btn-save-config-2" class="w-full py-2 rounded-lg bg-sky-700 hover:bg-sky-600 text-white font-semibold text-xs transition">
-            유틸리티 스펙을 구글시트에 저장
-          </button>
         </div>
 
         <!-- Sidebar Tab 3: Live Telemetry & Equipment Spec Inspector -->
@@ -730,9 +853,9 @@
       { Param_Key:'man_silo_load_min', Category:'작업자수동', Label:'사일로 원료투입', Value:25, Unit:'분' },
       { Param_Key:'man_lees_per_trip_min', Category:'작업자수동', Label:'맥아박 1회왕복', Value:25, Unit:'분' },
       { Param_Key:'man_yeast_pitch_min', Category:'작업자수동', Label:'발효조 효모투입', Value:20, Unit:'분' },
-      { Param_Key:'man_hose_connect_min', Category:'작업자수동', Label:'펌프/호스 체결', Value:20, Unit:'분' },
+      { Param_Key:'man_hose_connect_min', Category:'작업자수동', Label:'펌프/호스 체결', Value:5, Unit:'분' },
       { Param_Key:'man_cip_move_min', Category:'작업자수동', Label:'CIP 이동·체결', Value:25, Unit:'분' },
-      { Param_Key:'man_still_finish_min', Category:'작업자수동', Label:'증류 폐액/정리', Value:25, Unit:'분' },
+      { Param_Key:'man_still_finish_min', Category:'작업자수동', Label:'증류 폐액/정리', Value:20, Unit:'분' },
       { Param_Key:'mgr_mash_setup_min', Category:'관리자수동', Label:'PLC/63℃ 확인', Value:20, Unit:'분' },
       { Param_Key:'mgr_qc_sampling_min', Category:'관리자수동', Label:'QC 시료/기록', Value:20, Unit:'분' },
       { Param_Key:'mgr_still_cut_min', Category:'관리자수동', Label:'컷 포인트 확인', Value:40, Unit:'분' }
@@ -1157,10 +1280,38 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
           return e;
         }
 
+        // 시각을 미룰 수 없는 작업 (거품 확인·컷): 제시각에 고정하고 점심·다른 작업과의 겹침을 표시
+        function schedFixed(role, equipId, title, start, dur) {
+          const freeIdx = pool => pool.findIndex(b => !b.some(([bs, be]) => start < be && start + dur > bs));
+          let chosenRole = role;
+          let pool = role === 'manager' ? mgrBusy : workerBusy;
+          let idx = freeIdx(pool);
+          if (idx < 0 && role === 'worker' && mgrAssist && freeIdx(mgrBusy) >= 0) {
+            chosenRole = 'manager'; pool = mgrBusy; idx = freeIdx(mgrBusy);
+          }
+          const busyClash = idx < 0;
+          if (idx < 0) idx = 0;
+          pool[idx].push([start, start + dur]);
+          pool[idx].sort((a, b) => a[0] - b[0]);
+          tasks.push({
+            lane: chosenRole === 'manager' ? '관리자(1명)' : '작업자(1명)',
+            role: chosenRole, equipId, title, start, end: start + dur, type: 'manual',
+            critical: true, busyClash, lunchClash: start < lunchEnd && start + dur > lunchStart
+          });
+          return start + dur;
+        }
+
         function schedEquip(equipId, title, start, dur, type = 'physics', extra = {}) {
           const e = start + dur;
           tasks.push({ lane: '설비/공정', role: null, equipId, title, start, end: e, type, ...extra });
           return e;
+        }
+
+        // 사용자가 추가한 반복 작업을 먼저 배정
+        if (!isWeekend) {
+          opsCustomTasks
+            .filter(c => c.when === 'all' || (c.when === 'mash' && doMash) || (c.when === 'distill' && (doWash || doSpirit)))
+            .forEach(c => schedRole(c.role, 'MASH_1', c.title, c.start, c.dur, { custom: true }));
         }
 
           if (doMash) {
@@ -1249,10 +1400,16 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
           schedEquip('CIP_200', '당화조 CIP 세척 순환', tCipMove, cipMin, 'cip');
         }
 
+        // 당화일 증류 시작 기준: 온수조 가열과 증류 스팀이 겹치지 않도록 가열 종료 후 시작 가능
+        const hoseMin = Math.max(1, Number(p.man_hose_connect_min) || 5);
+        const distillBase = (doMash && distillStartMode === 'afterHeat')
+          ? Math.max(workStart, ...tasks.filter(tk => tk.stage === 'preheat' || tk.stage === 'reheat').map(tk => tk.end))
+          : workStart;
+
           if (doSpirit) {
           totalSpiritBatches++;
           // 직전 2차 증류 완료 이후에만 다음 장입 시작
-          let sStart = schedRole('manager', 'STILL_SPIRIT', '증류 시작 점검 (5분)', workStart, 5);
+          let sStart = schedRole('manager', 'STILL_SPIRIT', '증류 시작 점검 (5분)', distillBase, 5);
           const useLowL = Math.min(spiritStagedL > 0 ? spiritStagedL : (lowWinesStockL > 0 ? lowWinesStockL : spiritChargeL), 1300);
           spiritStagedL = Math.max(0, spiritStagedL - useLowL);
 
@@ -1261,15 +1418,21 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
           const useFeintsL = totalSpiritBatches > 1 ? Math.min(feintsStockL, remainCapL) : 0;
           if (useFeintsL > 0) {
             const htXferMin = Math.max(5, Math.round(useFeintsL / pumpLpm));
-            sStart = schedRole('worker', 'REC_HT', '초·후류 호스연결 (5분)', sStart, 5, 'prep', { stage: 'hose_ht' });
+            sStart = schedRole('worker', 'REC_HT', `초·후류 호스연결 (${hoseMin}분)`, sStart, hoseMin, 'prep', { stage: 'hose_ht' });
             sStart = schedEquip('REC_HT', `초·후류 이송 (${Math.round(useFeintsL)}L→2차·${htXferMin}분)`, sStart, htXferMin, 'theory', { stage: 'ht_to_spirit', chargeL: useFeintsL });
             feintsStockL = Math.max(0, feintsStockL - useFeintsL);
-            sStart = schedRole('worker', 'REC_HT', '초·후류 호스해체 (5분)', sStart, 5, 'prep', { stage: 'hose_off' });
+            sStart = schedRole('worker', 'REC_HT', `초·후류 호스해체 (${hoseMin}분)`, sStart, hoseMin, 'prep', { stage: 'hose_off' });
           }
 
           // (3) 2차 스피릿 증류 실행
           const totalChargeL = useLowL + useFeintsL;
           const spiritEnd = schedEquip('STILL_SPIRIT', `2차 증류 (총 ${Math.round(totalChargeL)}L)`, sStart, spiritStillMin, 'distill', { stage: 'spirit_run', chargeL: totalChargeL });
+
+          // 컷 전환 확인: 총 시간을 초류→본류, 본류→후류 두 번에 나눠 전환 시점 앞뒤로 배치
+          const cutHalf = Math.max(1, Math.round((Number(p.mgr_still_cut_min) || 40) / 2));
+          const cutAt = sStart + spiritHeatMin + spiritHeadsMin;
+          schedFixed('manager', 'STILL_SPIRIT', `초류→본류 컷 확인 (${cutHalf}분)`, Math.round(cutAt - cutHalf / 2), cutHalf);
+          schedFixed('manager', 'STILL_SPIRIT', `본류→후류 컷 확인 (${cutHalf}분)`, Math.round(cutAt + spiritHeartsMin - cutHalf / 2), cutHalf);
 
           // 회수량 산정 (Process_Params % 연동)
           const heartsMadeL = Math.round(totalChargeL * heartsPct);
@@ -1279,24 +1442,26 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
 
           // (4) 본류(뉴메이크) -> 기존 저장탱크 3번 제성조(4,300L) 이송
           const heartsXferMin = Math.max(5, Math.round(heartsMadeL / pumpLpm));
-          let hStart = schedRole('worker', 'REC_HEARTS', '제성조 호스연결 (5분)', spiritEnd, 5, 'prep', { stage: 'hose_tank3' });
+          let hStart = schedRole('worker', 'REC_HEARTS', `제성조 호스연결 (${hoseMin}분)`, spiritEnd, hoseMin, 'prep', { stage: 'hose_tank3' });
           hStart = schedEquip('REC_HEARTS', `본류→3번 제성조 이송 (${heartsMadeL}L·${heartsXferMin}분)`, hStart, heartsXferMin, 'theory', { stage: 'hearts_to_tank3', chargeL: heartsMadeL });
           heartsStockL = Math.max(0, heartsStockL - heartsMadeL);
           tank3NewMakeL = Math.min(TANK3_CAP_L, tank3NewMakeL + heartsMadeL);
-          lastSpiritEndMin = schedRole('worker', 'REC_HEARTS', '제성조 호스해체 (5분)', hStart, 5, 'prep', { stage: 'hose_off' });
+          lastSpiritEndMin = schedRole('worker', 'REC_HEARTS', `제성조 호스해체 (${hoseMin}분)`, hStart, hoseMin, 'prep', { stage: 'hose_off' });
         }
         
           if (doWash) {
           totalWashBatches++;
           const washChargeL = mainWortL; // 1차 워시스틸 장입량 = 본맥즙량(mainWortL)
-          let wStart = workStart + 10;
+          let wStart = distillBase + 10;
 
           // (1) 발효조 -> 1차 워시스틸 이송 (호스 연결 5분 -> 이송 -> 해체 5분)
           const washXferMin = Math.max(5, Math.round(washChargeL / pumpLpm));
-          wStart = schedRole('worker', 'PUMP_CART', '워시스틸 호스연결 (5분)', wStart, 5, 'prep', { stage: 'hose_wash' });
+          wStart = schedRole('worker', 'PUMP_CART', `워시스틸 호스연결 (${hoseMin}분)`, wStart, hoseMin, 'prep', { stage: 'hose_wash' });
           wStart = schedEquip('PUMP_CART', `워시 이송 (${washChargeL}L→1차·${washXferMin}분)`, wStart, washXferMin, 'theory', { stage: 'wash_charge', chargeL: washChargeL, srcFerm: washTank.id });
-          wStart = schedRole('worker', 'PUMP_CART', '워시스틸 호스해체 (5분)', wStart, 5, 'prep', { stage: 'hose_off' });
+          wStart = schedRole('worker', 'PUMP_CART', `워시스틸 호스해체 (${hoseMin}분)`, wStart, hoseMin, 'prep', { stage: 'hose_off' });
           // 발효액 이송 완료 후 비워진 발효조 CIP (50분: 연결 5 + 약품 30 + 린스 10 + 해체 5)
+          // 미룰 수 없는 거품 확인을 먼저 배정하고, 나머지 일은 빈 시간에 배정
+          schedFixed('worker', 'STILL_WASH', `1차 거품 확인 (${washFoamMin}분)`, wStart + washFullHeatMin, washFoamMin);
           let fCip = schedRole('worker', washTank.id, `${washTank.name} CIP 연결 (5분)`, wStart, 5, { stage: 'cip_hose_on' });
           fCip = schedEquip('CIP_200', `${washTank.name} 약품 CIP (30분)`, fCip, 30, 'cip', { stage: 'ferm_cip' });
           fCip = schedEquip('CIP_200', `${washTank.name} 물 헹굼 (10분)`, fCip, 10, 'cip', { stage: 'ferm_rinse' });
@@ -1304,27 +1469,27 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
 
           // (2) 1차 워시스틸 증류 실행 + 로우와인(REC_LOW) 회수량 누적
           const washEnd = schedEquip('STILL_WASH', `1차 증류 (${washChargeL}L)`, wStart, washStillMin, 'distill', { stage: 'wash_run', chargeL: washChargeL });
-          schedRole('worker', 'STILL_WASH', `1차 거품 확인 (${washFoamMin}분)`, wStart + washFullHeatMin, washFoamMin);  
           const lowMadeL = Math.round(washChargeL * lowWinesPct);
           lowWinesStockL += lowMadeL;
           // 1차 증류 종료 시점과 (당일 2차 증류가 있으면) 2차 증류+CIP 완료 시점 중 늦은 때에 이송
           const rReady = doSpirit ? Math.max(washEnd, lastSpiritEndMin) : washEnd;
-          let rStart = schedRole('worker', 'REC_LOW', '로우와인 호스연결 (5분)', rReady, 5, { stage: 'hose_low' });
+          let rStart = schedRole('worker', 'REC_LOW', `로우와인 호스연결 (${hoseMin}분)`, rReady, hoseMin, { stage: 'hose_low' });
           const useLowL = Math.min(lowWinesStockL, 1300);
           const lowXferMin = Math.max(5, Math.round(useLowL / pumpLpm));
           rStart = schedEquip('REC_LOW', `로우와인 이송 (${Math.round(useLowL)}L→2차·${lowXferMin}분)`, rStart, lowXferMin, 'theory', { stage: 'low_to_spirit', chargeL: useLowL });
           lowWinesStockL = Math.max(0, lowWinesStockL - useLowL);
           spiritStagedL += useLowL;
-          schedRole('worker', 'REC_LOW', '로우와인 호스해체 (5분)', rStart, 5, { stage: 'hose_off' });  
+          schedRole('worker', 'REC_LOW', `로우와인 호스해체 (${hoseMin}분)`, rStart, hoseMin, { stage: 'hose_off' });  
 
-          // (3) 1차 증류 후 세척: 평상시 배출·온수 수세(15분), 5일마다 약품 CIP(50분)
+          // (3) 1차 증류 후 세척: 평상시 배출·정리(시트 man_still_finish_min), 5일마다 약품 CIP(50분)
           if (d % 5 === 0) {
             let cStart = schedRole('worker', 'STILL_WASH', '워시스틸 CIP 연결 (5분)', washEnd, 5, 'prep', { stage: 'cip_hose_on' });
             cStart = schedEquip('STILL_WASH', '워시스틸 약품 CIP (30분)', cStart, 30, 'cip', { stage: 'wash_cip' });
             cStart = schedEquip('STILL_WASH', '워시스틸 물 헹굼 (10분)', cStart, 10, 'cip', { stage: 'wash_rinse' });
             schedRole('worker', 'STILL_WASH', '워시스틸 CIP 해체 (5분)', cStart, 5, 'prep', { stage: 'cip_hose_off' });
           } else {
-            schedEquip('STILL_WASH', 'Pot ale 배출·온수 헹굼 (15분)', washEnd, 15, 'cip', { stage: 'wash_rinse' });
+            const finishMin = Math.max(1, Number(p.man_still_finish_min) || 20);
+            schedRole('worker', 'STILL_WASH', `Pot ale 배출·정리 (${finishMin}분)`, washEnd, finishMin, { stage: 'wash_rinse' });
           }
         }
 
@@ -1524,6 +1689,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         days
       };
 
+      if (simSilent) return;
       if (state.selectedDayIdx >= simDays) state.selectedDayIdx = 0;
       renderAllUI();
     }
@@ -1537,6 +1703,11 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
     const pickables = [];
     let ceilingGroup, mashAgitator, ctFan, leesCartGroup, leesFillMesh, cipCartGroup, selectionRing;
     let workerAvatar, managerAvatar;
+    let distillStartMode = 'afterHeat'; // 'afterHeat': 당화일 증류를 온수조 가열 후 시작, 'morning': 출근 직후 시작
+    let simSilent = false;              // true: 화면 갱신 없이 계산만 (운용 점검 비교용)
+    let opsMode = true;                 // true: 운용 점검 화면, false: 3D 화면
+    let opsBase = null;                 // 비교 기준안 { params, constants, mode }
+    let opsCustomTasks = [];            // 사용자가 추가한 반복 작업
     let hwtFillMode = 'split'; // 'split': 1차(1600L) / 2·3차(2400L) 분리, 'batch': 4000L 일괄
     let hwtStartMode = 'work'; // 'work': 09시 작업시작(정시 예열), 'mash': 09시 당화착수(사전 예열·기존)
     let ganttAutoFit = true;  // true: 작업구간 자동맞춤, false: 전체(07:00~21:00)
@@ -3275,9 +3446,9 @@ if (id === 'SILO_2T') {
         rebuildMaps();
         state.gasUrl = clean;
         state.isConnected = true;
+        opsBase = null; // 시트 값을 새 기준안으로
         localStorage.setItem('distillery_gas_url_v2', clean);
         pill.textContent = '● 구글시트 연동됨';
-        pill.className = 'hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
 
         renderSidebarInputs();
         renderSpecList();
@@ -3334,6 +3505,7 @@ if (id === 'SILO_2T') {
       if (state.selectedEquipId) {
         updateTelemetryPanel(state.selectedEquipId, day, state.curMin);
       }
+      renderOps();
     }
 
     function renderSidebarSchedule() {
@@ -3709,7 +3881,7 @@ function applyHwtStartMode(mode) {
       if (!state.sim) return;
       const day = state.sim.days[state.selectedDayIdx];
       document.getElementById('chart-util-note').textContent = `스팀피크 ${day.daySteamPeak}kg/h · 칠러 ${day.dayChillerPeak}RT · CT ${day.dayCtPeak}RT`;
-      document.getElementById('chart-hwt-note').textContent = `1차 스트라이크 ${state.sim.strikeTempC}℃ · 보온 ${state.params.hwt_hold_temp_c}℃`;
+      document.getElementById('chart-hwt-note').textContent = `1차 스트라이크 ${state.sim.strikeTempC}℃`;
 
       const c1 = document.getElementById('canvas-util');
       if (c1 && c1.clientWidth > 10 && c1.clientHeight > 10) {
@@ -3833,52 +4005,17 @@ function applyHwtStartMode(mode) {
       const daySet = new Set(String(p.mash_days || 'MON,TUE').split(',').map(s => s.trim().toUpperCase()));
       document.querySelectorAll('.mash-day-chk').forEach(chk => { chk.checked = daySet.has(chk.value); });
 
-      const mashGrid = document.getElementById('mash-params-grid');
-      const manGrid = document.getElementById('manual-params-grid');
-      mashGrid.innerHTML = ''; manGrid.innerHTML = '';
-
-      state.paramsList.forEach(item => {
-        const formulaOnlyKeys = [
-          'hwt_steam_bar',
-          'wash_heat_steam_bar', 'wash_foam_steam_bar', 'wash_run_steam_bar',
-          'spirit_heat_steam_bar', 'spirit_heads_steam_bar', 'spirit_hearts_steam_bar', 'spirit_tails_steam_bar'
-        ];
-        if (formulaOnlyKeys.includes(item.Param_Key)) {
-          mashGrid.insertAdjacentHTML('beforeend', `<div>
-            <label class="block text-[10px] text-amber-400 truncate" title="운전조건·산식 탭 원본">${item.Label} (산식 원본)</label>
-            <div class="px-2 py-1 rounded bg-slate-800 border border-amber-500/40 text-amber-300 font-mono-num text-[11px]">${getF(item.Param_Key, item.Value)} ${item.Unit}</div>
-          </div>`);
-          return;
-        }
-        const html = `<div>
-          <label class="block text-[10px] text-slate-400 truncate" title="${item.Label}">${item.Label} (${item.Unit})</label>
-          <input data-pkey="${item.Param_Key}" type="number" step="any" value="${item.Value}"
-            class="dyn-param w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-100 font-mono-num text-[11px]" />
-        </div>`;
-        if (item.Category === '당화/온수열수지') mashGrid.insertAdjacentHTML('beforeend', html);
-        else if (['작업자수동', '관리자수동'].includes(item.Category) || ['lees_cart_cap_kg', 'wet_lees_ratio'].includes(item.Param_Key)) {
-          manGrid.insertAdjacentHTML('beforeend', html);
-        }
-      });
-
       const utilGrid = document.getElementById('util-inputs-grid');
       utilGrid.innerHTML = '';
-      state.utilityList.forEach(item => {
+      const UTIL_LABEL = { boiler_existing_load_pct: '보일러 기존 라인 사용률', chiller_existing_load_pct: '칠러 기존 라인 사용률', ct_existing_load_pct: '쿨링타워 기존 라인 사용률' };
+      const UTIL_UNUSED = ['chiller_hp', 'chiller_supply_temp_c']; // 계산에 쓰지 않는 참고값
+      state.utilityList.filter(item => !UTIL_UNUSED.includes(item.Util_Key)).forEach(src => {
+        const item = { ...src, Label: UTIL_LABEL[src.Util_Key] || src.Label };
         utilGrid.insertAdjacentHTML('beforeend', `<div>
           <label class="block text-[10px] text-slate-400 truncate" title="${item.Label}">${item.Label} (${item.Unit})</label>
           <input data-ukey="${item.Util_Key}" type="number" step="any" value="${item.Value}"
             class="dyn-util w-full px-2 py-1 rounded bg-slate-900 border border-slate-700 text-slate-100 font-mono-num text-[11px]" />
         </div>`);
-      });
-
-      document.querySelectorAll('.dyn-param').forEach(inp => {
-        inp.addEventListener('input', () => {
-          const k = inp.dataset.pkey;
-          state.params[k] = Number(inp.value) || 0;
-          const obj = state.paramsList.find(x => x.Param_Key === k);
-          if (obj) obj.Value = state.params[k];
-          runSimulation();
-        });
       });
 
       document.querySelectorAll('.dyn-util').forEach(inp => {
@@ -3892,16 +4029,27 @@ function applyHwtStartMode(mode) {
       });
     }
 
+    // 설비 이름은 3D 이름표와 같은 한글로 표시 (시트 원본은 그대로)
+    const EQUIP_KO = {
+      SILO_2T: '2T 사일로(외부)', CONV_1: '스크루 컨베이어 1', MILL_1: '맥아 분쇄기', CONV_2: '스크루 컨베이어 2', DUST_1: '집진기(외부)',
+      MASH_1: '2000L 당화조', SURGE_1: '서지탱크', PUMP_WORT: '워트 펌프', PHE_1: '2단 열교환기', HWT_4T: '4000L 온수조', PUMP_HWT: '온수펌프',
+      CART_LEES: '맥아박 카트', FERM_1: '발효조 #1', FERM_2: '발효조 #2', FERM_3: '발효조 #3', FERM_4: '발효조 #4', PUMP_CART: '이동식 펌프',
+      CIP_200: '200L CIP', STILL_WASH: '2000L 워시스틸', STILL_SPIRIT: '1300L 스피릿스틸', SAFE_1: '스피릿 세이프', REC_LOW: '로우와인 1200L',
+      REC_HT: '초·후류 900L', REC_HEARTS: '본류 900L', PUMP_CIP_DIST: '증류실 CIP·초후류 펌프', PUMP_ALC: '알코올펌프',
+      EX_TANK_1_6: '기존 저장/제성 탱크 (6기)', CT_NEW_150: '교체 쿨링타워 100RT(외부)', EX_UTILITY: '기존 유틸리티 (보일러/칠러/지하수)'
+    };
+    const equipName = e => EQUIP_KO[e.ID] || e.Name;
+
     function renderSpecList(q = '') {
       const box = document.getElementById('spec-list');
       const kw = q.trim().toLowerCase();
       box.innerHTML = '';
       state.equipment
-        .filter(e => !kw || `${e.ID} ${e.Name} ${e.Zone}`.toLowerCase().includes(kw))
+        .filter(e => !kw || `${e.ID} ${e.Name} ${equipName(e)} ${e.Zone}`.toLowerCase().includes(kw))
         .forEach(e => {
           const btn = document.createElement('button');
           btn.className = 'w-full text-left px-2 py-1.5 rounded bg-slate-950/70 hover:bg-slate-800 border border-slate-800 flex items-center justify-between gap-2';
-          btn.innerHTML = `<div class="truncate"><div class="text-[11px] font-semibold text-slate-100 truncate">${e.Name}</div><div class="text-[9.5px] text-slate-400">${e.Zone} · ${e.ID}</div></div>
+          btn.innerHTML = `<div class="truncate"><div class="text-[11px] font-semibold text-slate-100 truncate">${equipName(e)}</div><div class="text-[9.5px] text-slate-400">${e.Zone} · ${e.ID}</div></div>
             <span class="text-[9px] px-1.5 py-0.5 rounded bg-slate-800 text-sky-300 shrink-0">${e.Status}</span>`;
           btn.addEventListener('click', () => selectEquipment(e.ID, true));
           box.appendChild(btn);
@@ -4134,7 +4282,7 @@ function applyHwtStartMode(mode) {
 
       const eq = state.equipment.find(e => e.ID === id);
       if (eq) {
-        document.getElementById('spec-title').textContent = `${eq.Name} (${eq.ID})`;
+        document.getElementById('spec-title').textContent = `${equipName(eq)} (${eq.ID})`;
         document.getElementById('spec-notes').textContent = eq.Notes || '-';
         document.getElementById('spec-live-status').textContent = eq.Status;
         document.getElementById('spec-meta-grid').innerHTML = `
@@ -4317,12 +4465,11 @@ function applyHwtStartMode(mode) {
       }));
 
       document.getElementById('spec-search').addEventListener('input', e => renderSpecList(e.target.value));
-      document.getElementById('btn-open-formulas-inline')?.addEventListener('click', openFormulaModal);
+      document.getElementById('btn-open-formulas').addEventListener('click', openFormulaModal);
 
       // Save Config Buttons
       const saveAllConfig = () => postToSheet({ action: 'save_all_config', params: state.params, utility: state.utility }, '공정 및 유틸리티 설정을 시트에 저장했습니다.');
-      document.getElementById('btn-save-config-1').addEventListener('click', saveAllConfig);
-      document.getElementById('btn-save-config-2').addEventListener('click', saveAllConfig);
+      document.getElementById('btn-save-all').addEventListener('click', saveAllConfig);
 
       // Google Sheet Modal
       const sModal = document.getElementById('sheet-modal');
@@ -4385,6 +4532,7 @@ function applyHwtStartMode(mode) {
       const now = performance.now();
       const dt = Math.min(0.1, (now - lastTs) / 1000);
       lastTs = now;
+      if (opsMode) return; // 운용 점검 화면에서는 3D 렌더링을 쉼
 
       if (camFlight) {
         camFlight.p = Math.min(1, camFlight.p + 0.05);
@@ -4421,6 +4569,7 @@ function applyHwtStartMode(mode) {
       runSimulation();
       bindUI();
       selectEquipment('MASH_1', false);
+      bindOps();
       document.getElementById('auth-form').addEventListener('submit', handleAuthSubmit_);
    document.getElementById('auth-toggle-url').addEventListener('click', () => {
      const w = document.getElementById('auth-url-wrap');
@@ -4911,19 +5060,368 @@ function refreshAllAfterFormula_() {
       updateFormulaCalcCells_();
     }
 
-    // ESC 닫기 + 헤더 버튼이 없으면 우하단 플로팅 버튼 자동 배치
+    // ESC 닫기
     document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeFormulaModal(); });
-    window.addEventListener('DOMContentLoaded', () => {
-      if (!document.getElementById('btn-open-formulas')) {
-        const fab = document.createElement('button');
-        fab.id = 'btn-open-formulas';
-        fab.type = 'button';
-        fab.textContent = '📘 운전조건·산식';
-        fab.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:9000;padding:8px 14px;border-radius:999px;border:1px solid #0284c7;background:#0f172a;color:#ffffff;font-size:12px;font-weight:700;box-shadow:0 8px 20px rgba(15,23,42,0.28);cursor:pointer;';
-        fab.onclick = openFormulaModal;
-        document.body.appendChild(fab);
+
+    // ============================================================
+    // [운용 점검] 요일안 비교 · 하루 운전 그래프 · 작업자/관리자 할 일
+    // ============================================================
+    const OPS_PLANS = [
+      { days: 'MON,TUE', name: '주 2회', ko: '월, 화' },
+      { days: 'MON,TUE,THU', name: '주 3회', ko: '월, 화, 목' },
+      { days: 'MON,TUE,THU,FRI', name: '주 4회', ko: '월, 화, 목, 금' }
+    ];
+    const OPS_SETTINGS = [
+      { k: 'worker_count', label: '작업자', unit: '명', min: 1, max: 4, step: 1, fb: 1 },
+      { k: 'manager_count', label: '관리자', unit: '명', min: 1, max: 3, step: 1, fb: 1 },
+      { k: 'ferm_hours', label: '발효 시간', unit: '시간', min: 48, max: 144, step: 24, fb: 72 },
+      { k: 'mash_in_hold_min', label: '1차 당화 유지', unit: '분', min: 30, max: 120, step: 10, fb: 60 },
+      { k: 'lauter_sparge_min', label: '여과 총 시간', unit: '분', min: 60, max: 360, step: 10, fb: 120 },
+      { k: 'pump_rate_lpm', label: '펌프 유량', unit: 'L/min', min: 10, max: 120, step: 5, fb: 50 },
+      { k: 'hwt_steam_bar', label: '온수조 가열 압력', unit: 'bar', min: 0.4, max: 3, step: 0.1, fb: 1.8, formula: true },
+      { k: 'man_hose_connect_min', label: '호스 연결, 해체 (각각)', unit: '분', min: 1, max: 60, step: 1, fb: 5 },
+      { k: 'mgr_still_cut_min', label: '컷 확인 (하루 합계)', unit: '분', min: 10, max: 120, step: 10, fb: 40 },
+      { k: 'man_still_finish_min', label: '폐액 배출, 정리', unit: '분', min: 5, max: 90, step: 5, fb: 20 },
+      { k: 'man_lees_per_trip_min', label: '맥아박 배출 (1회 왕복)', unit: '분', min: 5, max: 90, step: 5, fb: 25 }
+    ];
+    const OPS_TASK_KEY = 'distillery_ops_tasks_v1';
+    const OPS_WHEN = { all: '평일 매일', mash: '당화하는 날', distill: '증류하는 날' };
+    let opsLastSim = null, opsBaseSim = null, opsPlanSims = [], opsDayIdx = -1, opsSteamNow = null, opsAnim = 0;
+
+    const opsDayKey = v => String(v || '').split(',').map(x => x.trim().toUpperCase()).filter(Boolean).join(',');
+    const opsN = v => Math.round(v).toLocaleString('ko-KR');
+    const opsClean = v => String(v || '').replace(/[<>&"'`]/g, '').trim().slice(0, 40);
+    const opsLastEnd = d => d.tasks.length ? Math.max(...d.tasks.map(t => t.end)) : 0;
+    const opsMinutes = (d, role) => d.tasks.filter(t => t.role === role).reduce((a, t) => a + t.end - t.start, 0);
+    const opsTitle = t => t.title.replace(/\s*\(\d+분\)$/, '');
+    // 종성에 맞춰 조사 선택
+    const opsJosa = (w, a, b) => { const c = w.charCodeAt(w.length - 1); return w + ((c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28) ? a : b); };
+
+    // 화면을 바꾸지 않고 다른 조건으로 계산
+    function opsCompute(params, constants, mode) {
+      const keep = [state.params, formulaState.constants, distillStartMode, state.sim];
+      state.params = params; formulaState.constants = constants; distillStartMode = mode; simSilent = true;
+      try { runSimulation(); return state.sim; }
+      finally { [state.params, formulaState.constants, distillStartMode, state.sim] = keep; simSilent = false; }
+    }
+
+    function opsAssess(s) {
+      const bad = [], warn = [];
+      const pk = s.days.reduce((a, d) => d.daySteamPeak > a.daySteamPeak ? d : a, s.days[0]);
+      const pkT = pk.profile.reduce((a, x) => x.steam > a.steam ? x : a, pk.profile[0]);
+      const at = `${pk.weekNum}주차 ${pk.dowKo}요일 ${fmtHHMM(pkT.m)}`;
+      if (s.pipeRatio > 100) {
+        const overlap = pk.doMash && (pk.doWash || pk.doSpirit);
+        bad.push(['스팀 배관이 부족합니다', `${at}에 ${opsN(pk.daySteamPeak)} kg/h가 필요합니다. 50A 배관 한계는 ${opsN(s.pipe50ALimitKgh)} kg/h입니다. ` +
+          (overlap && distillStartMode === 'morning' ? '증류를 온수조 가열 후에 시작해 보세요.' : '온수조 가열 압력을 낮추거나 배관을 키워야 합니다.')]);
+      } else if (s.pipeRatio > 80) {
+        warn.push([`스팀 배관 여유가 ${Math.max(0, Math.round(100 - s.pipeRatio))}%뿐입니다`, `${at}에 가장 많이 씁니다. 50A 배관의 실제 허용 유량을 설비 업체에 확인하세요.`]);
       }
-    });  
+      if (s.boilerRatio > 100) bad.push(['보일러 용량이 부족합니다', `여유분 ${opsN(s.boilerAvailKgh)} kg/h보다 많이 씁니다.`]);
+      if (s.chillerRatio > 100) bad.push(['칠러 용량이 부족합니다', `${s.globalChillerPeak} RT가 필요하고 ${s.chillerAvailRt} RT를 쓸 수 있습니다.`]);
+      if (s.ctRatio > 100) bad.push(['쿨링타워 용량이 부족합니다', `${s.globalCtPeak} RT가 필요하고 ${s.ctAvailRt} RT를 쓸 수 있습니다.`]);
+      if (s.blockedDaysCount > 0) bad.push([`빈 발효조가 없어 당화를 ${s.blockedDaysCount}번 못 합니다`, '발효 시간을 줄이거나 당화 횟수를 줄여야 합니다.']);
+      if (s.maxOvertimeVal > 0) warn.push([`연장근무가 최대 ${s.maxOvertimeVal}분 생깁니다`, `${s.days[s.maxOvertimeDayIdx].weekNum}주차 ${s.days[s.maxOvertimeDayIdx].dowKo}요일입니다.`]);
+      const lunch = s.days.flatMap(d => d.tasks.filter(t => t.lunchClash).map(t => ({ d, t })));
+      if (lunch.length) {
+        const names = [...new Set(lunch.map(x => opsTitle(x.t)))];
+        warn.push(['점심을 교대로 먹어야 합니다', `${opsJosa(names.join(', '), '이', '가')} 점심시간과 겹칩니다. ${new Set(lunch.map(x => x.d.dayIdx)).size}일이 해당합니다.`]);
+      }
+      const busy = s.days.flatMap(d => d.tasks.filter(t => t.busyClash).map(t => ({ d, t })));
+      if (busy.length) {
+        const b = busy[0];
+        warn.push([`한 사람이 두 일을 동시에 해야 하는 때가 ${busy.length}번 있습니다`, `예: ${b.d.weekNum}주차 ${b.d.dowKo}요일 ${fmtHHMM(b.t.start)} ${opsTitle(b.t)}. 인원을 늘리거나 시간을 조정하세요.`]);
+      }
+      const wait = Math.max(0, ...s.days.map(d => d.hwtWaitMin || 0));
+      if (wait > 0) warn.push([`온수조 가열을 최대 ${wait}분 기다립니다`, '2차 급수가 그만큼 늦어집니다.']);
+      return { level: bad.length ? 'bad' : (warn.length ? 'warn' : 'ok'), bad, warn };
+    }
+
+    function opsSet(k, v, formula) {
+      const old = (formulaState.rows.find(r => r.key === k));
+      formulaState.constants[k] = v;
+      if (formula) { if (old) setFormulaDraft_(k, 'value', String(v)); }
+      else {
+        state.params[k] = v;
+        const o = state.paramsList.find(x => x.Param_Key === k);
+        if (o) o.Value = v;
+      }
+      renderSidebarInputs();
+      runSimulation();
+    }
+    const opsGet = d => d.formula ? getF(d.k, d.fb) : (Number(state.params[d.k]) || d.fb);
+
+    function renderOps() {
+      const root = document.getElementById('ops-view');
+      if (!root || !root.firstChild || !state.sim || opsLastSim === state.sim) return;
+      opsLastSim = state.sim;
+      if (!opsBase) {
+        opsBase = { params: { ...state.params, mash_days: 'MON,TUE' }, constants: { ...formulaState.constants }, mode: distillStartMode, name: '주 2회' };
+        opsDayIdx = -1;
+      }
+      opsBaseSim = opsCompute({ ...opsBase.params, sim_days: state.params.sim_days }, opsBase.constants, opsBase.mode);
+      opsPlanSims = OPS_PLANS.map(pl => opsCompute({ ...state.params, mash_days: pl.days }, formulaState.constants, distillStartMode));
+      const s = state.sim, a = opsAssess(s);
+      if (opsDayIdx < 0 || opsDayIdx >= s.days.length) {
+        opsDayIdx = Math.max(0, s.days.findIndex(d => d.doMash && d.doWash));
+        if (!opsDayIdx) opsDayIdx = Math.max(0, s.days.findIndex(d => d.doWash));
+      }
+
+      // 판정
+      document.getElementById('ops-say').textContent =
+        a.level === 'bad' ? '이 계획으로는 운용할 수 없습니다' : (a.level === 'warn' ? '조건을 지키면 운용할 수 있습니다' : '이 계획으로 운용할 수 있습니다');
+      document.getElementById('ops-reasons').innerHTML =
+        a.bad.map(r => `<li class="bad"><strong>${r[0]}</strong><span>${r[1]}</span></li>`).join('') +
+        a.warn.map(r => `<li><strong>${r[0]}</strong><span>${r[1]}</span></li>`).join('') ||
+        '<li class="ok"><strong>걸리는 항목이 없습니다</strong><span>설비 용량, 근무시간, 발효조 모두 여유가 있습니다.</span></li>';
+
+      // 요일안
+      const cur = opsDayKey(state.params.mash_days);
+      document.getElementById('ops-plans').querySelectorAll('.ops-plan').forEach((b, i) => {
+        const ps = opsPlanSims[i], lv = opsAssess(ps).level;
+        b.setAttribute('aria-pressed', String(OPS_PLANS[i].days === cur));
+        b.querySelector('.res').innerHTML = `<span class="tag ${lv}">${{ bad: '운용 불가', warn: '조건부 가능', ok: '가능' }[lv]}</span>
+          <span class="num">배관 ${Math.round(ps.pipeRatio)}%, 최종 ${fmtHHMM(Math.max(...ps.days.map(opsLastEnd)))}</span>`;
+      });
+      document.querySelectorAll('input[name="ops-start"]').forEach(r => { r.checked = r.value === distillStartMode; });
+
+      // 설정값
+      OPS_SETTINGS.forEach(d => {
+        const inp = document.getElementById(`ops-in-${d.k}`), v = opsGet(d);
+        const bv = d.formula ? Number(opsBase.constants[d.k] ?? d.fb) : (Number(opsBase.params[d.k]) || d.fb);
+        if (document.activeElement !== inp) inp.value = v;
+        inp.closest('.ops-set').classList.toggle('changed', Math.abs(v - bv) > 1e-9);
+      });
+
+      renderOpsCompare();
+      renderOpsDay(true);
+    }
+
+    function renderOpsCompare() {
+      const s = state.sim, b = opsBaseSim;
+      const pl = OPS_PLANS.find(x => x.days === opsDayKey(state.params.mash_days));
+      const last = x => Math.max(...x.days.map(opsLastEnd));
+      const top = (x, r) => Math.max(...x.days.map(d => opsMinutes(d, r)));
+      const cls = v => v > 100 ? 'bad' : (v > 80 ? 'warn' : 'ok');
+      const diff = (n, unit) => n === 0 ? '같음' : `${n > 0 ? '+' : '−'}${Math.abs(n)}${unit}`;
+      const rows = [
+        ['당화 횟수', `${b.totalMashBatches}회`, `${s.totalMashBatches}회`, diff(s.totalMashBatches - b.totalMashBatches, '회')],
+        ['2차 증류 횟수', `${b.totalSpiritBatches}회`, `${s.totalSpiritBatches}회`, diff(s.totalSpiritBatches - b.totalSpiritBatches, '회')],
+        ['가장 늦게 끝나는 시각', fmtHHMM(last(b)), fmtHHMM(last(s)), diff(Math.round(last(s) - last(b)), '분')],
+        ['연장근무 (하루 최대)', `${b.maxOvertimeVal}분`, `${s.maxOvertimeVal}분`, diff(s.maxOvertimeVal - b.maxOvertimeVal, '분'), s.maxOvertimeVal > 0 ? 'warn' : ''],
+        ['작업자 일 (하루 최대)', `${top(b, 'worker')}분`, `${top(s, 'worker')}분`, diff(top(s, 'worker') - top(b, 'worker'), '분')],
+        ['관리자 일 (하루 최대)', `${top(b, 'manager')}분`, `${top(s, 'manager')}분`, diff(top(s, 'manager') - top(b, 'manager'), '분')]
+      ].concat([
+        ['50A 스팀 배관', 'pipeRatio'], ['보일러 (기존 라인을 뺀 여유분)', 'boilerRatio'], ['칠러', 'chillerRatio'], ['쿨링타워', 'ctRatio']
+      ].map(([n, k]) => [n, `${Math.round(b[k])}%`, `${Math.round(s[k])}%`, diff(Math.round(s[k]) - Math.round(b[k]), '%p'), cls(s[k])]));
+      document.getElementById('ops-compare').innerHTML = `<thead><tr><th>${s.simDays / 7}주 동안</th><th>기준안 (${opsBase.name})</th><th>지금 계획 (${pl ? pl.name : '직접 고른 요일'})</th><th>차이</th></tr></thead>
+        <tbody>${rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td><td class="cur ${r[4] || ''}">${r[2]}</td><td class="d">${r[3]}</td></tr>`).join('')}</tbody>`;
+    }
+
+    function renderOpsDay(animate) {
+      const s = state.sim, d = s.days[opsDayIdx], weeks = s.simDays / 7;
+      document.getElementById('ops-days').innerHTML = Array.from({ length: weeks }, (_, w) => `<div><span>${w + 1}주차</span>${s.days.slice(w * 7, w * 7 + 5).map(x =>
+        `<button type="button" data-d="${x.dayIdx}" aria-pressed="${x.dayIdx === opsDayIdx}" class="${x.daySteamPeak > s.pipe50ALimitKgh ? 'hot over' : (x.tasks.some(t => t.lunchClash || t.busyClash) ? 'hot' : '')}">${x.dowKo}</button>`).join('')}</div>`).join('');
+      const work = [d.doMash && '당화', d.doWash && '1차 증류', d.doSpirit && '2차 증류'].filter(Boolean);
+      document.getElementById('ops-day-title').textContent = `${d.weekNum}주차 ${d.dowKo}요일의 운전`;
+      document.getElementById('ops-day-sub').textContent = work.length
+        ? `${work.join(', ')} 작업이 있고 ${fmtHHMM(opsLastEnd(d))}에 끝납니다. 스팀은 최대 ${opsN(d.daySteamPeak)} kg/h를 씁니다.`
+        : '당화와 증류가 없는 날입니다.';
+      const target = d.profile.map(x => x.steam);
+      cancelAnimationFrame(opsAnim);
+      const from = opsSteamNow;
+      if (!animate && !from || !from || matchMedia('(prefers-reduced-motion: reduce)').matches) { opsSteamNow = target; drawOpsChart(target); }
+      else {
+        const t0 = performance.now();
+        const tick = t => {
+          const k = Math.min(1, (t - t0) / 420), e = 1 - Math.pow(1 - k, 3);
+          opsSteamNow = target.map((v, i) => from[i] + (v - from[i]) * e);
+          drawOpsChart(opsSteamNow);
+          if (k < 1) opsAnim = requestAnimationFrame(tick);
+        };
+        opsAnim = requestAnimationFrame(tick);
+      }
+      renderOpsTodo(d);
+    }
+
+    function drawOpsChart(steam) {
+      const box = document.getElementById('ops-chart');
+      const s = state.sim, d = s.days[opsDayIdx], bd = opsBaseSim.days[opsDayIdx];
+      const W = Math.max(820, box.clientWidth || 1360), L = 92, Rr = 24, T = 30, SH = 236, laneH = 32, gap = 24;
+      const x0 = 480, x1 = Math.max(1080, Math.ceil((opsLastEnd(d) + 10) / 60) * 60);
+      const X = m => L + (Math.min(x1, Math.max(x0, m)) - x0) / (x1 - x0) * (W - L - Rr);
+      const lim = s.pipe50ALimitKgh, top = Math.max(lim * 1.25, d.daySteamPeak * 1.08, bd ? bd.daySteamPeak * 1.08 : 0);
+      const Y = v => T + SH - v / top * SH;
+      const pts = d.profile.map((p, i) => [p.m, steam[i]]).filter(p => p[0] >= x0 && p[0] <= x1);
+      const line = a => a.map((p, i) => `${i ? 'L' : 'M'}${X(p[0]).toFixed(1)} ${Y(p[1]).toFixed(1)}`).join('');
+      const area = `${line(pts)}L${X(pts[pts.length - 1][0])} ${Y(0)}L${X(pts[0][0])} ${Y(0)}Z`;
+      const lanes = [
+        ['온수조', t => t.equipId === 'HWT_4T', '#7d9a92'], ['당화조', t => t.equipId === 'MASH_1' && !t.role, '#2f6b60'],
+        ['1차 증류', t => t.equipId === 'STILL_WASH' && t.type === 'distill', '#b0602b'], ['2차 증류', t => t.equipId === 'STILL_SPIRIT' && t.type === 'distill', '#8a4519'],
+        ['작업자', t => t.role === 'worker', '#1f4e79'], ['관리자', t => t.role === 'manager', '#5b4a86']
+      ];
+      const H = T + SH + gap + lanes.length * laneH + 36, yL = i => T + SH + gap + i * laneH;
+      const hours = []; for (let h = x0; h <= x1; h += 60) hours.push(h);
+      const lunch = [X(s.lunchStart), X(s.lunchEnd)];
+      box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="하루 스팀 사용량과 작업 시간표">
+        <defs><clipPath id="ops-over"><rect x="0" y="0" width="${W}" height="${Y(lim)}"/></clipPath></defs>
+        <rect x="${lunch[0]}" y="${T}" width="${lunch[1] - lunch[0]}" height="${H - T - 36}" fill="#e6ecea"/>
+        <text x="${(lunch[0] + lunch[1]) / 2}" y="${T - 10}" text-anchor="middle">점심</text>
+        ${hours.map(h => `<line x1="${X(h)}" x2="${X(h)}" y1="${T}" y2="${H - 36}" stroke="#dde4e2"/><text x="${X(h)}" y="${H - 13}" text-anchor="middle">${h / 60}시</text>`).join('')}
+        <path d="${area}" fill="#d08a58"/><path d="${area}" fill="#b8322a" clip-path="url(#ops-over)"/>
+        ${bd && bd.daySteamPeak ? `<path d="${line(bd.profile.map(p => [p.m, p.steam]).filter(p => p[0] >= x0 && p[0] <= x1))}" fill="none" stroke="#14211f" stroke-width="1.5" stroke-dasharray="2 4"/>` : ''}
+        <line x1="${L}" x2="${W - Rr}" y1="${Y(lim)}" y2="${Y(lim)}" stroke="#b8322a" stroke-width="2"/>
+        <text x="${W - Rr}" y="${Y(lim) - 8}" text-anchor="end" style="fill:#b8322a;font-weight:600">50A 배관 한계 ${opsN(lim)} kg/h</text>
+        <text class="strong" x="16" y="${T + 12}">스팀</text><text x="16" y="${T + 30}">kg/h</text>
+        <line x1="${L}" x2="${W - Rr}" y1="${Y(0)}" y2="${Y(0)}" stroke="#14211f"/>
+        ${lanes.map(([n, f, c], i) => {
+          const y = yL(i);
+          return `<text class="strong" x="16" y="${y + 20}">${n}</text><line x1="${L}" x2="${W - Rr}" y1="${y + laneH - 1}" y2="${y + laneH - 1}" stroke="#e3e9e7"/>` +
+            d.tasks.filter(f).map(t => {
+              const a = X(t.start), w = Math.max(4, X(t.end) - a - 1), lab = opsTitle(t).replace(/\s*\(.*\)$/, ''), warn = t.lunchClash || t.busyClash;
+              return `<g><title>${fmtHHMM(t.start)}~${fmtHHMM(t.end)} ${t.title}</title><rect x="${a}" y="${y + 5}" width="${w}" height="${laneH - 11}" fill="${t.type === 'wait' ? '#b8322a' : c}"/>` +
+                (warn ? `<rect x="${a - 2}" y="${y + 3}" width="${w + 4}" height="${laneH - 7}" fill="none" stroke="#b8322a" stroke-width="2.5"/>` : '') +
+                (w > lab.length * 12 + 10 ? `<text class="inbar" x="${a + 7}" y="${y + 20.5}">${lab}</text>` : '') + '</g>';
+            }).join('');
+        }).join('')}
+        <line id="ops-cur" y1="${T}" y2="${H - 36}" stroke="#14211f" visibility="hidden"/></svg>`;
+      box._map = px => x0 + (px / box.firstChild.getBoundingClientRect().width * W - L) / (W - L - Rr) * (x1 - x0);
+      box._x = X; box._range = [x0, x1];
+    }
+
+    function renderOpsTodo(d) {
+      const list = role => d.tasks.filter(t => t.role === role).sort((a, b) => a.start - b.start);
+      const col = (role, name) => {
+        const l = list(role);
+        return `<section><h3>${name}<span>${l.length ? `${l.length}건, 합계 ${opsMinutes(d, role)}분` : ''}</span></h3>${l.length ? `<ol>${l.map(t => `<li class="${t.critical ? 'fix' : ''}">
+          <time>${fmtHHMM(t.start)}~${fmtHHMM(t.end)}</time><div><b>${opsTitle(t)}</b>${t.lunchClash ? '<small>점심시간과 겹칩니다. 교대가 필요합니다.</small>' : ''}${t.busyClash ? '<small>같은 시간에 다른 일이 있습니다.</small>' : ''}</div>
+          <span class="num">${t.end - t.start}분</span></li>`).join('')}</ol>` : '<p class="none">이 날은 정해진 일이 없습니다.</p>'}</section>`;
+      };
+      document.getElementById('ops-todo-title').textContent = `${d.weekNum}주차 ${d.dowKo}요일 할 일`;
+      document.getElementById('ops-people').innerHTML = col('worker', '작업자') + col('manager', '관리자');
+      document.getElementById('ops-custom').innerHTML = opsCustomTasks.map((c, i) =>
+        `<span>${c.title} (${c.role === 'manager' ? '관리자' : '작업자'}, ${OPS_WHEN[c.when]}, ${fmtHHMM(c.start)}부터 ${c.dur}분) <button type="button" class="ops-link" data-del="${i}">삭제</button></span>`).join('<br>');
+    }
+
+    function opsPrint(days) {
+      const row = t => `<tr><td style="width:24px;text-align:center;font-size:15px;">☐</td><td style="width:105px;white-space:nowrap;">${fmtHHMM(t.start)}~${fmtHHMM(t.end)}</td><td>${opsTitle(t)}${t.lunchClash ? ' <strong>(점심 교대 필요)</strong>' : ''}${t.busyClash ? ' <strong>(다른 일과 겹침)</strong>' : ''}</td><td style="width:26%;"></td></tr>`;
+      const tab = (d, role, name) => {
+        const l = d.tasks.filter(t => t.role === role).sort((a, b) => a.start - b.start);
+        return `<h2 style="font-size:13pt;margin:16px 0 2px;">${name}</h2>` + (l.length ? `<table><tr><th></th><th>시간</th><th>할 일</th><th>확인 및 특이사항</th></tr>${l.map(row).join('')}</table>` : '<p>정해진 일이 없습니다.</p>');
+      };
+      document.getElementById('print-report-root').innerHTML = days.map(d => `<div class="todo-page"><h1 style="font-size:18pt;margin:0;">${d.weekNum}주차 ${d.dowKo}요일 할 일</h1>
+        <p style="margin:4px 0 0;">${[d.doMash && '당화', d.doWash && '1차 증류', d.doSpirit && '2차 증류'].filter(Boolean).join(', ') || '당화와 증류 없음'} / 날짜: ____________ / 확인: ____________</p>
+        ${tab(d, 'worker', '작업자')}${tab(d, 'manager', '관리자')}<p style="font-size:9pt;color:#475569;">시뮬레이션으로 만든 예정 시각입니다. 실제 공정 상태에 따라 조정하세요.</p></div>`).join('');
+      window.print();
+    }
+
+    function setOpsMode(on) {
+      opsMode = on;
+      document.getElementById('app-shell').classList.toggle('mode-plant', !on);
+      document.querySelectorAll('.site-modes button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.mode === 'ops') === on)));
+      window.dispatchEvent(new Event('resize'));
+    }
+
+    function bindOps() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(OPS_TASK_KEY) || '[]');
+        if (Array.isArray(saved)) opsCustomTasks = saved.filter(c => c && OPS_WHEN[c.when] && Number.isFinite(c.start) && c.dur > 0)
+          .map(c => ({ role: c.role === 'manager' ? 'manager' : 'worker', when: c.when, title: opsClean(c.title), start: c.start, dur: c.dur }));
+      } catch (e) { /* 저장된 작업 없음 */ }
+      const root = document.getElementById('ops-view');
+      root.innerHTML = `
+        <div class="ops-top"><div class="wrap">
+          <div class="ops-verdict"><div><p class="where">2027년 3월 가동 준비, Boben 증류 설비</p><p class="say" id="ops-say" aria-live="polite"></p></div><ul class="ops-reasons" id="ops-reasons"></ul></div>
+          <div class="ops-plans" id="ops-plans">
+            ${OPS_PLANS.map((p, i) => `<button type="button" class="ops-plan" data-plan="${i}"><b>${p.name}</b><span class="days">${p.ko}</span><span class="res"></span></button>`).join('')}
+            <fieldset class="ops-start"><legend>당화하는 날의 증류 시작</legend>
+              <label><input type="radio" name="ops-start" value="afterHeat">온수조 가열 후</label>
+              <label><input type="radio" name="ops-start" value="morning">출근 직후</label></fieldset>
+          </div>
+        </div></div>
+        <div class="wrap">
+          <section class="ops-day">
+            <div class="ops-row"><div><h2 id="ops-day-title"></h2><p id="ops-day-sub"></p></div><div class="ops-days" id="ops-days"></div></div>
+            <div id="ops-chart"></div>
+            <div class="ops-key"><span><i style="background:#d08a58"></i>스팀 사용량</span><span><i style="background:#b8322a"></i>한계 초과</span><span><i style="height:0;border-top:2px dotted #14211f;vertical-align:middle"></i>기준안</span><span><i style="border:2px solid #b8322a"></i>점심이나 다른 일과 겹침</span><span id="ops-read" class="num"></span></div>
+          </section>
+          <section class="ops-two">
+            <div><div class="ops-row"><h2>설정값</h2><button type="button" class="ops-link" id="ops-reset">기준안으로 되돌리기</button></div>
+              ${OPS_SETTINGS.map(d => `<div class="ops-set"><label for="ops-in-${d.k}">${d.label}</label><div class="ops-step"><button type="button" data-k="${d.k}" data-s="-1" aria-label="${d.label} 줄이기">−</button><input id="ops-in-${d.k}" data-in="${d.k}" type="number" min="${d.min}" max="${d.max}" step="${d.step}"><button type="button" data-k="${d.k}" data-s="1" aria-label="${d.label} 늘리기">+</button><em>${d.unit}</em></div></div>`).join('')}
+            </div>
+            <div><div class="ops-row"><h2>기준안과 비교</h2><button type="button" class="ops-link" id="ops-rebase">지금 계획을 기준안으로</button></div><table id="ops-compare"></table></div>
+          </section>
+        </div>
+        <section class="ops-todo"><div class="wrap">
+          <div class="ops-row"><h2 id="ops-todo-title"></h2><div><button type="button" class="ops-btn quiet" id="ops-print-week">이 주 전체 인쇄</button> <button type="button" class="ops-btn" id="ops-print-day">이 날 인쇄</button></div></div>
+          <div class="ops-people" id="ops-people"></div>
+          <form class="ops-add" id="ops-add">
+            <label>추가할 일<input name="title" required maxlength="40" placeholder="예: 발효실 온도 기록"></label>
+            <label>담당<select name="role"><option value="worker">작업자</option><option value="manager">관리자</option></select></label>
+            <label>언제<select name="when">${Object.entries(OPS_WHEN).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
+            <label>시작 시각<input name="start" type="time" value="09:00" required></label>
+            <label>걸리는 시간(분)<input name="dur" type="number" min="1" max="240" value="10" required style="width:110px"></label>
+            <button class="ops-btn">할 일 추가</button>
+            <p>추가한 일은 이 브라우저에만 저장되고, 일정 계산에 함께 반영됩니다.</p><div id="ops-custom"></div>
+          </form>
+        </div></section>`;
+
+      const saveTasks = () => { try { localStorage.setItem(OPS_TASK_KEY, JSON.stringify(opsCustomTasks)); } catch (e) { showToast('이 브라우저에 할 일을 저장하지 못했습니다.', 'err'); } runSimulation(); };
+      const change = (k, v) => {
+        const d = OPS_SETTINGS.find(x => x.k === k);
+        if (!Number.isFinite(v)) { opsLastSim = null; renderOps(); return; }
+        opsSet(k, +Math.min(d.max, Math.max(d.min, v)).toFixed(2), d.formula);
+      };
+      root.addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return;
+        if (b.dataset.plan) opsSet('mash_days', OPS_PLANS[b.dataset.plan].days);
+        else if (b.dataset.d) { opsDayIdx = Number(b.dataset.d); renderOpsDay(true); root.querySelector(`[data-d="${opsDayIdx}"]`).focus(); }
+        else if (b.dataset.k) { const d = OPS_SETTINGS.find(x => x.k === b.dataset.k); change(d.k, opsGet(d) + d.step * Number(b.dataset.s)); }
+        else if (b.dataset.del) { opsCustomTasks.splice(Number(b.dataset.del), 1); saveTasks(); }
+        else if (b.id === 'ops-print-day') opsPrint([state.sim.days[opsDayIdx]]);
+        else if (b.id === 'ops-print-week') { const w = Math.floor(opsDayIdx / 7) * 7; opsPrint(state.sim.days.slice(w, w + 5)); }
+        else if (b.id === 'ops-rebase') {
+          const pl = OPS_PLANS.find(x => x.days === opsDayKey(state.params.mash_days));
+          opsBase = { params: { ...state.params }, constants: { ...formulaState.constants }, mode: distillStartMode, name: pl ? pl.name : '직접 고른 요일' };
+          opsLastSim = null; renderOps(); showToast('지금 계획을 기준안으로 정했습니다.');
+        } else if (b.id === 'ops-reset') {
+          distillStartMode = opsBase.mode;
+          OPS_SETTINGS.forEach(d => {
+            const v = d.formula ? Number(opsBase.constants[d.k] ?? d.fb) : (Number(opsBase.params[d.k]) || d.fb);
+            formulaState.constants[d.k] = v;
+            if (d.formula) { if (formulaState.rows.find(r => r.key === d.k)) setFormulaDraft_(d.k, 'value', String(v)); }
+            else { state.params[d.k] = v; const o = state.paramsList.find(x => x.Param_Key === d.k); if (o) o.Value = v; }
+          });
+          opsSet('mash_days', opsBase.params.mash_days);
+        }
+      });
+      root.addEventListener('change', e => {
+        if (e.target.name === 'ops-start') { distillStartMode = e.target.value; runSimulation(); }
+        else if (e.target.dataset.in) { const v = parseFloat(e.target.value); e.target.blur(); change(e.target.dataset.in, v); }
+      });
+      document.getElementById('ops-add').addEventListener('submit', e => {
+        e.preventDefault();
+        const f = new FormData(e.target), title = opsClean(f.get('title')), dur = Math.round(Number(f.get('dur')));
+        if (!title || !(dur > 0)) return;
+        opsCustomTasks.push({ title, role: f.get('role'), when: f.get('when'), start: parseHHMM(f.get('start'), 540), dur });
+        e.target.elements.title.value = '';
+        saveTasks();
+      });
+      const box = document.getElementById('ops-chart'), read = document.getElementById('ops-read');
+      box.addEventListener('pointermove', e => {
+        const m = Math.round(box._map(e.clientX - box.firstChild.getBoundingClientRect().left) / 5) * 5, cur = document.getElementById('ops-cur');
+        const p = state.sim.days[opsDayIdx].profile.find(x => x.m === m);
+        if (!p || m < box._range[0] || m > box._range[1]) { cur.setAttribute('visibility', 'hidden'); read.textContent = ''; return; }
+        cur.setAttribute('x1', box._x(m)); cur.setAttribute('x2', box._x(m)); cur.setAttribute('visibility', 'visible');
+        read.textContent = `${fmtHHMM(m)} 스팀 ${opsN(p.steam)} kg/h (배관의 ${Math.round(p.steam / state.sim.pipe50ALimitKgh * 100)}%)`;
+      });
+      box.addEventListener('pointerleave', () => { document.getElementById('ops-cur')?.setAttribute('visibility', 'hidden'); read.textContent = ''; });
+      let rz = 0;
+      window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (opsMode && opsSteamNow) drawOpsChart(opsSteamNow); }, 80); });
+      document.querySelectorAll('.site-modes button').forEach(b => b.addEventListener('click', () => setOpsMode(b.dataset.mode === 'ops')));
+      if (opsCustomTasks.length) runSimulation(); else renderOps();
+    }
+
   </script>
 </body>
 </html>
