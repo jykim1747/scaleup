@@ -197,6 +197,12 @@
     /* 설비 운전 화면 */
     .ops-live { display: grid; grid-template-columns: minmax(0, 1fr) 390px; grid-template-rows: min(64vh, 680px) auto; background: #fff; color: var(--ink); }
     #ops-stage { height: 100%; position: relative; min-height: 0; }
+    .ops-zoom { position: absolute; left: 16px; top: 16px; z-index: 30; display: flex; }
+    .ops-zoom button { border: 1px solid #9fb0ab; border-right-width: 0; background: #fff; color: var(--ink) !important; min-width: 40px; height: 38px; padding: 0 12px; font-size: 14px; cursor: pointer; }
+    .ops-zoom button[data-zoom] { font-size: 20px; line-height: 1; }
+    .ops-zoom button:last-child { border-right-width: 1px; }
+    .ops-zoom button:hover { background: #e3ebe8; }
+    #ops-stage.big { position: fixed; inset: 0; z-index: 60; background: #dde6e3; }
     #ops-stage #viewport-wrap { height: 100% !important; min-height: 0; border: 0 !important; background: #dde6e3 !important; }
     #ops-stage #viewport-wrap > div:not(#viewport):not(#labels-layer) { display: none; }
     #ops-stage .eq-label, #ops-stage .eq-label.selected { background: #fff !important; border: 1px solid #9fb3ad !important; color: var(--ink) !important; font-size: 13px; font-weight: 600; padding: 4px 9px; border-radius: 2px; box-shadow: none !important; }
@@ -345,7 +351,8 @@
     }
     @media print { #print-report-root .todo-page { page-break-after: always; } #print-report-root .todo-page:last-child { page-break-after: auto; } }
 
-  </style>
+    @media (max-width: 760px) { .ops-timebar { flex-wrap: wrap; row-gap: 10px; } .ops-timebar input[type=range] { flex: 1 1 60%; } }
+    </style>
 </head>
 <body>
   <div id="auth-overlay" style="position:fixed;inset:0;z-index:99999;background:linear-gradient(135deg,#0f172a,#1e293b);display:flex;align-items:center;justify-content:center;padding:16px;">
@@ -1772,9 +1779,9 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
     let ganttAutoFit = true;  // true: 작업구간 자동맞춤, false: 전체(07:00~21:00)
     let ganttZoom = 1;        // 가로 줌 배율 (1, 1.5, 2.5, 4)
     let forkliftGroup, forkInnerMast, forkCarriage, forkBagGroup, forkBagBody, grainPourStream, standbyBagGroup;
-    let bagSpout, stepLadder, leesRake, mashDoor, mashGrain, doorOpen = 0, plough, ploughChain, ploughY = 0.36, mashRpm = 0;
+    let bagSpout, siloCover, stepLadder, leesRake, mashDoor, mashGrain, doorOpen = 0, plough, ploughChain, ploughY = 0.36, mashRpm = 0;
     // 맥아박 배출 순서: 교반기 판으로 밀어냄 → 교반기 정지 → 남은 것만 작업자가 끌개로 (마지막 통에서)
-    const leesPhase = (tk, m) => { const n = tk.leesTrips || 1, v = (m - tk.start) / Math.max(1, tk.end - tk.start) * n, ph = v % 1; return ph >= .4 ? 'haul' : (v >= n - 1 && ph > .16 ? 'hand' : 'machine'); };
+    const leesPhase = (tk, m) => { const n = tk.leesTrips || 1, v = (m - tk.start) / Math.max(1, tk.end - tk.start) * n, ph = v % 1; return v < .14 ? 'move' : ph >= .4 ? 'haul' : (v >= n - 1 && ph > .27 ? 'hand' : 'machine'); };
     const flowBeads = [];
     let camFlight = null;
     let lastTeleUiTs = 0;
@@ -1803,7 +1810,8 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
       stsXray: new THREE.MeshPhysicalMaterial({ color: 0xe4efee, metalness: 0.1, roughness: 0.06, clearcoat: 1, transparent: true, opacity: 0.24, depthWrite: false }),
       stsDark: new THREE.MeshStandardMaterial({ color: 0x5b6868, metalness: 0.9, roughness: 0.42 }),
       copper: new THREE.MeshStandardMaterial({ color: 0xd07a4a, metalness: 1, roughness: 0.2 }),
-      copperXray: new THREE.MeshStandardMaterial({ color: 0xd07a4a, metalness: 1, roughness: 0.2 }),
+      copperXray: new THREE.MeshPhysicalMaterial({ color: 0xd98a5c, metalness: 0.35, roughness: 0.12, clearcoat: 1, transparent: true, opacity: 0.3, depthWrite: false }),
+      jacketXray: new THREE.MeshPhysicalMaterial({ color: 0x5b6d69, metalness: 0.2, roughness: 0.2, transparent: true, opacity: 0.28, depthWrite: false, emissive: 0xd9400c, emissiveIntensity: 0 }),
       brass: new THREE.MeshStandardMaterial({ color: 0xc99a45, metalness: 1, roughness: 0.24 }),
       blue: new THREE.MeshStandardMaterial({ color: 0x2c5049, metalness: 0.55, roughness: 0.42 }),
       frp: new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.18, roughness: 0.55 }),
@@ -1838,8 +1846,14 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
       return mesh;
     }
 
+    // 탱크를 덮었을 때 쓰는 밝은 스테인리스 (측면 반사가 어두워 보이지 않도록 금속감을 낮춤)
+    const COPPER_SKIN = new THREE.MeshStandardMaterial({ color: 0xc46f42, metalness: 0.5, roughness: 0.34 });
+    const TANK_SKIN = new THREE.MeshStandardMaterial({ color: 0xd3d9d9, metalness: 0.42, roughness: 0.36 });
     function applyXrayMode(enabled) {
       state.xrayMode = enabled;
+      const chk = document.getElementById('chk-xray'), btn = document.getElementById('ops-xray');
+      if (chk) chk.checked = enabled;
+      if (btn) btn.setAttribute('aria-pressed', String(enabled));
       eqMap.forEach(o => {
         if (!o.shellMeshes) return;
         o.shellMeshes.forEach(({ mesh, solidMat, xrayMat }) => {
@@ -2113,11 +2127,17 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
     }
 
     // 이동 장비의 보관 위치와 작업 위치 (x, z)
-    const LEES_HOME = [-8.02, -1.27], LEES_OUT = [-7.7, -6.1];
+    const LEES_HOME = [-8.02, -1.27], LEES_OUT = [-7.7, -6.1], LEES_PARK = [-4.6, -2.85];
     const CIP_HOME = [-6.43, -3.1], CIP_MASH = [-8.3, 0.35];
-    const LADDER_HOME = [-3.6, -2.6, 0];
-    const PUMP_HOME = [-5.5, -2.9], PUMP_WORK = [-2.6, 0.9];
+    const LADDER_HOME = [-3.35, -2.6, 0];
+    const PUMP_HOME = [-5.72, -2.9];
     const ALC_HOME = [10.4, -0.4], ALC_WORK = [7.6, -0.35];
+    const FERM_XZ = { FERM_1: [-3.81, 2.76], FERM_2: [-2.32, 2.76], FERM_3: [-0.8, 1.85], FERM_4: [-0.8, 0.35] };
+    const FERM_DIR = id => /[12]$/.test(id) ? [0, -1] : [-1, 0];
+    const fermValve = id => { const [x, z] = FERM_XZ[id], [a, b] = FERM_DIR(id); return [x + a * 0.6, 0.4, z + b * 0.6]; };
+    const pumpAt = id => { const [x, z] = FERM_XZ[id]; return /[12]$/.test(id) ? [x + 0.25, z - 1.65] : [x - 1.75, z - 0.2]; };
+    const STILL_IN = [0.98, 0.95, -2.2]; // 워시스틸 장입 연결구
+    let hoseOn = {};
     let pumpCartGroup, alcPumpGroup;
     function buildPumpTrolley(g) {
       const add = (geo, m, x, y, z, rx = 0, rz = 0) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.rotation.set(rx, 0, rz); g.add(q); };
@@ -2213,7 +2233,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
     }
 
     [['copper', 1.9], ['copperXray', 1.9], ['sts', 1.35], ['stsDark', 1.4], ['brass', 1.5]].forEach(([k, v]) => { MAT[k].envMapIntensity = v; });
-    const stillJackets = {};
+    const stillJackets = {}, stillFx = {};
     // 접시형 탱크 상판 + 맨홀 + 용접 띠
     function makeDome(r, h) {
       const g = new THREE.Group();
@@ -2272,10 +2292,18 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         });
         const liq = createLiquidCylinder(0.75, y2 - y1 - 0.06, y1 + 0.01, MAT.maltGold);
         g.add(liq);
+        // 먼지·이물 막는 플라스틱 덮개: 톤백 작업 때만 들어서 옆에 걸어 둠
+        siloCover = new THREE.Group();
+        const plastic = new THREE.MeshPhysicalMaterial({ color: 0x9cc7dd, roughness: 0.3, clearcoat: 0.6, transparent: true, opacity: 0.82, side: THREE.DoubleSide });
+        const cv = (geo, y, rx = 0) => { const q = new THREE.Mesh(geo, plastic); q.position.y = y; q.rotation.x = rx; q.castShadow = true; siloCover.add(q); };
+        cv(new THREE.CylinderGeometry(0.31, 0.355, 0.035, 48), 0.085); cv(new THREE.CylinderGeometry(0.36, 0.36, 0.09, 48, 1, true), 0.03); cv(new THREE.TorusGeometry(0.36, 0.013, 10, 56), -0.012, Math.PI / 2);
+        const grip = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.014, 10, 24, Math.PI), MAT.stsDark); grip.position.y = 0.1; siloCover.add(grip);
+        siloCover.userData = { on: [0, y2 + 0.09, 0], off: [R + 0.1, y2 - 0.34, -0.12] };
+        siloCover.position.set(...siloCover.userData.on); g.add(siloCover);
         g.position.set(-10.44, 0, -5.13);
         registerEquip('SILO_2T', g, '2T 사일로(외부)', {
           liquidMesh: liq,
-          shellMeshes: [{ mesh: cyl, solidMat: MAT.sts, xrayMat: MAT.stsXray }]
+          shellMeshes: [{ mesh: cyl, solidMat: TANK_SKIN, xrayMat: MAT.stsXray }]
         });
       }
 
@@ -2308,7 +2336,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         g.position.set(-14.6, 0, 1.5);
         registerEquip('CT_NEW_150', g, '교체 쿨링타워 100RT(외부)', {
           liquidMesh: liq,
-          shellMeshes: [{ mesh: tank, solidMat: MAT.sts, xrayMat: MAT.stsXray }]
+          shellMeshes: [{ mesh: tank, solidMat: TANK_SKIN, xrayMat: MAT.stsXray }]
         });
       }
 
@@ -2508,7 +2536,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         g.position.set(-9.81, 0, -1.27);
         registerEquip('MASH_1', g, '2000L 당화조', {
           liquidMesh: liq,
-          shellMeshes: [{ mesh: body, solidMat: MAT.sts, xrayMat: MAT.stsXray }]
+          shellMeshes: [{ mesh: body, solidMat: TANK_SKIN, xrayMat: MAT.stsXray }]
         });
       }
 
@@ -2525,7 +2553,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         g.position.set(-9.81, 0, 1.53);
         registerEquip('SURGE_1', g, '서지탱크', {
           liquidMesh: liq,
-          shellMeshes: [{ mesh: body, solidMat: MAT.sts, xrayMat: MAT.stsXray }]
+          shellMeshes: [{ mesh: body, solidMat: TANK_SKIN, xrayMat: MAT.stsXray }]
         });
       }
       {
@@ -2581,7 +2609,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         g.position.set(-5.9, 0, 2.42);
         registerEquip('HWT_4T', g, '4000L 온수조', {
           liquidMesh: liq,
-          shellMeshes: [{ mesh: body, solidMat: MAT.sts, xrayMat: MAT.stsXray }]
+          shellMeshes: [{ mesh: body, solidMat: TANK_SKIN, xrayMat: MAT.stsXray }]
         });
       }
       {
@@ -2606,7 +2634,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         cipCartGroup.position.set(-6.43, 0, -3.1);
         registerEquip('CIP_200', cipCartGroup, '200L CIP', {
           liquidMesh: liq,
-          shellMeshes: [{ mesh: tk, solidMat: MAT.sts, xrayMat: MAT.stsXray }]
+          shellMeshes: [{ mesh: tk, solidMat: TANK_SKIN, xrayMat: MAT.stsXray }]
         });
       }
       const plc = new THREE.Mesh(new THREE.BoxGeometry(0.46, 1.85, 1.45), MAT.sts);
@@ -2635,10 +2663,17 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         ring.rotation.x = Math.PI / 2; ring.position.y = 2.26; g.add(ring);
         const top = makeDome(0.7, 0.24);
         top.position.y = 2.37; g.add(top);
+        // 하단 배출 밸브 (통로 쪽)
+        const [vx, vz] = FERM_DIR(f.id), out = (geo, mat, d, y, rx = 0, rz = 0) => { const q = new THREE.Mesh(geo, mat); q.position.set(vx * d, y, vz * d); q.rotation.set(rx, 0, rz); g.add(q); return q; };
+        out(new THREE.CylinderGeometry(0.03, 0.03, 0.12, 20), MAT.sts, 0, 0.44);
+        out(new THREE.CylinderGeometry(0.026, 0.026, 0.56, 20), MAT.sts, 0.28, 0.4, vz ? Math.PI / 2 : 0, vx ? Math.PI / 2 : 0);
+        out(new THREE.SphereGeometry(0.055, 20, 16), MAT.stsDark, 0.44, 0.4);
+        out(new THREE.BoxGeometry(vx ? 0.2 : 0.03, 0.02, vx ? 0.03 : 0.2), MAT.blue, 0.5, 0.485);
+        out(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 24), MAT.sts, 0.57, 0.4, vz ? Math.PI / 2 : 0, vx ? Math.PI / 2 : 0);
         g.position.set(f.x, 0, f.z);
         registerEquip(f.id, g, f.lbl, {
           liquidMesh: liq, ringMesh: ring,
-          shellMeshes: [{ mesh: cyl, solidMat: MAT.sts, xrayMat: MAT.stsXray }]
+          shellMeshes: [{ mesh: cyl, solidMat: TANK_SKIN, xrayMat: MAT.stsXray }]
         });
       });
 
@@ -2662,7 +2697,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
 
       function makeStill(id, lbl, x, z, potR, peakY, condX, condZ, subX, hasBoilBall = false) {
         const g = new THREE.Group();
-        const baseY = 1.35;
+        const baseY = 1.35, NECK_R = potR * 0.17;
 
         // 1) 하단 지지 다리 + 검은색/진회색 스팀 자켓 하부 (사진 하부 실루엣)
         addLegs(g, potR * 0.78, baseY);
@@ -2684,39 +2719,58 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
           ? [
               new THREE.Vector2(potR * 0.94, 0.56), new THREE.Vector2(potR, 0.78),
               new THREE.Vector2(potR * 0.62, 1.02), new THREE.Vector2(potR * 0.78, 1.18), // 보일볼
-              new THREE.Vector2(potR * 0.42, 1.36), new THREE.Vector2(potR * 0.16, peakY - baseY)
+              new THREE.Vector2(potR * 0.42, 1.36), new THREE.Vector2(NECK_R, peakY - baseY - 0.34)
             ]
           : [
               new THREE.Vector2(potR * 0.94, 0.56), new THREE.Vector2(potR, 0.78),
               new THREE.Vector2(potR * 0.68, 1.05), new THREE.Vector2(potR * 0.36, 1.38),
-              new THREE.Vector2(potR * 0.16, peakY - baseY)
+              new THREE.Vector2(NECK_R, peakY - baseY - 0.34)
             ];
         const pot = new THREE.Mesh(new THREE.LatheGeometry(new THREE.SplineCurve(pts).getPoints(60), 64), MAT.copper);
         pot.position.y = baseY;
         g.add(pot);
 
-        const liq = createLiquidCylinder(potR * 0.80, 0.60, baseY + 0.28, MAT.stillAmber.clone());
+        // 내부 액체: 자켓 바닥부터 채워짐
+        const liq = createLiquidCylinder(potR * 0.9, 0.7, baseY + 0.05, MAT.stillAmber.clone());
+        liq.geometry = new THREE.CylinderGeometry(potR * 0.9, potR * 0.79, 0.7, 48); liq.geometry.translate(0, 0.35, 0);
         g.add(liq);
 
-        // 3) 라인암 (팟 상단 -> 중앙 구리 콘덴서 상부)
+        // 3) 백조목 + 라인암: 목에서 응축기까지 끊김 없이 이어지고 갈수록 가늘어짐
         const dx = condX - x, dz = condZ - z;
         const arm = new THREE.CatmullRomCurve3([
-          new THREE.Vector3(0, peakY, 0),
-          new THREE.Vector3(dx * 0.45, peakY - 0.08, dz * 0.45),
-          new THREE.Vector3(dx, peakY - 0.22, dz)
-        ]);
-        g.add(new THREE.Mesh(new THREE.TubeGeometry(arm, 40, 0.085, 24, false), MAT.copper));
+          [0, peakY - 0.36, 0], [0, peakY - 0.2, 0], [dx * 0.035, peakY - 0.07, dz * 0.035], [dx * 0.12, peakY - 0.02, dz * 0.12],
+          [dx * 0.5, peakY - 0.11, dz * 0.5], [dx, peakY - 0.24, dz]
+        ].map(q => new THREE.Vector3(...q)), false, 'centripetal');
+        const armGeo = new THREE.TubeGeometry(arm, 90, 1, 32, false);
+        { const P = armGeo.attributes.position, c = new THREE.Vector3(), v = new THREE.Vector3();
+          for (let i = 0; i <= 90; i++) { arm.getPointAt(i / 90, c); const k = Math.min(1, i / 34), r = NECK_R + 0.004 + (0.08 - NECK_R) * k * k * (3 - 2 * k);
+            for (let q = 0; q <= 32; q++) { const n = i * 33 + q; v.fromBufferAttribute(P, n).sub(c).multiplyScalar(r).add(c); P.setXYZ(n, v.x, v.y, v.z); } } }
+        const armMesh = new THREE.Mesh(armGeo, MAT.copper); g.add(armMesh);
 
-        // 4) 구리 수직 1단 콘덴서 + 상부 플랜지 + 소형 스테인리스 2단 냉각기
+        // 4) 구리 수직 1단 콘덴서(안에 웜코일) + 상부 플랜지 + 소형 스테인리스 2단 냉각기
         const cond = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 1.65, 48), MAT.copper);
         cond.position.set(dx, baseY + 1.12, dz);
         g.add(cond);
         const condCap = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.14, 48), MAT.sts);
         condCap.position.set(dx, baseY + 1.98, dz);
         g.add(condCap);
-        const subCond = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.48, 16), MAT.sts);
-        subCond.position.set(subX - x, baseY + 1.35, dz);
+        const sx = subX - x, side = Math.sign(sx - dx);
+        const coilPts = []; for (let i = 0; i <= 72; i++) { const an = i / 72 * Math.PI * 9 + (side > 0 ? Math.PI : 0); coilPts.push(new THREE.Vector3(dx + Math.cos(an) * 0.2, baseY + 1.86 - i / 72 * 0.55, dz + Math.sin(an) * 0.2)); }
+        const coil = new THREE.CatmullRomCurve3(coilPts);
+        g.add(new THREE.Mesh(new THREE.TubeGeometry(coil, 240, 0.02, 10, false), MAT.copper));
+        const subCond = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.48, 40), MAT.sts);
+        subCond.position.set(sx, baseY + 1.35, dz);
         g.add(subCond);
+        const e = coilPts[72], outY = baseY + 1.3;
+        const product = pipePath([[e.x, e.y, e.z], [e.x, outY - 0.02, dz], [sx, outY - 0.04, dz], [sx, 2.36, dz], [sx, 2.36, -2.55 - z]], 0.05);
+        g.add(new THREE.Mesh(new THREE.TubeGeometry(product, 80, 0.018, 10, false), MAT.sts));
+
+        // 내부 흐름: 끓는 기포 → 증기 → 코일에서 응축 → 스피릿 세이프
+        const fx = { liq, top: baseY + 0.05, r: potR * 0.72, bub: [], vap: [], prod: [], arm, coil, product, riseTo: peakY - 0.36, amt: 0 };
+        const bubMat = new THREE.MeshBasicMaterial({ color: 0xfff1cf, transparent: true, opacity: 0.85 }), vapMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8 }), prodMat = new THREE.MeshBasicMaterial({ color: 0x3f9fd0 });
+        const dot = (r, mat, list, n) => { for (let i = 0; i < n; i++) { const q = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), mat); q.visible = false; q.userData = { t: i / n, an: i * 2.4, rr: Math.sqrt((i * 0.618) % 1) }; g.add(q); list.push(q); } };
+        dot(0.022, bubMat, fx.bub, 46); dot(0.026, vapMat, fx.vap, 60); dot(0.03, prodMat, fx.prod, 26);
+        stillFx[id] = fx;
 
         // 5) 정면 원형 맨홀 도어
         const manway = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.20, 0.08, 16), MAT.sts);
@@ -2727,7 +2781,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         g.position.set(x, 0, z);
         registerEquip(id, g, lbl, {
           liquidMesh: liq,
-          shellMeshes: [{ mesh: pot, solidMat: MAT.copper, xrayMat: MAT.copperXray }]
+          shellMeshes: [...[pot, armMesh, cond].map(q => ({ mesh: q, solidMat: q === cond ? COPPER_SKIN : MAT.copper, xrayMat: MAT.copperXray })), { mesh: jacket, solidMat: jacket.material, xrayMat: MAT.jacketXray.clone() }, { mesh: subCond, solidMat: MAT.sts, xrayMat: MAT.stsXray }]
         });
       }
       makeStill('STILL_WASH', '2000L 워시스틸', 2.205, -2.37, 0.98, 3.55, 4.43, -2.91, 5.0, false);
@@ -2763,7 +2817,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         g.position.set(rc.x, 0, -1.89);
         registerEquip(rc.id, g, rc.lbl, {
           liquidMesh: liq,
-          shellMeshes: [{ mesh: b, solidMat: MAT.sts, xrayMat: MAT.stsXray }]
+          shellMeshes: [{ mesh: b, solidMat: TANK_SKIN, xrayMat: MAT.stsXray }]
         });
       });
 
@@ -2793,7 +2847,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
           top.position.y = 2.08; sg.add(top);
           sg.position.set(tx, 0, 2.4);
           g.add(sg);
-          shells.push({ mesh: body, solidMat: MAT.sts, xrayMat: MAT.stsXray });
+          shells.push({ mesh: body, solidMat: TANK_SKIN, xrayMat: MAT.stsXray });
         });
         registerEquip('EX_TANK_1_6', g, '기존 저장/제성 탱크 (6기)', {
           labelPos: { x: 6.47, y: 2.6, z: 2.4 },
@@ -2840,7 +2894,13 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
       // 3차 워트 → 온수조
       addFlowPipe([[-7.58, 1.2, 2.45], [-7.58, 3.0, 2.45], [-6.3, 3.0, 2.45], [-6.3, 2.7, 2.45]], 0xe0a030, 0.026, 'weak_to_hwt', 5, 'pipe');
       // 발효조 → 워시스틸 호스
-      addFlowPipe([[-2.6, 0.45, 0.9], [-1.9, 0.1, -1.2], [-0.7, 0.1, -2.75], [0.9, 0.12, -2.85], [1.5, 0.9, -2.7], [2.0, 2.2, -2.5]], 0x9a6bb8, 0.032, 'wash_xfer', 8);
+Object.keys(FERM_XZ).forEach(id => {
+        const v = fermValve(id), [a, b] = FERM_DIR(id), [px, pz] = pumpAt(id);
+        addFlowPipe([v, [v[0] + a * .22, .3, v[2] + b * .22], [(v[0] + px + .3) / 2 + a * .15, .06, (v[2] + pz) / 2 + b * .1], [px + .42, .14, pz], [px + .24, .32, pz]], 0x9a6bb8, 0.032, 'suc_' + id, 4);
+        addFlowPipe([[px + .17, .6, pz], [px + .2, .78, pz - .12], [px + .15, .3, pz - .5], [-2.1, .05, Math.min(pz - .9, -1)], [-1.5, .05, -2.6], [-.6, .05, -2.86], [.45, .05, -2.8], [.75, .4, -2.4], STILL_IN], 0x9a6bb8, 0.032, 'dis_' + id, 9);
+      });
+      // 워시스틸 장입 고정 배관
+      addFlowPipe([STILL_IN, [1.1, .95, -2.2], [1.1, 2.28, -2.2], [1.62, 2.28, -2.3]], 0x9a6bb8, 0.03, 'wash_xfer', 4, 'pipe');
       // 로우와인·초후류 → 스피릿스틸 (LW&F 펌프 고정 배관)
       addFlowPipe([[4.11, 0.3, -1.89], [4.11, 0.1, -1.89], [4.11, 0.1, -3.42], [7.45, 0.1, -3.42], [7.45, 1.95, -3.42], [7.45, 1.95, -2.7], [7.9, 1.95, -2.7]], 0xe0a030, 0.022, 'low_to_spirit', 8, 'pipe');
       addFlowPipe([[5.63, 0.3, -1.89], [5.63, 0.18, -1.89], [5.63, 0.18, -3.34], [7.56, 0.18, -3.34], [7.56, 1.83, -3.34], [7.56, 1.83, -2.6], [7.9, 1.83, -2.6]], 0xd9b52a, 0.022, 'ht_to_spirit', 7, 'pipe');
@@ -2888,6 +2948,32 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         const hot = active.some(t => t.equipId === id && t.type === 'distill') ? .3 : 0;
         j.material.emissiveIntensity += (hot - j.material.emissiveIntensity) * Math.min(1, dt * 2);
       });
+      // 증류기 내부: 예열 뒤부터 끓고, 증기가 코일에서 액체로 바뀌어 나감
+      Object.entries(stillFx).forEach(([id, f]) => {
+        const tk = active.find(t => t.equipId === id && t.type === 'distill'), sm = state.sim, el = tk ? state.curMin - tk.start : -1;
+        const heat = id === 'STILL_WASH' ? sm.washFullHeatMin : sm.spiritHeatMin, boil = tk && el >= heat, warm = tk ? Math.min(1, el / Math.max(1, heat)) : 0;
+        f.amt += ((boil ? 1 : 0) - f.amt) * Math.min(1, dt * 1.5);
+        const lvl = f.liq.visible ? f.liq.scale.y * 0.7 : 0, see = state.xrayMode && lvl > .03;
+        f.bub.forEach((q, i) => {
+          const u = q.userData; q.visible = see && !!tk && i / f.bub.length < Math.max(warm * .35, f.amt);
+          if (!q.visible) return;
+          u.t = (u.t + dt * (.5 + f.amt * .7)) % 1;
+          q.position.set(Math.cos(u.an) * u.rr * f.r, f.top + u.t * (lvl + .03), Math.sin(u.an) * u.rr * f.r); q.scale.setScalar(.6 + u.t);
+        });
+        f.vap.forEach((q, i) => {
+          const u = q.userData; q.visible = state.xrayMode && i / f.vap.length < f.amt;
+          if (!q.visible) return;
+          u.t = (u.t + dt * .16) % 1;
+          if (u.t < .4) { const k = u.t / .4, w = (1 - k) * (1 - k) * f.r * u.rr * .8 + .05 * u.rr; q.position.set(Math.cos(u.an) * w, f.top + lvl + (f.riseTo - f.top - lvl) * k, Math.sin(u.an) * w); }
+          else f.arm.getPointAt((u.t - .4) / .6, q.position);
+        });
+        f.prod.forEach((q, i) => {
+          const u = q.userData; q.visible = f.amt > .5 && state.xrayMode;
+          if (!q.visible) return;
+          u.t = (u.t + dt * .14) % 1;
+          if (u.t < .55) f.coil.getPointAt(u.t / .55, q.position); else q.position.copy(f.product.getPointAt((u.t - .55) / .45));
+        });
+      });
       [workerAvatar, managerAvatar].forEach(a => {
         if (!a) return;
         const u = a.userData, dx = a.position.x - u.last.x, dz = a.position.z - u.last.z, v = Math.hypot(dx, dz);
@@ -2897,7 +2983,10 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         u.arms[0].rotation.x = -u.legs[0].rotation.x * .8; u.arms[1].rotation.x = -u.legs[1].rotation.x * .8;
         if (u.haul) { u.arms[0].rotation.x = u.arms[1].rotation.x = -.55; } // 뒤로 뻗어 손잡이를 잡은 자세
         if (u.reach) u.arms[0].rotation.x = u.arms[1].rotation.x = u.reach; // 팔을 들어 자루를 풀거나 사다리를 잡음
+        u.knee = (u.knee || 0) + ((u.kneel ? 1 : 0) - (u.knee || 0)) * Math.min(1, dt * 7);
+        if (u.knee > .01) { u.legs[0].rotation.x = .85 * u.knee; u.legs[1].rotation.x = -.85 * u.knee; }
         u.last.copy(a.position);
+        if (u.knee > .01 && a.position.y < .1) a.position.y = -.3 * u.knee;
       });
     }
 
@@ -3461,6 +3550,26 @@ if (id === 'SILO_2T') {
             }
           }
         }
+        else if (isWash && xferTk && m > xferTk.end && distTk && m < distTk.start) {
+          res.val = distTk.chargeL || cap; res.status = '장입 완료'; stage = '가열 대기'; abv = 8.0;
+        } else if (isWash && distTk && m > distTk.end) {
+          const fin = day.tasks.find(tk => tk.stage === 'wash_rinse' && tk.start >= distTk.end);
+          const endL = (distTk.chargeL || cap) * 0.65, k = fin ? THREE.MathUtils.clamp((m - fin.start) / Math.max(1, fin.end - fin.start), 0, 1) : 0;
+          res.val = Math.round(endL * (1 - k)); if (res.val > 0) { res.status = '폐액 배출'; stage = '폐액 배출'; }
+        } else if (!isWash) {
+          const ramp = t => THREE.MathUtils.clamp((m - t.start) / Math.max(1, t.end - t.start), 0, 1);
+          const low = day.tasks.find(tk => tk.stage === 'low_to_spirit' && (!distTk || tk.start >= distTk.end)), ht = day.tasks.find(tk => tk.stage === 'ht_to_spirit');
+          let v = 0;
+          if (distTk && m < distTk.start) v = distTk.chargeL - (ht ? ht.chargeL * (1 - ramp(ht)) : 0);
+          else {
+            if (!distTk) for (let i = day.dayIdx - 1; i >= 0; i--) { // 앞선 날에 옮겨 둔 양
+              const q = s.days[i].tasks.find(tk => tk.stage === 'low_to_spirit'); if (q) { v = q.chargeL; break; }
+              if (s.days[i].tasks.some(tk => tk.stage === 'spirit_run')) break;
+            }
+            if (low) v = Math.min(cap, v + low.chargeL * ramp(low));
+          }
+          res.val = Math.round(v); if (v > 0) { res.status = '장입됨'; stage = '로우와인 장입, 증류 대기'; abv = 25; }
+        }
         res.details.push(
           ['현재 증류 단계', stage],
           ['L-DENS 7400 도수', `${Math.max(0, abv)} % ABV`],
@@ -3570,7 +3679,8 @@ if (id === 'SILO_2T') {
       if (!day) return;
 
       if (state.isPlaying) {
-        state.curMin += dt * (state.speed / 60);
+        const slow = opsMode && day.tasks.some(t => /워시스틸 호스/.test(t.title) && state.curMin >= t.start && state.curMin < t.end); // 호스 연결 동작은 보이도록 천천히
+        state.curMin += dt * ((slow ? Math.min(state.speed, 35) : state.speed) / 60);
         if (state.curMin > 1260) state.curMin = 420;
         document.getElementById('time-scrubber').value = Math.round(state.curMin);
       }
@@ -3611,7 +3721,7 @@ if (id === 'SILO_2T') {
           : has(tk => /^lauter/.test(tk.stage || '')) ? 1.5 : 0;
         mashRpm += (rpm - mashRpm) * Math.min(1, dt * 1.5);
         mashAgitator.rotation.y += dt * mashRpm * Math.PI / 30;
-        doorOpen += ((lees ? 1 : 0) - doorOpen) * Math.min(1, dt * 3);
+        doorOpen += ((lees && lp !== 'move' ? 1 : 0) - doorOpen) * Math.min(1, dt * 3);
         mashDoor.rotation.y = -doorOpen * 2.5;
         mashGrain.visible = doorOpen > 0.7 && !!lees && lp !== 'haul';
         if (mashGrain.visible) mashGrain.children.forEach(q => { // 문턱(안쪽) → 슈트 → 고래통
@@ -3634,18 +3744,21 @@ if (id === 'SILO_2T') {
       const hauls = {};
       const leesTk = active.find(tk => tk.equipId === 'CART_LEES');
       if (leesCartGroup) {
-        let q = { x: LEES_HOME[0], z: LEES_HOME[1] }, fill = 0;
+        let q = { x: LEES_PARK[0], z: LEES_PARK[1] }, fill = 0;
+        const via = [-5.7, -1.2], two = (a, b, t) => t < .4 ? haulAt(a, via, t / .4) : haulAt(via, b, (t - .4) / .6);
         if (leesTk) {
           // 1회 왕복 = 담기 40% → 끌고 나가기 25% → 비우기 10% → 돌아오기 25%
-          const ph = ((m - leesTk.start) / Math.max(1, leesTk.end - leesTk.start) * (leesTk.leesTrips || 1)) % 1;
-          if (ph < .4) fill = ph / .4;
+          // 평소에는 사다리 옆에 두고, 배출할 때 당화조 앞으로 가져왔다가 끝나면 제자리로
+          const n = leesTk.leesTrips || 1, v = (m - leesTk.start) / Math.max(1, leesTk.end - leesTk.start) * n, ph = v % 1, f0 = v < 1 ? .14 : 0;
+          if (v < .14) q = two(LEES_PARK, LEES_HOME, v / .14);
+          else if (ph < .4) { q = { x: LEES_HOME[0], z: LEES_HOME[1] }; fill = (ph - f0) / (.4 - f0); }
           else if (ph < .65) { q = haulAt(LEES_HOME, LEES_OUT, (ph - .4) / .25); fill = 1; }
           else if (ph < .75) { q = { x: LEES_OUT[0], z: LEES_OUT[1] }; fill = 1 - (ph - .65) / .1; }
-          else q = haulAt(LEES_OUT, LEES_HOME, (ph - .75) / .25);
+          else q = haulAt(LEES_OUT, v >= n - 1 ? LEES_PARK : LEES_HOME, (ph - .75) / .25);
           if (q.dx !== undefined) hauls[leesTk.role] = q;
         }
         leesCartGroup.position.set(q.x, 0, q.z);
-        leesCartGroup.rotation.y = q.dx !== undefined ? Math.atan2(-q.dz, q.dx) : 0;
+        leesCartGroup.rotation.y = q.dx !== undefined ? Math.atan2(-q.dz, q.dx) : (leesTk ? 0 : -Math.PI / 2);
         leesFillMesh.visible = fill > .02;
         leesFillMesh.scale.y = Math.max(.02, fill);
         const o = eqMap.get('CART_LEES');
@@ -3658,8 +3771,10 @@ if (id === 'SILO_2T') {
         to: t.equipId === 'CIP_200' ? CIP_MASH : (t.equipId === 'STILL_WASH' ? [1.0, -1.1] : (/FERM_[12]/.test(t.equipId) ? nearEq(t.equipId, -1.0, -1.5) : nearEq(t.equipId, -1.5, -0.95))),
         frac: /^FERM_/.test(t.equipId) ? 0.32 : 0.7
       })), m, hauls);
-      const pumpMoves = (g, home, work, re) => placeCart(g, home, man.filter(t => re.test(t.title)).map(t => ({ start: t.start, end: t.end, role: t.role, back: /해체/.test(t.title), to: /해체/.test(t.title) ? home : work })), m, hauls);
-      pumpMoves(pumpCartGroup, PUMP_HOME, PUMP_WORK, /워시스틸 호스/);
+      const pumpMoves = (g, home, work, re, frac) => placeCart(g, home, man.filter(t => re.test(t.title)).map(t => ({ frac, start: t.start, end: t.end, role: t.role, back: /해체/.test(t.title), to: /해체/.test(t.title) ? home : work })), m, hauls);
+      const chg = day.tasks.find(t => t.stage === 'wash_charge'), srcF = chg && chg.srcFerm;
+      pumpMoves(pumpCartGroup, PUMP_HOME, srcF ? pumpAt(srcF) : PUMP_HOME, /워시스틸 호스/, .3);
+      if (pumpCartGroup && srcF && !Object.values(hauls).some(h => Math.hypot(h.x - pumpCartGroup.position.x, h.z - pumpCartGroup.position.z) < .01)) pumpCartGroup.rotation.y = 0;
       pumpMoves(alcPumpGroup, ALC_HOME, ALC_WORK, /제성조 호스/);
       [['CIP_200', cipCartGroup, 1.45], ['PUMP_CART', pumpCartGroup, 1.3], ['PUMP_ALC', alcPumpGroup, 1.3]].forEach(([id, g, y]) => { const o = eqMap.get(id); if (o && g) o.topPos.set(g.position.x, y, g.position.z); });
 
@@ -3689,6 +3804,12 @@ if (id === 'SILO_2T') {
       // 지게차 + 1톤 맥아 톤백 사일로 상부 투입 애니메이션 (SILO_2T 작업 구간 연동)
       const siloTk = active.find(tk => tk.equipId === 'SILO_2T');
 
+      if (siloCover) {
+        const pr = siloTk ? (m - siloTk.start) / Math.max(1, siloTk.end - siloTk.start) : 0, C = THREE.MathUtils.clamp;
+        const k = C((pr - .345) / .075, 0, 1) * (1 - C((pr - .83) / .06, 0, 1)), { on, off } = siloCover.userData, w = C((k - .3) / .7, 0, 1);
+        siloCover.position.set(on[0] + (off[0] - on[0]) * w, on[1] + (off[1] - on[1]) * w * w + Math.sin(k * Math.PI) * .3, on[2] + (off[2] - on[2]) * w);
+        siloCover.rotation.z = -w * Math.PI / 2;
+      }
       const driver = active.find(tk => /지게차 운전/.test(tk.title));
       if (workerAvatar) workerAvatar.visible = driver?.role !== 'worker';
       if (managerAvatar) managerAvatar.visible = driver?.role !== 'manager';
@@ -3697,15 +3818,15 @@ if (id === 'SILO_2T') {
         if (siloTk) {
           const prog = THREE.MathUtils.clamp((m - siloTk.start) / Math.max(1, siloTk.end - siloTk.start), 0, 1);
           const parkX = -4.4, dropX = -8.59;
-          const driveForkY = 1.65, dropForkY = 3.55;
+          const driveForkY = 1.65, dropForkY = 3.95;
           let fx = parkX, fy = driveForkY, bagScale = 1.0, pouring = false;
 
           // 진입 → 톤백 들어 올림 → 사다리로 올라가 하단을 풀어 연결 → 투입 → 묶고 분리 → 사다리에서 내려온 뒤 하강 → 퇴장
           const L = THREE.MathUtils.lerp, seg = (a, b) => THREE.MathUtils.clamp((prog - a) / (b - a), 0, 1);
           pouring = prog >= 0.50 && prog < 0.78;
           bagScale = L(1.0, 0.32, seg(0.50, 0.78));
-          fy = L(L(driveForkY, dropForkY, seg(0.18, 0.28)), driveForkY, seg(0.91, 0.96));
-          fx = L(L(parkX, dropX, seg(0.1, 0.18)), parkX, seg(0.96, 1));
+          fy = L(L(driveForkY, dropForkY, seg(0.18, 0.28)), driveForkY, seg(0.945, 0.975));
+          fx = L(L(parkX, dropX, seg(0.1, 0.18)), parkX, seg(0.975, 1));
           bagSpout.visible = prog >= 0.44 && prog < 0.84;
           forkliftGroup.position.set(fx, 0, -5.13);
           forkCarriage.position.y = fy;
@@ -3729,10 +3850,10 @@ if (id === 'SILO_2T') {
       }
       
       // 이동식 사다리: 사일로 톤백, 효모 투입, 발효조·온수조 CIP에 함께 씀. 다음 작업 전까지 마지막 자리에 둠
-      [workerAvatar, managerAvatar].forEach(a => { if (a) { a.userData.reach = 0; a.userData.fixed = false; } });
+      [workerAvatar, managerAvatar].forEach(a => { if (a) { a.userData.reach = 0; a.userData.fixed = false; a.userData.kneel = 0; } });
       if (stepLadder) {
         // [끌고 오기 시작, 끝, 올라감 끝, 내려오기 시작, 끝] (작업 시간 비율)
-        const PLAN = { silo: [0, .1, .35, .85, .91], yeast: [0, .3, .42, .85, .97], cip: [.32, .6, .7, .9, .98] };
+        const PLAN = { silo: [0, .1, .33, .9, .945], yeast: [0, .3, .42, .85, .97], cip: [.32, .6, .7, .9, .98] };
         const spot = t => {
           if (t.equipId === 'SILO_2T') return [-10.44, -6.28, 0];
           const g = eqMap.get(t.equipId).group.position;
@@ -3773,6 +3894,30 @@ if (id === 'SILO_2T') {
         }
         if (at) { stepLadder.position.set(at[0], 0, at[1]); stepLadder.rotation.y = at[2]; }
       }
+      // 발효조 하단 밸브 → 이동식 펌프 → 워시스틸 순서로 호스를 연결하고, 끝나면 반대로 풂
+      hoseOn = {};
+      if (srcF) {
+        const on = day.tasks.find(t => /워시스틸 호스연결/.test(t.title)), off = day.tasks.find(t => /워시스틸 호스해체/.test(t.title));
+        const rel = t => t ? (m - t.start) / Math.max(1, t.end - t.start) : -1, a = rel(on), b = rel(off);
+        hoseOn['suc_' + srcF] = a >= .48 && b < .52;
+        hoseOn['dis_' + srcF] = a >= .84 && b < .16;
+        const v = fermValve(srcF), [dx, dz] = FERM_DIR(srcF), [px, pz] = pumpAt(srcF);
+        const atValve = [v[0] + dx * .5 - Math.abs(dz) * .28, v[2] + dz * .5 + Math.abs(dx) * .3, v[0], v[2]], atPump = [px + .75, pz - .35, px + .2, pz], atStill = [.62, -1.72, STILL_IN[0], STILL_IN[2]];
+        const step = a >= .3 && a < 1 ? (a < .5 ? atValve : a < .66 ? atPump : atStill) : b >= 0 && b < .7 ? (b < .24 ? atStill : b < .42 ? atPump : atValve) : null;
+        const tk = a >= 0 && a < 1 ? on : off, who = tk && (tk.role === 'manager' ? managerAvatar : workerAvatar);
+        if (step && who && (a < 1 || b >= 0)) {
+          const cur = who.userData.route = who.userData.route || { x: who.position.x, z: who.position.z };
+          const goal = new THREE.Vector3(step[0], 0, step[1]);
+          const cross = (cur.x < .1) !== (step[0] < .1), lined = Math.abs(cur.z + 2.85) < .2, west = cur.x < .1; // 방을 옮길 때는 문으로
+          const to = cross ? new THREE.Vector3(west === lined ? .5 : -.4, 0, -2.85) : goal;
+          const d = Math.hypot(to.x - cur.x, to.z - cur.z), mv = Math.min(d, dt * 3.2);
+          if (d > .001) { cur.x += (to.x - cur.x) / d * mv; cur.z += (to.z - cur.z) / d * mv; }
+          who.position.set(cur.x, 0, cur.z);
+          const near = !cross && d < .12;
+          Object.assign(who.userData, { fixed: near, haul: false, kneel: near ? 1 : 0, reach: near ? .75 + Math.sin(performance.now() * .006) * .12 : 0 });
+          if (near) who.rotation.y = Math.atan2(-(step[2] - cur.x), -(step[3] - cur.z));
+        } else [workerAvatar, managerAvatar].forEach(w => { if (w) w.userData.route = null; });
+      }
       // 맥아박 끌개: 담는 동안 작업자가 측면 맨홀에서 긁어냄, 평소에는 벽에 세워 둠
       if (leesRake) {
         const ph = leesTk ? ((m - leesTk.start) / Math.max(1, leesTk.end - leesTk.start) * (leesTk.leesTrips || 1)) % 1 : 1;
@@ -3801,6 +3946,7 @@ if (id === 'SILO_2T') {
         weak_to_hwt: active.some(tk => tk.stage === 'weak_to_hwt'),
         wash: activeIds.has('PUMP_CART') || activeIds.has('STILL_WASH'),
         wash_xfer: active.some(tk => tk.stage === 'wash_charge'),
+        ...Object.fromEntries(active.filter(tk => tk.stage === 'wash_charge').flatMap(tk => [['suc_' + tk.srcFerm, true], ['dis_' + tk.srcFerm, true]])),
         low_to_spirit:   active.some(tk => tk.stage === 'low_to_spirit'),
         ht_to_spirit:    active.some(tk => tk.stage === 'ht_to_spirit'),
         hearts_to_tank3: active.some(tk => tk.stage === 'hearts_to_tank3'),
@@ -3810,7 +3956,7 @@ if (id === 'SILO_2T') {
       flowBeads.forEach(b => {
         const on = !!activeFlows[b.key];
         b.mesh.visible = on;
-        if (b.pipe) { const u = b.pipe.userData; if (u.fixed) b.pipe.material = on ? u.onMat : u.offMat; else b.pipe.visible = on; } // 고정 배관은 색만, 호스는 쓸 때만
+        if (b.pipe) { const u = b.pipe.userData; if (u.fixed) b.pipe.material = on ? u.onMat : u.offMat; else b.pipe.visible = hoseOn[b.key] ?? on; } // 고정 배관은 색만, 호스는 쓸 때만
         if (on) {
           b.t = (b.t + dt * b.speed) % 1;
           b.mesh.position.copy(b.curve.getPointAt(b.t));
@@ -4946,6 +5092,7 @@ function applyHwtStartMode(mode) {
         b.classList.add('active');
         state.speed = Number(b.dataset.spd);
       }));
+      document.addEventListener('click', e => { if (e.target.id === 'ops-xray') applyXrayMode(!state.xrayMode); });
       document.getElementById('chk-xray').addEventListener('change', e => { applyXrayMode(e.target.checked); });
       document.getElementById('chk-ceiling').addEventListener('change', e => { ceilingGroup.visible = e.target.checked; });
       document.getElementById('chk-labels').addEventListener('change', e => { document.getElementById('labels-layer').style.display = e.target.checked ? 'block' : 'none'; });
@@ -5702,8 +5849,7 @@ function refreshAllAfterFormula_() {
       }
 
       // 판정
-      document.getElementById('ops-say').textContent =
-        a.level === 'bad' ? '이 계획으로는 운용할 수 없습니다' : (a.level === 'warn' ? '조건을 지키면 운용할 수 있습니다' : '이 계획으로 운용할 수 있습니다');
+      document.getElementById('ops-say').textContent = `${Number(state.params.malt_kg_per_batch) || 400}kg batch 설비 시뮬레이터`;
       document.getElementById('ops-reasons').innerHTML =
         a.bad.map(r => `<li class="bad"><strong>${r[0]}</strong><span>${r[1]}</span></li>`).join('') +
         a.warn.map(r => `<li><strong>${r[0]}</strong><span>${r[1]}</span></li>`).join('') ||
@@ -5892,7 +6038,7 @@ function refreshAllAfterFormula_() {
       scene.background.setHex(c); scene.fog.color.setHex(c);
       sceneGrid.visible = !dark;
       if (selectionRing) selectionRing.material.opacity = dark ? 0 : .9;
-      controls.enableZoom = !dark; // 첫 화면에서는 휠이 페이지를 움직이도록
+      controls.enableZoom = true;
       renderer.domElement.style.touchAction = dark ? 'pan-y' : 'none';
     }
 
@@ -5920,7 +6066,7 @@ function refreshAllAfterFormula_() {
       const root = document.getElementById('ops-view');
       root.innerHTML = `
         <section class="ops-live">
-          <div id="ops-stage"></div>
+          <div id="ops-stage"><div class="ops-zoom"><button type="button" data-zoom="0.78" aria-label="확대">+</button><button type="button" data-zoom="1.28" aria-label="축소">−</button><button type="button" id="ops-big" aria-pressed="false">크게 보기</button></div></div>
           <aside class="ops-now">
             <div class="ops-clock"><strong id="ops-clock"></strong><span id="ops-now-day"></span></div>
             <div class="ops-play"><button type="button" class="ops-btn" id="ops-play">멈춤</button>
@@ -5929,10 +6075,10 @@ function refreshAllAfterFormula_() {
             <ol id="ops-sched" tabindex="0" aria-label="하루 작업 스케줄러"></ol>
           </aside>
           <div class="ops-timebar"><label for="ops-time">시각</label><input type="range" id="ops-time" min="480" max="1200" step="1">
-            <div class="ops-cams"><button type="button" data-view="overview">전체</button><button type="button" data-view="mashing">당화</button><button type="button" data-view="distill">증류</button><button type="button" data-view="inside">당화조 속</button></div></div>
+            <div class="ops-cams" style="margin-right:12px"><button type="button" id="ops-xray" aria-pressed="true">탱크 속 보기</button></div><div class="ops-cams"><button type="button" data-view="overview">전체</button><button type="button" data-view="mashing">당화</button><button type="button" data-view="distill">증류</button><button type="button" data-view="inside">당화조 속</button></div></div>
         </section>
         <div class="ops-top"><div class="wrap">
-          <div class="ops-verdict"><div><p class="where">2027년 3월 가동 준비, Boben 증류 설비</p><p class="say" id="ops-say" aria-live="polite"></p></div><ul class="ops-reasons" id="ops-reasons"></ul></div>
+          <div class="ops-verdict"><div><h1 class="say" id="ops-say"></h1></div><ul class="ops-reasons" id="ops-reasons"></ul></div>
           <div class="ops-plans" id="ops-plans">
             ${OPS_PLANS.map((p, i) => `<button type="button" class="ops-plan" data-plan="${i}"><b>${p.name}</b><span class="days">${p.ko}</span><span class="res"></span></button>`).join('')}
             <fieldset class="ops-start"><legend>당화하는 날의 증류 시작</legend>
@@ -6023,6 +6169,19 @@ function refreshAllAfterFormula_() {
       document.getElementById('ops-time').addEventListener('input', e => { state.curMin = Number(e.target.value); });
       document.getElementById('ops-play').addEventListener('click', () => { state.isPlaying = !state.isPlaying; });
       document.getElementById('ops-speed').addEventListener('change', e => { state.speed = Number(e.target.value); });
+      // 확대: 버튼, 두 손가락, Ctrl+휠. 크게 보기에서는 휠만으로도 확대
+      const stage = document.getElementById('ops-stage'), bigBtn = document.getElementById('ops-big');
+      stage.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey && !stage.classList.contains('big')) e.stopPropagation(); }, { capture: true, passive: true });
+      const setBig = on => {
+        stage.classList.toggle('big', on); bigBtn.textContent = on ? '작게 보기' : '크게 보기'; bigBtn.setAttribute('aria-pressed', String(on));
+        requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+      };
+      bigBtn.addEventListener('click', () => setBig(!stage.classList.contains('big')));
+      document.addEventListener('keydown', e => { if (e.key === 'Escape' && stage.classList.contains('big')) setBig(false); });
+      stage.querySelectorAll('[data-zoom]').forEach(b => b.addEventListener('click', () => {
+        const d = camera.position.clone().sub(controls.target), L = d.length(), n = Math.min(controls.maxDistance, Math.max(controls.minDistance, L * Number(b.dataset.zoom)));
+        const e = controls.target.clone().addScaledVector(d, n / L); flyTo(e.toArray(), controls.target.toArray());
+      }));
       root.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
         const v = b.dataset.view;
         controls.minDistance = v === 'inside' ? 0.5 : 2;
