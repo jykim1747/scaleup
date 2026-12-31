@@ -2199,6 +2199,36 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
     const STILL_IN = [1.0, 0.95, -1.3]; // 발효액 고정 배관의 아래쪽 연결구 (높이와 자리는 추정)
     const WORT_OUT = [-7.33, 0.4, 2.2]; // 열교환기 워트 출구 (자리는 추정)
     let hoseOn = {};
+    const hungHoses = {}; // 걸이에 걸린 호스. 쓰는 동안에는 걸이에서 사라짐
+    // 벽 호스걸이: 반원 받침에 감아 걸고 양 끝은 아래로 늘어뜨려 물이 빠지게 함
+    function addHoseRack(x, y, z, ry, hoses) {
+      const g = new THREE.Group(), W = 0.46, SR = 0.15, n = hoses.length;
+      const add = (geo, mat, px, py, pz, rx = 0, rz = 0, to = g) => { const q = new THREE.Mesh(geo, mat); q.position.set(px, py, pz); q.rotation.set(rx, 0, rz); q.castShadow = true; to.add(q); return q; };
+      add(new THREE.BoxGeometry(W * n, 0.12, 0.03), MAT.sts, 0, 0.06, 0.015);
+      const sheet = new THREE.MeshStandardMaterial({ color: 0xc4cbcb, metalness: 0.7, roughness: 0.32, side: THREE.DoubleSide });
+      hoses.forEach((h, i) => {
+        const cx = (i - (n - 1) / 2) * W, r = h.r || 0.026, N = h.loops, step = r * 2.15, depth = N * step + 0.07;
+        const sad = new THREE.Mesh(new THREE.CylinderGeometry(SR, SR, depth, 36, 1, true, -Math.PI / 2, Math.PI), sheet); sad.rotation.x = -Math.PI / 2; sad.position.set(cx, 0, depth / 2 + 0.02); sad.castShadow = true; g.add(sad);
+        const lip = new THREE.Mesh(new THREE.TorusGeometry(SR + 0.02, 0.012, 10, 36, Math.PI), MAT.sts); lip.position.set(cx, 0, depth + 0.02); g.add(lip);
+        const hose = new THREE.Group(), R0 = SR + r, drop = h.drop, pts = [], z0 = 0.05 + r, v = (a, b, c) => pts.push(new THREE.Vector3(a, b, c));
+        v(cx - R0 - 0.01, -drop - 0.22, z0); v(cx - R0, -drop * 0.5, z0);
+        for (let k = 0; k < N; k++) {
+          const zz = z0 + k * step;
+          for (let q = 0; q <= 8; q++) { const an = Math.PI - q / 8 * Math.PI; v(cx + Math.cos(an) * R0, Math.sin(an) * R0, zz + step * q / 18); }
+          if (k < N - 1) { v(cx + R0, -drop * 0.5, zz + step * .5); for (let q = 0; q <= 6; q++) { const an = -q / 6 * Math.PI; v(cx + Math.cos(an) * R0, -drop + Math.sin(an) * R0 * .8, zz + step * (.55 + q / 6 * .35)); } v(cx - R0, -drop * 0.5, zz + step); }
+        }
+        const ze = z0 + (N - 1) * step + step * .5; v(cx + R0, -drop * 0.5, ze); v(cx + R0 + 0.01, -drop - 0.3, ze);
+        hose.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'centripetal'), 70 * N, r, 14, false), new THREE.MeshStandardMaterial({ color: h.color, roughness: 0.42, metalness: 0.05 })));
+        [[cx - R0 - 0.01, -drop - 0.24, z0], [cx + R0 + 0.01, -drop - 0.32, ze]].forEach(([a, b, c]) => { add(new THREE.CylinderGeometry(r * 1.1, r * 1.1, 0.07, 20), MAT.sts, a, b, c, 0, 0, hose); add(new THREE.CylinderGeometry(r * 1.6, r * 1.6, 0.014, 24), MAT.sts, a, b - 0.04, c, 0, 0, hose); });
+        g.add(hose); hungHoses[h.key] = hose;
+        const c = document.createElement('canvas'); c.width = 384; c.height = 96; const t = c.getContext('2d');
+        t.fillStyle = '#ffffff'; t.fillRect(0, 0, 384, 96); t.fillStyle = '#' + new THREE.Color(h.color).getHexString(); t.fillRect(0, 0, 22, 96);
+        t.fillStyle = '#1b2624'; t.font = '600 44px "IBM Plex Sans KR", sans-serif'; t.textAlign = 'center'; t.textBaseline = 'middle'; t.fillText(h.name, 203, 50, 340);
+        const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
+        const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.1), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })); sign.position.set(cx, 0.31, 0.02); g.add(sign);
+      });
+      g.position.set(x, y, z); g.rotation.y = ry; g.traverse(q => { if (q.isMesh) q.receiveShadow = true; }); scene.add(g);
+    }
     let pumpCartGroup, alcPumpGroup;
     function buildPumpTrolley(g) {
       const add = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const q = new THREE.Mesh(geo, mat); q.position.set(x, y, z); q.rotation.set(rx, ry, rz); q.castShadow = true; g.add(q); return q; };
@@ -3100,6 +3130,10 @@ Object.keys(FERM_XZ).forEach(id => {
         sup([[5.75, ys, zh], [5.75, ys, -2.42], [5.75, 2.07, -2.42]], 'chw_wash', 3, 0.018); ret([[4.91, yr, zh], [4.91, yr, -2.42], [4.91, 2.07, -2.42]], 'chw_wash', 3, 0.018);
         sup([[4.81, ys, zh], [4.81, ys, -2.26], [4.81, 1.76, -2.26], [4.81, 1.76, -2.36]], 'chw_spirit', 3, 0.018); ret([[5.65, yr, zh], [5.65, yr, -2.26], [5.65, 1.76, -2.26], [5.65, 1.76, -2.36]], 'chw_spirit', 3, 0.018);
       }
+      // 호스걸이: 발효실 벽(워트, CIP), 워시스틸 옆 벽(워시), 알코올펌프 뒤 벽(제성조)
+      addHoseRack(-1.45, 1.72, -3.78, 0, [{ key: 'wort', name: '워트', color: 0xc9861f, loops: 4, drop: 0.95 }, { key: 'cip1', name: 'CIP 공급', color: 0x2f7fb5, loops: 3, drop: 0.85, r: 0.021 }, { key: 'cip2', name: 'CIP 회수', color: 0x7fb4d6, loops: 3, drop: 0.85, r: 0.021 }]);
+      addHoseRack(0.27, 1.72, -0.35, Math.PI / 2, [{ key: 'suc', name: '워시 흡입', color: 0x9a6bb8, loops: 2, drop: 0.6 }, { key: 'dis', name: '워시 이송', color: 0x9a6bb8, loops: 5, drop: 0.95 }]);
+      addHoseRack(10.4, 1.72, -3.97, 0, [{ key: 'alc1', name: '제성 흡입', color: 0x4aa3c7, loops: 2, drop: 0.6, r: 0.021 }, { key: 'alc2', name: '제성 이송', color: 0x4aa3c7, loops: 4, drop: 0.85, r: 0.021 }]);
       // 쿨링타워 → 1단 콘덴서
       addFlowPipe([[-13.9, 0.4, 1.5], [-13.2, 0.4, 1.5], [-13.2, 3.52, 1.5], [-13.2, 3.52, -3.6], [4.43, 3.52, -3.6], [4.43, 3.52, -2.91], [4.43, 3.36, -2.91]], 0x4aa3c7, 0.038, 'CT100', 12, 'pipe');
       addFlowPipe([[4.43, 3.52, -3.6], [6.32, 3.52, -3.6], [6.32, 3.52, -2.95], [6.32, 3.36, -2.95]], 0x4aa3c7, 0.038, 'CT100', 3, 'pipe');
@@ -4144,7 +4178,7 @@ if (id === 'SILO_2T') {
         if (d > .001) { cur.x += (to.x - cur.x) / d * mv; cur.z += (to.z - cur.z) / d * mv; }
         who.position.set(cur.x, 0, cur.z);
         const near = !cross && d < .12;
-        Object.assign(who.userData, { fixed: near, haul: false, kneel: near ? 1 : 0, reach: near ? .75 + Math.sin(performance.now() * .006) * .12 : 0 });
+        Object.assign(who.userData, { fixed: near, haul: false, kneel: near && !step[4] ? 1 : 0, reach: near ? .75 + Math.sin(performance.now() * .006) * .12 : 0 });
         if (near) who.rotation.y = Math.atan2(-(step[2] - cur.x), -(step[3] - cur.z));
         return true;
       };
@@ -4154,8 +4188,8 @@ if (id === 'SILO_2T') {
         hoseOn['suc_' + srcF] = a >= .48 && b < .52;
         hoseOn['dis_' + srcF] = a >= .84 && b < .16;
         const v = fermValve(srcF), [dx, dz] = FERM_DIR(srcF), [px, pz] = pumpAt(srcF);
-        const atValve = [v[0] + dx * .5 - Math.abs(dz) * .28, v[2] + dz * .5 + Math.abs(dx) * .3, v[0], v[2]], atPump = [px + .75, pz - .35, px + .2, pz], atStill = [.56, -.92, STILL_IN[0], STILL_IN[2]];
-        const step = a >= .3 && a < 1 ? (a < .5 ? atValve : a < .66 ? atPump : atStill) : b >= 0 && b < .7 ? (b < .24 ? atStill : b < .42 ? atPump : atValve) : null;
+        const atValve = [v[0] + dx * .5 - Math.abs(dz) * .28, v[2] + dz * .5 + Math.abs(dx) * .3, v[0], v[2]], atPump = [px + .75, pz - .35, px + .2, pz], atStill = [.56, -.92, STILL_IN[0], STILL_IN[2]], atRack = [1.05, -.3, .27, -.35, 1];
+        const step = a >= .3 && a < 1 ? (a < .5 ? atValve : a < .64 ? atPump : a < .76 ? atRack : atStill) : b >= 0 && b < .7 ? (b < .16 ? atStill : b < .28 ? atRack : b < .42 ? atPump : atValve) : null;
         const tk = a >= 0 && a < 1 ? on : off, who = tk && (tk.role === 'manager' ? managerAvatar : workerAvatar);
         if (walkTo(who, step)) walking = true;
       }
@@ -4165,11 +4199,20 @@ if (id === 'SILO_2T') {
         const v = fermValve(id), [dx, dz] = FERM_DIR(id);
         hoseOn['wort_' + id] = a >= .5 && b < .55;
         const atPhe = [-6.95, 1.5, WORT_OUT[0], WORT_OUT[2]], atFerm = [v[0] + dx * .5 - Math.abs(dz) * .32, v[2] + dz * .5 + Math.abs(dx) * .3, v[0], v[2]];
-        const step = a >= 0 && a < 1 ? (a < .5 ? atPhe : atFerm) : b >= 0 && b < 1 ? (b < .6 ? atFerm : atPhe) : null;
+        const atRack = [-1.9, -2.95, -1.9, -3.78, 1];
+        const step = a >= 0 && a < 1 ? (a < .2 ? atRack : a < .5 ? atPhe : atFerm) : b >= 0 && b < 1 ? (b < .5 ? atFerm : b < .75 ? atPhe : atRack) : null;
         const tk = a >= 0 && a < 1 ? wOn : wOff;
         if (walkTo(tk.role === 'manager' ? managerAvatar : workerAvatar, step)) walking = true;
       }
       if (!walking) [workerAvatar, managerAvatar].forEach(w => { if (w) w.userData.route = null; });
+      { // 쓰는 호스는 걸이에서 내려감
+        const during = (on, off, x = 0) => { const p = day.tasks.filter(t => on(t)), q = day.tasks.filter(t => off(t)); return p.some(t => { const e = q.find(u => u.start >= t.end); return m >= t.start + (t.end - t.start) * x && m <= (e ? e.end : t.end); }); };
+        const wo = wOn && wOff && m >= wOn.start + (wOn.end - wOn.start) * .18 && m < wOff.start + (wOff.end - wOff.start) * .9;
+        const cip = active.some(t => /CIP/.test(t.title)) || during(t => t.stage === 'cip_hose_on', t => t.stage === 'cip_hose_off');
+        const alc = during(t => /제성조 호스연결/.test(t.title), t => /제성조 호스해체/.test(t.title));
+        const out = { wort: wo, cip1: cip, cip2: cip, suc: !!srcF && during(t => /워시스틸 호스연결/.test(t.title), t => /워시스틸 호스해체/.test(t.title), .3), dis: !!srcF && during(t => /워시스틸 호스연결/.test(t.title), t => /워시스틸 호스해체/.test(t.title), .7), alc1: alc, alc2: alc };
+        Object.entries(hungHoses).forEach(([k, q]) => { q.visible = !out[k]; });
+      }
       // 맥아박 끌개: 담는 동안 작업자가 측면 맨홀에서 긁어냄, 평소에는 벽에 세워 둠
       if (leesRake) {
         const ph = leesTk ? ((m - leesTk.start) / Math.max(1, leesTk.end - leesTk.start) * (leesTk.leesTrips || 1)) % 1 : 1;
@@ -6370,7 +6413,7 @@ function refreshAllAfterFormula_() {
             <ol id="ops-sched" tabindex="0" aria-label="하루 작업 스케줄러"></ol>
           </aside>
           <div class="ops-timebar"><label for="ops-time">시각</label><input type="range" id="ops-time" min="480" max="1200" step="1">
-            <div class="ops-cams" style="margin-right:12px"><button type="button" id="ops-xray" aria-pressed="true">탱크 속 보기</button></div><div class="ops-cams"><button type="button" data-view="overview">전체</button><button type="button" data-view="mashing">당화</button><button type="button" data-view="distill">증류</button><button type="button" data-view="chill">냉수</button><button type="button" data-view="inside">당화조 속</button><button type="button" data-view="hopper">호퍼</button></div></div>
+            <div class="ops-cams" style="margin-right:12px"><button type="button" id="ops-xray" aria-pressed="true">탱크 속 보기</button></div><div class="ops-cams"><button type="button" data-view="overview">전체</button><button type="button" data-view="mashing">당화</button><button type="button" data-view="distill">증류</button><button type="button" data-view="chill">냉수</button><button type="button" data-view="hose">호스걸이</button><button type="button" data-view="inside">당화조 속</button><button type="button" data-view="hopper">호퍼</button></div></div>
         </section>
         <div class="ops-top"><div class="wrap">
           <div class="ops-verdict"><div><h1 class="say" id="ops-say"></h1></div><ul class="ops-reasons" id="ops-reasons"></ul></div>
@@ -6480,7 +6523,8 @@ function refreshAllAfterFormula_() {
       root.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
         const v = b.dataset.view;
         controls.minDistance = v === 'inside' ? 0.5 : 2;
-        if (v === 'inside') flyTo([-9.16, 2.02, -0.68], [-9.93, 1.36, -1.42]);
+        if (v === 'hose') flyTo([3.1, 3.1, 2.5], [-.55, 1.15, -1.95]);
+        else if (v === 'inside') flyTo([-9.16, 2.02, -0.68], [-9.93, 1.36, -1.42]);
         else if (v === 'hopper') flyTo([-6.9, 2.95, -1.35], [-9.7, 2.3, -1.7]);
         else if (v === 'chill') flyTo([3.4, 9.4, 10.8], [.4, 1.0, -.6]);
         else if (v === 'distill') flyTo([5.35, 4.5, 5.1], [5.35, 2.0, -2.4]); // 정면(맨홀, 세이프, 계단 쪽)
