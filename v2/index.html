@@ -906,6 +906,7 @@
       { Param_Key:'man_hose_connect_min', Category:'작업자수동', Label:'펌프/호스 체결', Value:5, Unit:'분' },
       { Param_Key:'man_ferm_cip_connect_min', Category:'작업자수동', Label:'발효조 CIP 연결·해체(각각)', Value:10, Unit:'분' },
       { Param_Key:'wort_direct', Category:'공정물리', Label:'1·2차 워트 이송(1 바로, 0 서지 경유)', Value:1, Unit:'mode' },
+      { Param_Key:'ferm_set_temp_c', Category:'발효', Label:'발효 온도 상한 (냉각 시작)', Value:34, Unit:'℃' },
       { Param_Key:'mash3_collect_l', Category:'당화/온수열수지', Label:'3차 워트 서지 수취량', Value:1600, Unit:'L' },
       { Param_Key:'man_hose_sanitize_min', Category:'작업자수동', Label:'워트 호스·하단 밸브 살균', Value:10, Unit:'분' },
       { Param_Key:'man_vorlauf_min', Category:'공정물리', Label:'볼라우프 재순환', Value:15, Unit:'분' },
@@ -1623,13 +1624,21 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         if (doMash) {
           mashTank.status = 'FERMENTING';
           mashTank.hoursElapsed = 0;
+          mashTank.filledAt = d * 1440 + Math.max(0, ...tasks.filter(t => t.equipId === 'PHE_1' && t.targetFerm === mashTank.id).map(t => t.end)); // 냉각 시점 계산용 실제 투입 완료 시각
           mashTank.batchNo = totalMashBatches;
           mashTank.volL = mainWortL;
           hwtWeakWortL = hasLaterMashThisWeek ? weakWortL : 0;
           if (typeof siloEndKg !== 'undefined') siloKg = siloEndKg;
         }
 
-        // 5분 단위 유틸리티 & 온수조 프로파일 (야간·주말 보일러·칠러 OFF / 발효조 칠러 미연결 0RT)
+        // 발효조 냉각 (공정도: 발효조 4기 자켓이 칠러 냉수 배관에 연결). 근무가 끝나도, 주말에도 필요하면 돌아감
+        const fermCool = {}, coolSpan = fermCoolSpan(Number(p.ferm_set_temp_c ?? 34), fermHours), fermCoolRt = Math.max(0, getF('ferm_chiller_rt', 0.7));
+        if (coolSpan && fermCoolRt > 0) ferm.forEach(f => {
+          const st = fermSnapshot.find(x => x.id === f.id), phe = tasks.filter(t => t.equipId === 'PHE_1' && t.targetFerm === f.id);
+          const t0 = phe.length ? Math.max(...phe.map(t => t.end)) : (st && st.status === 'FERMENTING' ? (st.filledAt !== undefined ? st.filledAt - d * 1440 : workStart - st.hoursElapsed * 60) : null);
+          if (t0 !== null) fermCool[f.id] = [t0 + coolSpan[0] * 60, t0 + coolSpan[1] * 60];
+        });
+        // 5분 단위 유틸리티 & 온수조 프로파일 (야간·주말 보일러 OFF)
         const profile = [];
         let daySteamPeak = 0, dayChillerPeak = 0, dayCtPeak = 0;
         let hwtTemp = isWeekend
@@ -1644,7 +1653,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
           const plantOn = !isWeekend && ((m >= workStart - 60 && m <= workEnd) || hasEquipLoad);
 
           let steam = 0;
-          let chiller = 0; // 발효조 칠러 미연결 → 기본 부하 0 RT
+          let chiller = Object.values(fermCool).filter(([a, b]) => m >= a && m <= b).length * fermCoolRt;
           let ct = 0;
 
           if (plantOn) {
@@ -1707,7 +1716,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
               }
             });
           } else {
-            // 야간·주말 보일러·칠러 OFF → 온수조 자연 방열
+            // 야간·주말 보일러 OFF → 온수조 자연 방열
             hwtTemp = Math.max(35, hwtTemp - 0.08);
           }
 
@@ -1746,7 +1755,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
           fermStartState: fermSnapshot,
           lowWinesEnd: lowWinesBatches,
           tank3EndL: tank3NewMakeL,
-          tasks, profile,
+          tasks, profile, fermCool,
           daySteamPeak, dayChillerPeak, dayCtPeak,
           maxHumanEnd, overtimeMin
         });
@@ -1825,9 +1834,17 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
     let fermLids = {}, yeastBucket, mashBed, mashMix, mashGauge, bagSpout, siloCover, stepLadder, leesRake, mashDoor, mashGrain, doorOpen = 0, plough, ploughChain, ploughY = 0.36, mashRpm = 0;
     // 맥아박 배출 순서: 교반기 판으로 밀어냄 → 교반기 정지 → 남은 것만 작업자가 끌개로 (마지막 통에서)
     const leesPhase = (tk, m) => { const n = tk.leesTrips || 1, v = (m - tk.start) / Math.max(1, tk.end - tk.start) * n, ph = v % 1; return v < .14 ? 'move' : ph >= .4 ? 'haul' : (v >= n - 1 && ph > .27 ? 'hand' : 'machine'); };
-    const flowBeads = [];
+    const flowBeads = [], chillerFans = [];
     let camFlight = null;
     let lastTeleUiTs = 0;
+
+    // 발효조 온도(추정 곡선)와 냉각 구간: 정한 상한 온도에 닿으면 칠러 냉수로 잡음
+    const fermFreeTemp = h => +(18.5 + 12.5 * Math.sin(Math.min(1, h / 42) * Math.PI * 0.65)).toFixed(1);
+    function fermCoolSpan(setC, fermHours) {
+      let a = null, b = null;
+      for (let h = 0; h <= fermHours; h += 0.25) if (fermFreeTemp(h) > setC) { a = a ?? h; b = h; }
+      return a === null ? null : [a, b];
+    }
 
     const CAM_PRESETS = {
       overview: { pos: [-1.5, 16.5, 19.5], tgt: [-1.0, 1.2, 0.0] },
@@ -2386,6 +2403,18 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         });
       }
 
+      // 기존 칠러 30HP (외부, 자리는 임시)
+      {
+        const g = new THREE.Group(), add = (geo, mat, x, y, z) => { const q = new THREE.Mesh(geo, mat); q.position.set(x, y, z); g.add(q); return q; };
+        add(new THREE.BoxGeometry(2.0, 0.1, 1.1), MAT.stsDark, 0, 0.05, 0); add(new THREE.BoxGeometry(1.95, 1.4, 1.02), new THREE.MeshStandardMaterial({ color: 0xe7ebe9, roughness: 0.45, metalness: 0.2 }), 0, 0.8, 0);
+        const fin = new THREE.MeshStandardMaterial({ color: 0x53605f, roughness: 0.7 });
+        for (let k = 0; k < 9; k++) add(new THREE.BoxGeometry(1.2, 0.05, 0.02), fin, -0.28, 0.4 + k * 0.1, 0.52);
+        add(new THREE.BoxGeometry(0.4, 0.5, 0.03), MAT.blue, 0.68, 0.95, 0.52);
+        [-0.5, 0.5].forEach(x => { add(new THREE.CylinderGeometry(0.39, 0.42, 0.14, 40), MAT.stsDark, x, 1.57, 0); const f = new THREE.Group(); [0, 1].forEach(k => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.02, 0.11), MAT.sts); b.rotation.y = k * Math.PI / 2; f.add(b); }); f.position.set(x, 1.65, 0); g.add(f); chillerFans.push(f); });
+        g.position.set(-14.3, 0, -2.0);
+        registerEquip('EX_UTILITY', g, '기존 칠러 30HP(외부)');
+      }
+
       // === INSIDE LEFT ROOM: 당화·발효실 ===
       // 당화조 작업대: 왼쪽 벽을 따라 놓이고, 계단은 서지탱크 뒤(벽 쪽)로 내려감 (높이 1.69 m)
       buildPlatform([[-11.46, -10.76, -2.5, 1.2], [-10.76, -9.96, -2.5, -2.24], [-10.76, -9.96, -0.3, 0.72]],
@@ -2882,8 +2911,6 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         const hx = pc(new THREE.CylinderGeometry(0.076, 0.076, L2, 40), MAT.copper, hxX, hxY, hxZ, 0, Math.PI / 2);
         [-1, 1].forEach(k => { pc(new THREE.CylinderGeometry(0.106, 0.106, 0.035, 40), MAT.sts, hxX + k * L2 / 2, hxY, hxZ, 0, Math.PI / 2); pc(new THREE.BoxGeometry(0.03, 0.05, 0.16), MAT.stsDark, hxX + k * 0.38, hxY - 0.1, hxZ); });
         [[-0.036, 0], [0.036, 0], [0, 0.036], [0, -0.036]].forEach(([a, b]) => pc(new THREE.CylinderGeometry(0.009, 0.009, L2, 8), tubeCopper, hxX, hxY + a, hxZ + b, 0, Math.PI / 2));
-        // 냉수(칠러) 공급·회수
-        [-0.42, 0.42].forEach((o, k) => g.add(new THREE.Mesh(new THREE.TubeGeometry(pipePath([[hxX + o + side * 0.05, hxY + 0.07, hxZ], [hxX + o + side * 0.05, 3.5 - k * 0.07, hxZ], [hxX + o + side * 0.05, 3.5 - k * 0.07, dz - 0.45]], 0.06), 60, 0.017, 12, false), MAT.sts)));
         // 응축액: 기둥 아래 → 사이트글라스 → 2차 콘덴서 → 스피릿 세이프
         const outY = Math.max(hxY, cBot + 0.06) + 0.02, e0 = hxX - side * (L2 / 2 + 0.07), e1 = hxX + side * (L2 / 2 + 0.07);
         const product = pipePath([[dx, cBot + 0.08, dz], [dx, cBot + 0.08, -2.59 - z], [e0, cBot + 0.08, -2.59 - z], [e0, hxY, -2.59 - z], [e0, hxY, hxZ], [e1, hxY, hxZ], [e1, hxY, -2.2 - z], [e1, 1.72, -2.2 - z], [5.41 + side * 0.3 - x, 1.72, -2.2 - z], [5.41 + side * 0.3 - x, 1.72, -1.92 - z]], 0.05);
@@ -3048,6 +3075,31 @@ Object.keys(FERM_XZ).forEach(id => {
       // 스피릿 세이프 → 수취탱크
       addFlowPipe([[5.0, 1.56, -1.72], [4.11, 1.56, -1.72], [4.11, 1.05, -1.72]], 0xe0a030, 0.02, 'wash', 4, 'pipe');
       addFlowPipe([[5.82, 1.56, -1.72], [6.97, 1.56, -1.72], [6.97, 1.05, -1.72]], 0xf0dc8a, 0.02, 'spirit', 4, 'pipe');
+      // 칠러 냉수 (공정도): 본관 → 발효조 4기 자켓, 2차 콘덴서 2기. 진한 색 = 공급, 연한 색 = 회수
+      {
+        const SUP = 0x0d9aa8, RET = 0x8fd8d2, ys = 3.3, yr = 3.17, zh = -3.3, xs = -0.02, xr = 0.09, zs = 3.72, zr = 3.84;
+        const sup = (pts, key, n, r = 0.024) => addFlowPipe(pts, SUP, r, key, n, 'pipe'), ret = (pts, key, n, r = 0.024) => addFlowPipe(pts.slice().reverse(), RET, r, key, n, 'pipe');
+        const valve = (x, y, z) => { const q = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.1, 0.09), MAT.blue); q.position.set(x, y, z); q.castShadow = true; scene.add(q); };
+        sup([[-13.3, 0.5, -1.85], [-12.75, 0.5, -1.85], [-12.75, ys, -1.85], [-12.75, ys, zh], [xs, ys, zh]], 'chw', 16, 0.03);
+        ret([[-13.3, 0.5, -2.2], [-12.95, 0.5, -2.2], [-12.95, yr, -2.2], [-12.95, yr, zh], [xr, yr, zh]], 'chw', 16, 0.03);
+        // 발효조 쪽: 방 사이 벽을 따라간 뒤 뒷벽으로 꺾임
+        sup([[xs, ys, zh], [xs, ys, zs], [-4.0, ys, zs]], 'chw_ferm', 10, 0.028);
+        ret([[xr, yr, zh], [xr, yr, zr], [-3.6, yr, zr]], 'chw_ferm', 10, 0.028);
+        Object.entries(FERM_XZ).forEach(([id, [x, z]]) => {
+          const k = 'chw_' + id;
+          if (/[12]$/.test(id)) {
+            sup([[x - 0.19, ys, zs], [x - 0.19, 1.2, zs], [x - 0.19, 1.2, z + 0.67]], k, 4, 0.018); valve(x - 0.19, 1.65, zs);
+            ret([[x + 0.21, yr, zr], [x + 0.21, 2.1, zr], [x + 0.21, 2.1, z + 0.66]], k, 3, 0.018);
+          } else {
+            sup([[xs, ys, z - 0.2], [xs, 1.2, z - 0.2], [x + 0.67, 1.2, z - 0.2]], k, 4, 0.018); valve(xs, 1.65, z - 0.2);
+            ret([[xr, yr, z + 0.2], [xr, 2.1, z + 0.2], [x + 0.67, 2.1, z + 0.2]], k, 3, 0.018);
+          }
+        });
+        // 증류 쪽: 응축액이 나가는 끝으로 들어가 반대쪽 끝으로 나옴
+        sup([[xs, ys, zh], [5.75, ys, zh]], 'chw_still', 8, 0.028); ret([[xr, yr, zh], [5.65, yr, zh]], 'chw_still', 8, 0.028);
+        sup([[5.75, ys, zh], [5.75, ys, -2.42], [5.75, 2.07, -2.42]], 'chw_wash', 3, 0.018); ret([[4.91, yr, zh], [4.91, yr, -2.42], [4.91, 2.07, -2.42]], 'chw_wash', 3, 0.018);
+        sup([[4.81, ys, zh], [4.81, ys, -2.26], [4.81, 1.76, -2.26], [4.81, 1.76, -2.36]], 'chw_spirit', 3, 0.018); ret([[5.65, yr, zh], [5.65, yr, -2.26], [5.65, 1.76, -2.26], [5.65, 1.76, -2.36]], 'chw_spirit', 3, 0.018);
+      }
       // 쿨링타워 → 1단 콘덴서
       addFlowPipe([[-13.9, 0.4, 1.5], [-13.2, 0.4, 1.5], [-13.2, 3.52, 1.5], [-13.2, 3.52, -3.6], [4.43, 3.52, -3.6], [4.43, 3.52, -2.91], [4.43, 3.36, -2.91]], 0x4aa3c7, 0.038, 'CT100', 12, 'pipe');
       addFlowPipe([[4.43, 3.52, -3.6], [6.32, 3.52, -3.6], [6.32, 3.52, -2.95], [6.32, 3.36, -2.95]], 0x4aa3c7, 0.038, 'CT100', 3, 'pipe');
@@ -3615,7 +3667,8 @@ if (id === 'SILO_2T') {
         let elapsed = fState.hoursElapsed + (fState.status !== 'EMPTY' ? hrsToday : 0);
         let tempC = 20, nextPlan = '빈 탱크 (다음 당화 투입 대기)';
 
-        const freeRiseTemp = (h) => +(18.5 + 12.5 * Math.sin(Math.min(1, h / 42) * Math.PI * 0.65)).toFixed(1);
+        const fermSetC = Number(p.ferm_set_temp_c ?? 34), cw = (day.fermCool || {})[id], cooling = !!cw && m >= cw[0] && m <= cw[1];
+        const freeRiseTemp = h => cw ? Math.min(fermSetC, fermFreeTemp(h)) : fermFreeTemp(h);
 
         if (pheTk && m >= pheTk.start && m <= pheTk.end) {
           res.val = Math.round(pheAll.reduce((n, t) => n + (t.wortVolL || 0) * THREE.MathUtils.clamp((m - t.start) / Math.max(1, t.end - t.start), 0, 1), 0));
@@ -3646,12 +3699,12 @@ if (id === 'SILO_2T') {
           tempC = 26.0; nextPlan = '워시스틸 대기열 (FIFO)';
         }
 
-        res.chiller = 0;
+        res.chiller = cooling ? getF('ferm_chiller_rt', 0.7) : 0;
         const holdExtra = Math.max(0, +(elapsed - targetH).toFixed(1));
         res.details.push(
           ['투입 배치 / 실수득량', fState.batchNo ? `Batch #${fState.batchNo} (${curBatchVolL}L)` : (pheTk ? `금일 신규 (${curBatchVolL}L)` : '-')],
           ['발효 경과 / 목표', `${elapsed.toFixed(1)}h / ${targetH}h${holdExtra > 0 ? ` (연장 +${holdExtra}h)` : ''}`],
-          ['발효조 온도(추정)', `${tempC} ℃ · 칠러 미연결 (자연승온)`],
+          ['발효조 온도(추정)', `${tempC} ℃ · ${cooling ? '냉수로 냉각 중' : `상한 ${fermSetC} ℃`}`],
           ['다음 예정 공정', nextPlan]
         );
       
@@ -3792,6 +3845,10 @@ if (id === 'SILO_2T') {
           res.val = endL;
         }
         res.details.push(['3번 제성조 누적', `${res.val.toLocaleString()} / ${res.cap.toLocaleString()} L`]);
+      } else if (id === 'EX_UTILITY') {
+        if (pt.chiller > 0) { res.status = '가동 중'; res.badgeCls = 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'; res.chiller = pt.chiller; res.flowText = '냉수 순환'; }
+        const cool = Object.entries(day.fermCool || {}).filter(([, [a, b]]) => m >= a && m <= b).map(([k]) => '#' + k.slice(-1));
+        res.details.push(['냉각 중인 발효조', cool.length ? cool.join(', ') : '없음'], ['2차 콘덴서', pt.chiller > cool.length * getF('ferm_chiller_rt', 0.7) + .05 ? '냉각 중' : '대기'], ['쓸 수 있는 용량', `${s.chillerAvailRt} RT (기존 라인 제외)`]);
       } else if (id === 'CT_NEW_150') {
         res.val = 5400;
         if (pt.ct > 0) { res.status = '가동 중'; res.badgeCls = 'bg-blue-500/20 text-blue-300 border-blue-500/40'; res.ct = pt.ct; res.kw = 4.5; res.flowText = '순환 가동'; }
@@ -4160,6 +4217,13 @@ if (id === 'SILO_2T') {
         spirit: activeIds.has('STILL_SPIRIT'),
         CT100: pt && pt.ct > 0
       };
+      { // 냉수: 발효조는 상한 온도에 닿은 동안, 2차 콘덴서는 예열이 끝나고 증류액이 나오는 동안
+        const run = (id, heat) => active.some(t => t.equipId === id && t.type === 'distill' && m >= t.start + heat);
+        const w = run('STILL_WASH', state.sim.washHeatMin ?? state.sim.washFullHeatMin), sp = run('STILL_SPIRIT', state.sim.spiritHeatMin);
+        const fc = Object.entries(day.fermCool || {}).filter(([, [a, b]]) => m >= a && m <= b); fc.forEach(([id]) => { activeFlows['chw_' + id] = true; });
+        Object.assign(activeFlows, { chw_wash: w, chw_spirit: sp, chw_still: w || sp, chw_ferm: fc.length > 0, chw: w || sp || fc.length > 0 });
+        if (activeFlows.chw) chillerFans.forEach(f => { f.rotation.y += dt * 9; });
+      }
       flowBeads.forEach(b => {
         const on = !!activeFlows[b.key];
         b.mesh.visible = on;
@@ -5985,6 +6049,8 @@ function refreshAllAfterFormula_() {
       { k: 'man_lees_per_trip_min', label: '맥아박 배출 (1회 왕복)', unit: '분', min: 5, max: 90, step: 5, fb: 25 },
       { k: 'man_silo_load_min', label: '톤백 보충 (작업자, 관리자 함께)', unit: '분', min: 5, max: 90, step: 5, fb: 30 },
       { k: 'wort_direct', label: '1·2차 워트 (1 발효조로 바로, 0 서지 경유)', unit: '', min: 0, max: 1, step: 1, fb: 1 },
+      { k: 'ferm_set_temp_c', label: '발효 온도 상한 (넘으면 냉수로 냉각)', unit: '℃', min: 20, max: 40, step: 1, fb: 34 },
+      { k: 'ferm_chiller_rt', label: '발효조 1기 냉각 부하', unit: 'RT', min: 0, max: 5, step: 0.1, fb: 0.7, formula: true },
       { k: 'mash3_collect_l', label: '3차 워트 서지 수취량 (나머지 폐기)', unit: 'L', min: 0, max: 2400, step: 100, fb: 1600 },
       { k: 'man_hose_sanitize_min', label: '워트 호스·하단 밸브 살균', unit: '분', min: 0, max: 60, step: 5, fb: 10 },
       { k: 'man_vorlauf_min', label: '볼라우프 재순환', unit: '분', min: 0, max: 60, step: 5, fb: 15 },
@@ -6304,7 +6370,7 @@ function refreshAllAfterFormula_() {
             <ol id="ops-sched" tabindex="0" aria-label="하루 작업 스케줄러"></ol>
           </aside>
           <div class="ops-timebar"><label for="ops-time">시각</label><input type="range" id="ops-time" min="480" max="1200" step="1">
-            <div class="ops-cams" style="margin-right:12px"><button type="button" id="ops-xray" aria-pressed="true">탱크 속 보기</button></div><div class="ops-cams"><button type="button" data-view="overview">전체</button><button type="button" data-view="mashing">당화</button><button type="button" data-view="distill">증류</button><button type="button" data-view="inside">당화조 속</button><button type="button" data-view="hopper">호퍼</button></div></div>
+            <div class="ops-cams" style="margin-right:12px"><button type="button" id="ops-xray" aria-pressed="true">탱크 속 보기</button></div><div class="ops-cams"><button type="button" data-view="overview">전체</button><button type="button" data-view="mashing">당화</button><button type="button" data-view="distill">증류</button><button type="button" data-view="chill">냉수</button><button type="button" data-view="inside">당화조 속</button><button type="button" data-view="hopper">호퍼</button></div></div>
         </section>
         <div class="ops-top"><div class="wrap">
           <div class="ops-verdict"><div><h1 class="say" id="ops-say"></h1></div><ul class="ops-reasons" id="ops-reasons"></ul></div>
@@ -6416,6 +6482,7 @@ function refreshAllAfterFormula_() {
         controls.minDistance = v === 'inside' ? 0.5 : 2;
         if (v === 'inside') flyTo([-9.16, 2.02, -0.68], [-9.93, 1.36, -1.42]);
         else if (v === 'hopper') flyTo([-6.9, 2.95, -1.35], [-9.7, 2.3, -1.7]);
+        else if (v === 'chill') flyTo([3.4, 9.4, 10.8], [.4, 1.0, -.6]);
         else if (v === 'distill') flyTo([5.35, 4.5, 5.1], [5.35, 2.0, -2.4]); // 정면(맨홀, 세이프, 계단 쪽)
         else v === 'overview' ? flyTo([8.4, 7.2, -14.4], [.3, .5, -.6]) : flyTo(CAM_PRESETS[v].pos, CAM_PRESETS[v].tgt);
       }));
