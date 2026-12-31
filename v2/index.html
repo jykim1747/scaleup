@@ -906,7 +906,7 @@
       { Param_Key:'man_hose_connect_min', Category:'작업자수동', Label:'펌프/호스 체결', Value:5, Unit:'분' },
       { Param_Key:'man_ferm_cip_connect_min', Category:'작업자수동', Label:'발효조 CIP 연결·해체(각각)', Value:10, Unit:'분' },
       { Param_Key:'wort_direct', Category:'공정물리', Label:'1·2차 워트 이송(1 바로, 0 서지 경유)', Value:1, Unit:'mode' },
-      { Param_Key:'ferm_set_temp_c', Category:'발효', Label:'발효 온도 상한 (냉각 시작)', Value:30, Unit:'℃' },
+      { Param_Key:'ferm_set_temp_c', Category:'발효', Label:'발효 온도 상한 (냉각 시작)', Value:34, Unit:'℃' },
       { Param_Key:'mash3_collect_l', Category:'당화/온수열수지', Label:'3차 워트 서지 수취량', Value:1600, Unit:'L' },
       { Param_Key:'man_hose_sanitize_min', Category:'작업자수동', Label:'워트 호스·하단 밸브 살균', Value:10, Unit:'분' },
       { Param_Key:'man_vorlauf_min', Category:'공정물리', Label:'볼라우프 재순환', Value:15, Unit:'분' },
@@ -1632,7 +1632,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         }
 
         // 발효조 냉각 (공정도: 발효조 4기 자켓이 칠러 냉수 배관에 연결). 근무가 끝나도, 주말에도 필요하면 돌아감
-        const fermCool = {}, coolSpan = fermCoolSpan(Number(p.ferm_set_temp_c ?? 30), fermHours), fermCoolRt = Math.max(0, getF('ferm_chiller_rt', 0.7));
+        const fermCool = {}, coolSpan = fermCoolSpan(Number(p.ferm_set_temp_c ?? 34), fermHours), fermCoolRt = Math.max(0, getF('ferm_chiller_rt', 0.7));
         if (coolSpan && fermCoolRt > 0) ferm.forEach(f => {
           const st = fermSnapshot.find(x => x.id === f.id), phe = tasks.filter(t => t.equipId === 'PHE_1' && t.targetFerm === f.id);
           const t0 = phe.length ? Math.max(...phe.map(t => t.end)) : (st && st.status === 'FERMENTING' ? (st.filledAt !== undefined ? st.filledAt - d * 1440 : workStart - st.hoursElapsed * 60) : null);
@@ -3667,7 +3667,7 @@ if (id === 'SILO_2T') {
         let elapsed = fState.hoursElapsed + (fState.status !== 'EMPTY' ? hrsToday : 0);
         let tempC = 20, nextPlan = '빈 탱크 (다음 당화 투입 대기)';
 
-        const fermSetC = Number(p.ferm_set_temp_c ?? 30), cw = (day.fermCool || {})[id], cooling = !!cw && m >= cw[0] && m <= cw[1];
+        const fermSetC = Number(p.ferm_set_temp_c ?? 34), cw = (day.fermCool || {})[id], cooling = !!cw && m >= cw[0] && m <= cw[1];
         const freeRiseTemp = h => cw ? Math.min(fermSetC, fermFreeTemp(h)) : fermFreeTemp(h);
 
         if (pheTk && m >= pheTk.start && m <= pheTk.end) {
@@ -6049,7 +6049,7 @@ function refreshAllAfterFormula_() {
       { k: 'man_lees_per_trip_min', label: '맥아박 배출 (1회 왕복)', unit: '분', min: 5, max: 90, step: 5, fb: 25 },
       { k: 'man_silo_load_min', label: '톤백 보충 (작업자, 관리자 함께)', unit: '분', min: 5, max: 90, step: 5, fb: 30 },
       { k: 'wort_direct', label: '1·2차 워트 (1 발효조로 바로, 0 서지 경유)', unit: '', min: 0, max: 1, step: 1, fb: 1 },
-      { k: 'ferm_set_temp_c', label: '발효 온도 상한 (넘으면 냉수로 냉각)', unit: '℃', min: 20, max: 36, step: 1, fb: 30 },
+      { k: 'ferm_set_temp_c', label: '발효 온도 상한 (넘으면 냉수로 냉각)', unit: '℃', min: 20, max: 40, step: 1, fb: 34 },
       { k: 'ferm_chiller_rt', label: '발효조 1기 냉각 부하', unit: 'RT', min: 0, max: 5, step: 0.1, fb: 0.7, formula: true },
       { k: 'mash3_collect_l', label: '3차 워트 서지 수취량 (나머지 폐기)', unit: 'L', min: 0, max: 2400, step: 100, fb: 1600 },
       { k: 'man_hose_sanitize_min', label: '워트 호스·하단 밸브 살균', unit: '분', min: 0, max: 60, step: 5, fb: 10 },
