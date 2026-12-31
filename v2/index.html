@@ -1432,7 +1432,10 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
          const cool1Min = Math.round(out1WortL / pheLpm);
           const cool2Min = Math.max(5, pheCoolMin - cool1Min);
           // 1차 여과 시작 10분 뒤(서지 최소 수위 확보)부터 바로 냉각·이송 동시 진행
-          const tCool1End = schedEquip('PHE_1', `1차 워트 냉각·이송 (${out1WortL}L → ${mashTank.name})`, tL1End - lauter1Min + 10, cool1Min, 'theory', { stage: 'phe_cool', targetFerm: mashTank.id, wortVolL: out1WortL });
+          // 워트는 발효조 하단 밸브로 들어가므로 이송 전에 호스를 연결하고, 끝나면 밸브를 닫고 풂
+          const wortHoseMin = Math.max(1, Number(p.man_hose_connect_min) || 5);
+          const tWortHose = schedRole('worker', mashTank.id, `워트 호스연결 (${wortHoseMin}분, ${mashTank.name} 하단)`, Math.max(tMillEnd, tHoldEnd - 20), wortHoseMin, { stage: 'hose_wort', targetFerm: mashTank.id });
+          const tCool1End = schedEquip('PHE_1', `1차 워트 냉각·이송 (${out1WortL}L → ${mashTank.name})`, Math.max(tL1End - lauter1Min + 10, tWortHose), cool1Min, 'theory', { stage: 'phe_cool', targetFerm: mashTank.id, wortVolL: out1WortL });
           const tL2End = schedEquip('MASH_1', `2차 급수·여과 (${out2WortL}L → 서지)`, tL2Start, lauter2Min, 'physics', { stage: 'lauter2' });
           const tCoolEnd = schedEquip('PHE_1', `2차 워트 냉각·이송 (${out2WortL}L → ${mashTank.name})`, Math.max(tL2End, tCool1End), cool2Min, 'theory', { stage: 'phe_cool', targetFerm: mashTank.id, wortVolL: out2WortL });
 
@@ -1446,7 +1449,8 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
             schedEquip('SURGE_1', `3차 워트 비움 (주말 산패방지)`, tL3End, Math.min(20, weakXferMin), 'cip', { stage: 'weak_dump' });
           }
 
-          schedRole('worker', mashTank.id, `${mashTank.name} 효모 투입(사다리)`, tCoolEnd, Number(p.man_yeast_pitch_min) || 10);
+          const tWortOff = schedRole('worker', mashTank.id, `워트 호스해체 (${wortHoseMin}분, ${mashTank.name} 하단)`, tCoolEnd, wortHoseMin, { stage: 'hose_off', targetFerm: mashTank.id });
+          schedRole('worker', mashTank.id, `${mashTank.name} 효모 투입(사다리)`, tWortOff, Number(p.man_yeast_pitch_min) || 10);
           schedRole('manager', mashTank.id, `워트 비중/pH QC 기록`, tCoolEnd, Number(p.mgr_qc_sampling_min) || 20);
 
           const tLeesEnd = schedRole('worker', 'CART_LEES', `맥아박 배출 (${wetLeesKg}kg · ${leesTrips}회 왕복)`, mashEndForLees, leesTotalMin, { leesTrips });
@@ -2137,6 +2141,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
     const fermValve = id => { const [x, z] = FERM_XZ[id], [a, b] = FERM_DIR(id); return [x + a * 0.8, 0.4, z + b * 0.8]; };
     const pumpAt = id => { const [x, z] = FERM_XZ[id]; return /[12]$/.test(id) ? [x + 0.25, z - 1.65] : [x - 1.75, z - 0.2]; };
     const STILL_IN = [1.0, 0.95, -1.3]; // 발효액 고정 배관의 아래쪽 연결구 (높이와 자리는 추정)
+    const WORT_OUT = [-7.33, 0.4, 2.2]; // 열교환기 워트 출구 (자리는 추정)
     let hoseOn = {};
     let pumpCartGroup, alcPumpGroup;
     function buildPumpTrolley(g) {
@@ -2931,8 +2936,10 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
       addFlowPipe([[-9.81, 0.6, 1.5], [-9.81, 0.22, 1.5], [-10.02, 0.22, 1.5], [-10.02, 0.22, 0.55]], 0xc9861f, 0.026, 'wort_phe', 3, 'pipe');
       addFlowPipe([[-10.02, 0.3, 0.32], [-8.9, 0.3, 0.32], [-8.9, 0.3, 2.35], [-7.8, 0.3, 2.35]], 0xc9861f, 0.026, 'wort_phe', 6, 'pipe');
       // 워트 → 발효조는 식품용 호스 (연결했을 때만)
-      [['1', [-3.81, 2.5, 2.76]], ['2', [-2.32, 2.5, 2.76]], ['3', [-0.8, 2.5, 1.85]], ['4', [-0.8, 2.5, 0.35]]].forEach(([n, to]) =>
-        addFlowPipe([[-7.35, 0.6, 2.7], [-6.6, 0.12, 1.2], [to[0] - 1.6, 0.12, Math.min(1.2, to[2] - 0.6)], [to[0] - 0.85, 1.3, to[2] - 0.8], to], 0xc9861f, 0.03, 'wort_FERM_' + n, 7));
+Object.keys(FERM_XZ).forEach(id => {
+        const v = fermValve(id), [a, b] = FERM_DIR(id), end = a ? [v[0] + a * .6, v[2] - .25] : [v[0] - .2, v[2] + b * .55];
+        addFlowPipe([WORT_OUT, [-7.14, .26, 2.1], [-6.95, .05, 1.3], [-6.1, .05, .45], [Math.min(end[0] - .9, -4.9), .05, .3], ...(a ? [[end[0] - .7, .05, .3]] : []), [end[0], .06, end[1]], [v[0] + a * .2, .3, v[2] + b * .2], v], 0xc9861f, 0.03, 'wort_' + id, 8);
+      });
       // 3차 워트 → 온수조
       addFlowPipe([[-7.58, 1.2, 2.45], [-7.58, 3.0, 2.45], [-6.3, 3.0, 2.45], [-6.3, 2.7, 2.45]], 0xe0a030, 0.026, 'weak_to_hwt', 5, 'pipe');
       // 발효조 → 워시스틸 호스
@@ -3489,7 +3496,8 @@ if (id === 'SILO_2T') {
         );
       } else if (id.startsWith('FERM_')) {
         const fState = day.fermStartState.find(f => f.id === id) || { status: 'EMPTY', hoursElapsed: 0, batchNo: 0, volL: 0 };
-        const pheTk = day.tasks.find(tk => tk.equipId === 'PHE_1' && tk.targetFerm === id);
+        const pheAll = day.tasks.filter(tk => tk.equipId === 'PHE_1' && tk.targetFerm === id);
+        const pheTk = pheAll.length ? { start: pheAll[0].start, end: Math.max(...pheAll.map(t => t.end)), wortVolL: pheAll.reduce((n, t) => n + (t.wortVolL || 0), 0) } : null;
         const xferTk = day.tasks.find(tk => tk.equipId === 'PUMP_CART' && tk.srcFerm === id);
         const targetH = Number(p.ferm_hours) || 72;
         const hrsToday = Math.max(0, (m - s.workStart) / 60);
@@ -3500,8 +3508,8 @@ if (id === 'SILO_2T') {
         const freeRiseTemp = (h) => +(18.5 + 12.5 * Math.sin(Math.min(1, h / 42) * Math.PI * 0.65)).toFixed(1);
 
         if (pheTk && m >= pheTk.start && m <= pheTk.end) {
-          const prog = (m - pheTk.start) / Math.max(1, pheTk.end - pheTk.start);
-          res.val = Math.round(curBatchVolL * prog); res.flowText = `+${p.phe_cool_rate_lpm} L/min`;
+          res.val = Math.round(pheAll.reduce((n, t) => n + (t.wortVolL || 0) * THREE.MathUtils.clamp((m - t.start) / Math.max(1, t.end - t.start), 0, 1), 0));
+          res.flowText = pheAll.some(t => m >= t.start && m <= t.end) ? `+${p.phe_cool_rate_lpm} L/min` : '2차 워트 대기';
           res.status = '투입 중'; res.badgeCls = 'bg-orange-500/20 text-orange-300 border-orange-500/40';
           tempC = s.achievableWortC; nextPlan = `냉각 워트 ${curBatchVolL}L 투입 후 효모 접종`;
         } else if (xferTk && m >= xferTk.start && m <= xferTk.end) {
@@ -3721,7 +3729,7 @@ if (id === 'SILO_2T') {
       if (!day) return;
 
       if (state.isPlaying) {
-        const slow = opsMode && day.tasks.some(t => /워시스틸 호스/.test(t.title) && state.curMin >= t.start && state.curMin < t.end); // 호스 연결 동작은 보이도록 천천히
+        const slow = opsMode && day.tasks.some(t => /워시스틸 호스|워트 호스/.test(t.title) && state.curMin >= t.start && state.curMin < t.end); // 호스 연결 동작은 보이도록 천천히
         state.curMin += dt * ((slow ? Math.min(state.speed, 35) : state.speed) / 60);
         if (state.curMin > 1260) state.curMin = 420;
         document.getElementById('time-scrubber').value = Math.round(state.curMin);
@@ -3938,6 +3946,21 @@ if (id === 'SILO_2T') {
       }
       // 발효조 하단 밸브 → 이동식 펌프 → 워시스틸 순서로 호스를 연결하고, 끝나면 반대로 풂
       hoseOn = {};
+      let walking = false;
+      const walkTo = (who, step) => {
+        if (!who || !step) return false;
+        const cur = who.userData.route = who.userData.route || { x: who.position.x, z: who.position.z };
+        const goal = new THREE.Vector3(step[0], 0, step[1]);
+        const cross = (cur.x < .1) !== (step[0] < .1), lined = Math.abs(cur.z + 2.85) < .2, west = cur.x < .1; // 방을 옮길 때는 문으로
+        const to = cross ? new THREE.Vector3(west === lined ? .5 : -.4, 0, -2.85) : goal;
+        const d = Math.hypot(to.x - cur.x, to.z - cur.z), mv = Math.min(d, dt * 3.2);
+        if (d > .001) { cur.x += (to.x - cur.x) / d * mv; cur.z += (to.z - cur.z) / d * mv; }
+        who.position.set(cur.x, 0, cur.z);
+        const near = !cross && d < .12;
+        Object.assign(who.userData, { fixed: near, haul: false, kneel: near ? 1 : 0, reach: near ? .75 + Math.sin(performance.now() * .006) * .12 : 0 });
+        if (near) who.rotation.y = Math.atan2(-(step[2] - cur.x), -(step[3] - cur.z));
+        return true;
+      };
       if (srcF) {
         const on = day.tasks.find(t => /워시스틸 호스연결/.test(t.title)), off = day.tasks.find(t => /워시스틸 호스해체/.test(t.title));
         const rel = t => t ? (m - t.start) / Math.max(1, t.end - t.start) : -1, a = rel(on), b = rel(off);
@@ -3947,19 +3970,19 @@ if (id === 'SILO_2T') {
         const atValve = [v[0] + dx * .5 - Math.abs(dz) * .28, v[2] + dz * .5 + Math.abs(dx) * .3, v[0], v[2]], atPump = [px + .75, pz - .35, px + .2, pz], atStill = [.56, -.92, STILL_IN[0], STILL_IN[2]];
         const step = a >= .3 && a < 1 ? (a < .5 ? atValve : a < .66 ? atPump : atStill) : b >= 0 && b < .7 ? (b < .24 ? atStill : b < .42 ? atPump : atValve) : null;
         const tk = a >= 0 && a < 1 ? on : off, who = tk && (tk.role === 'manager' ? managerAvatar : workerAvatar);
-        if (step && who && (a < 1 || b >= 0)) {
-          const cur = who.userData.route = who.userData.route || { x: who.position.x, z: who.position.z };
-          const goal = new THREE.Vector3(step[0], 0, step[1]);
-          const cross = (cur.x < .1) !== (step[0] < .1), lined = Math.abs(cur.z + 2.85) < .2, west = cur.x < .1; // 방을 옮길 때는 문으로
-          const to = cross ? new THREE.Vector3(west === lined ? .5 : -.4, 0, -2.85) : goal;
-          const d = Math.hypot(to.x - cur.x, to.z - cur.z), mv = Math.min(d, dt * 3.2);
-          if (d > .001) { cur.x += (to.x - cur.x) / d * mv; cur.z += (to.z - cur.z) / d * mv; }
-          who.position.set(cur.x, 0, cur.z);
-          const near = !cross && d < .12;
-          Object.assign(who.userData, { fixed: near, haul: false, kneel: near ? 1 : 0, reach: near ? .75 + Math.sin(performance.now() * .006) * .12 : 0 });
-          if (near) who.rotation.y = Math.atan2(-(step[2] - cur.x), -(step[3] - cur.z));
-        } else [workerAvatar, managerAvatar].forEach(w => { if (w) w.userData.route = null; });
+        if (walkTo(who, step)) walking = true;
       }
+      const wOn = day.tasks.find(t => t.stage === 'hose_wort'), wOff = day.tasks.find(t => /워트 호스해체/.test(t.title));
+      if (wOn && wOff) {
+        const id = wOn.targetFerm, a = (m - wOn.start) / Math.max(1, wOn.end - wOn.start), b = (m - wOff.start) / Math.max(1, wOff.end - wOff.start);
+        const v = fermValve(id), [dx, dz] = FERM_DIR(id);
+        hoseOn['wort_' + id] = a >= .5 && b < .55;
+        const atPhe = [-6.95, 1.5, WORT_OUT[0], WORT_OUT[2]], atFerm = [v[0] + dx * .5 - Math.abs(dz) * .32, v[2] + dz * .5 + Math.abs(dx) * .3, v[0], v[2]];
+        const step = a >= 0 && a < 1 ? (a < .5 ? atPhe : atFerm) : b >= 0 && b < 1 ? (b < .6 ? atFerm : atPhe) : null;
+        const tk = a >= 0 && a < 1 ? wOn : wOff;
+        if (walkTo(tk.role === 'manager' ? managerAvatar : workerAvatar, step)) walking = true;
+      }
+      if (!walking) [workerAvatar, managerAvatar].forEach(w => { if (w) w.userData.route = null; });
       // 맥아박 끌개: 담는 동안 작업자가 측면 맨홀에서 긁어냄, 평소에는 벽에 세워 둠
       if (leesRake) {
         const ph = leesTk ? ((m - leesTk.start) / Math.max(1, leesTk.end - leesTk.start) * (leesTk.leesTrips || 1)) % 1 : 1;
