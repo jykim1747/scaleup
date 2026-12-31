@@ -906,6 +906,8 @@
       { Param_Key:'man_hose_connect_min', Category:'작업자수동', Label:'펌프/호스 체결', Value:5, Unit:'분' },
       { Param_Key:'man_ferm_cip_connect_min', Category:'작업자수동', Label:'발효조 CIP 연결·해체(각각)', Value:10, Unit:'분' },
       { Param_Key:'wort_direct', Category:'공정물리', Label:'1·2차 워트 이송(1 바로, 0 서지 경유)', Value:1, Unit:'mode' },
+      { Param_Key:'mash3_collect_l', Category:'당화/온수열수지', Label:'3차 워트 서지 수취량', Value:1600, Unit:'L' },
+      { Param_Key:'man_hose_sanitize_min', Category:'작업자수동', Label:'워트 호스·하단 밸브 살균', Value:10, Unit:'분' },
       { Param_Key:'man_vorlauf_min', Category:'공정물리', Label:'볼라우프 재순환', Value:15, Unit:'분' },
       { Param_Key:'yeast_rehydrate_mode', Category:'공정물리', Label:'효모 수화(0 이송 후, 1 물, 2 워트)', Value:2, Unit:'mode' },
       { Param_Key:'yeast_rehydrate_min', Category:'공정물리', Label:'효모 수화 대기', Value:20, Unit:'분' },
@@ -1060,8 +1062,9 @@
       const out1WortL = Math.round(mash1WaterL * (mash1YieldPct / 100));
       const out2WortL = Math.round(mash2WaterL * (mash2YieldPct / 100));
       const mainWortL = Math.max(100, out1WortL + out2WortL);
-      const weakWortL = Math.max(0, Math.round(mash3WaterL * (mash3YieldPct / 100)));
-      const retainedWaterL = Math.max(0, (mash1WaterL + mash2WaterL + mash3WaterL) - (mainWortL + weakWortL));
+      const mash3OutL = Math.max(0, Math.round(mash3WaterL * (mash3YieldPct / 100)));
+      const weakWortL = Math.min(mash3OutL, Math.max(0, Number(p.mash3_collect_l ?? 1600))), mash3DrainL = mash3OutL - weakWortL;
+      const retainedWaterL = Math.max(0, (mash1WaterL + mash2WaterL + mash3WaterL) - (mainWortL + mash3OutL));
       const residualBedL = Math.max(60, Math.round(retainedWaterL + (maltKg * (getF('malt_insol_pct', 25) / 100)) / Math.max(0.1, getF('malt_solid_density', 1.5))));
       const wortVolL = mainWortL;
       const gwFlowLpm = Math.max(10, Number(u.gw_flow_lpm) || 80);
@@ -1091,7 +1094,8 @@ const transferPumpMin = Math.round(wortVolL / pumpLpm);
       const lauterMin = Number(p.lauter_sparge_min) || 120;
       const lauter1Min = Math.max(20, Math.round(lauterMin * (getF('lauter1_pct', 30) / 100)));
       const lauter2Min = Math.max(25, Math.round(lauterMin * (getF('lauter2_pct', 35) / 100)));
-      const lauter3Min = Math.max(25, lauterMin - lauter1Min - lauter2Min);
+      const lauter3Full = Math.max(25, lauterMin - lauter1Min - lauter2Min);
+      const drain3Min = mash3DrainL > 0 ? Math.max(5, Math.round(lauter3Full * mash3DrainL / Math.max(1, mash3OutL))) : 0, lauter3Min = lauter3Full - drain3Min;
       const weakXferMin = Math.max(10, Math.round(weakWortL / pumpLpm));
       const fermHours = Number(p.ferm_hours) || 72;
       const lowPerSpirit = Math.max(1, Math.round(Number(p.low_wines_per_spirit) || 1));
@@ -1120,11 +1124,12 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
       const spiritTailsBar = clampBar(getF('spirit_tails_steam_bar', p.spirit_tails_steam_bar), 2.5);
 
       // 공정도의 스팀 공급량: 당화 쪽 200 kg/h, 증류 쪽 320 kg/h (증류기 두 대가 반씩 사용)
-      const mashSteamCap = Math.max(20, getF('steam_mash_cap_kgh', 200));
+      const mashSteamCap = Math.max(20, getF('steam_mash_cap_kgh', 200)); // 당화조 보온용
+      const hwtSteamCap = Math.max(20, getF('steam_hwt_cap_kgh', 500)); // 온수조 가열용 (업체 확인 필요, 공정도에는 당화 쪽 전체 200)
       const stillSteamCap = Math.max(20, getF('steam_still_cap_kgh', 320)) / 2;
       const washUa = getF('wash_ua_kwk', 3.2);
       const spiritUa = getF('spirit_ua_kwk', 2.3);
-      const hwtSteamKgh = Math.min(mashSteamCap, barToKgh(hwtSteamBar, getF('hwt_ua_kwk', 5.2), getF('hwt_tliq_avg_c', 65)));
+      const hwtSteamKgh = Math.min(hwtSteamCap, barToKgh(hwtSteamBar, getF('hwt_ua_kwk', 5.2), getF('hwt_tliq_avg_c', 65)));
       const washHeatSteam = Math.min(stillSteamCap, barToKgh(washHeatBar, washUa, getF('wash_tliq_heat_c', 60)));
       const washFoamSteam = Math.min(stillSteamCap, barToKgh(washFoamBar, washUa, getF('wash_tliq_foam_c', 93)));
       const washRunSteam = Math.min(stillSteamCap, barToKgh(washRunBar, washUa, getF('wash_tliq_run_c', 94)));
@@ -1430,7 +1435,9 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
           const wortHoseMin = Math.max(1, Number(p.man_hose_connect_min) || 5);
           let tRun = vorlaufMin > 0 ? schedEquip('MASH_1', `볼라우프 재순환 (${vorlaufMin}분, 탁도 확인)`, tHoldEnd, vorlaufMin, 'physics', { stage: 'vorlauf' }) : tHoldEnd;
           // 워트는 발효조 하단 밸브로 들어가므로 이송 전에 호스를 연결하고, 끝나면 밸브를 닫고 풂
-          const tWortHose = schedRole('worker', mashTank.id, `워트 호스연결 (${wortHoseMin}분, ${mashTank.name} 하단)`, Math.max(tMillEnd, tHoldEnd - 20), wortHoseMin, { stage: 'hose_wort', targetFerm: mashTank.id });
+          const saniMin = Math.max(0, Number(p.man_hose_sanitize_min ?? 10));
+          const tSani = saniMin > 0 ? schedRole('worker', mashTank.id, `워트 호스·하단 밸브 살균 (${saniMin}분)`, Math.max(tMillEnd, tHoldEnd - 20 - saniMin), saniMin, { stage: 'hose_sanitize' }) : 0;
+          const tWortHose = schedRole('worker', mashTank.id, `워트 호스연결 (${wortHoseMin}분, ${mashTank.name} 하단)`, Math.max(tMillEnd, tHoldEnd - 20, tSani), wortHoseMin, { stage: 'hose_wort', targetFerm: mashTank.id });
           // 효모: 0 = 이송 후 투입, 1 = 물 20L로 먼저 수화, 2 = 워트 20L로 먼저 수화
           let hydroL = 0;
           if (pitchMode === 1) {
@@ -1470,8 +1477,9 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
           }
 
           // 6) 3차 스파징·여과 (HWT → MASH_1 → 빈 SURGE_1) → 주중이면 HWT 이송, 주 마지막 날이면 비움
-          const tL3End = schedEquip('MASH_1', `3차 스파징·여과 (${weakWortL}L → 서지)`, tCoolEnd, lauter3Min, 'physics', { stage: 'lauter3' });
-          const mashEndForLees = tL3End;
+          const tL3End = schedEquip('MASH_1', `3차 스파징·여과 (${weakWortL}L → 서지)`, tCoolEnd, lauter3Min, 'physics', { stage: 'lauter3', drainL: mash3DrainL });
+          // 서지에 정한 양을 받으면 이송을 끝내고, 남은 액을 다 뺀 뒤에 맨홀을 엶
+          const mashEndForLees = drain3Min > 0 ? schedEquip('MASH_1', `잔액 배수 (${mash3DrainL}L 폐기)`, tL3End, drain3Min, 'physics', { stage: 'drain3' }) : tL3End;
 
           if (hasLaterMashThisWeek && weakWortL > 0) {
             schedEquip('SURGE_1', `3차 워트 → 온수조 이송 (${weakWortL}L)`, tL3End, weakXferMin, 'hwt', { stage: 'weak_to_hwt', weakVolL: weakWortL });
@@ -1657,7 +1665,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
               if (tk.equipId === 'PUMP_HWT' && frac > 0) {
                 hwtVol = Math.max(0, hwtVol - (tk.waterL || 0) * frac);
               }
-              if (tk.equipId === 'MASH_1' && tk.stage === 'hold1') { steam += getF('mash1_hold_steam_kgh', 65); }
+              if (tk.equipId === 'MASH_1' && tk.stage === 'hold1') { steam += Math.min(mashSteamCap, getF('mash1_hold_steam_kgh', 65)); }
               if (tk.equipId === 'MASH_1' && tk.stage === 'lauter2' && frac > 0) { hwtVol = Math.max(0, hwtVol - mash2WaterL * frac); }
               if (tk.equipId === 'MASH_1' && tk.stage === 'lauter3' && frac > 0) { hwtVol = Math.max(0, hwtVol - mash3WaterL * frac); }
               if (tk.equipId === 'SURGE_1' && tk.stage === 'weak_to_hwt' && frac > 0) {
@@ -3492,10 +3500,15 @@ if (id === 'SILO_2T') {
         } else if (l3Tk && m >= l3Tk.start && m <= l3Tk.end) {
           const prog = (m - l3Tk.start) / Math.max(1, l3Tk.end - l3Tk.start);
           const hump = Math.sin(prog * Math.PI) * Math.min(w3 * 0.5, 750);
-          res.val = Math.round(afterL2L + (bedL - afterL2L) * prog + hump);
+          const endL = bedL + (l3Tk.drainL || 0);
+          res.val = Math.round(afterL2L + (endL - afterL2L) * prog + hump);
           res.flowText = `-${Math.round((day.weakWortL || 1600) / Math.max(1, l3Tk.end - l3Tk.start))} L/min`;
           res.status = '3차 스파징'; res.badgeCls = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
           tempC = Number(p.mash3_temp_c) || 85; stage = `3차 스파징 (${day.weakWortL}L → 서지)`; remLees = s.wetLeesKg;
+        } else if (day.tasks.some(t => t.stage === 'drain3' && m > t.start && m <= t.end)) {
+          const dt3 = day.tasks.find(t => t.stage === 'drain3'), prog = (m - dt3.start) / Math.max(1, dt3.end - dt3.start);
+          res.val = Math.round(bedL + (l3Tk.drainL || 0) * (1 - prog)); res.status = '잔액 배수'; res.badgeCls = 'bg-sky-500/20 text-sky-300 border-sky-500/40';
+          tempC = 75; stage = `남은 액 ${l3Tk.drainL}L 폐기`; remLees = s.wetLeesKg;
         } else if (l3Tk && leesTk && m > l3Tk.end && m < leesTk.start) {
           res.val = bedL;
           res.status = '맥아박 잔류'; res.badgeCls = 'bg-amber-500/20 text-amber-300 border-amber-500/40';
@@ -4203,7 +4216,7 @@ if (id === 'SILO_2T') {
           mashGauge.visible = h > 0.004; mashGauge.scale.y = Math.max(0.001, h);
           // 3차 여과가 끝난 뒤: 물은 다 빠졌고 맥아박만 남음. 배출할 때 담은 만큼 줄어듦
           const l3 = day.tasks.find(t => t.stage === 'lauter3'), lt = day.tasks.find(t => t.equipId === 'CART_LEES');
-          const dry = l3 && lt && m > l3.end && m < lt.end;
+          const dr3 = day.tasks.find(t => t.stage === 'drain3'), dry = l3 && lt && m > (dr3 || l3).end && m < lt.end;
           mashBed.visible = false;
           if (dry) {
             const n = lt.leesTrips || 1, v = Math.max(0, (m - lt.start) / Math.max(1, lt.end - lt.start) * n), i = Math.floor(v), f0 = i ? 0 : .14;
@@ -5963,7 +5976,8 @@ function refreshAllAfterFormula_() {
       { k: 'lauter_sparge_min', label: '여과 총 시간', unit: '분', min: 60, max: 360, step: 10, fb: 120 },
       { k: 'pump_rate_lpm', label: '펌프 유량', unit: 'L/min', min: 10, max: 120, step: 5, fb: 50 },
       { k: 'hwt_steam_bar', label: '온수조 가열 압력', unit: 'bar', min: 0.4, max: 3, step: 0.1, fb: 1.8, formula: true },
-      { k: 'steam_mash_cap_kgh', label: '당화 쪽 스팀 공급량 (도면 200)', unit: 'kg/h', min: 50, max: 700, step: 10, fb: 200, formula: true },
+      { k: 'steam_hwt_cap_kgh', label: '온수조 스팀 공급량', unit: 'kg/h', min: 50, max: 700, step: 10, fb: 500, formula: true },
+      { k: 'steam_mash_cap_kgh', label: '당화조 보온 스팀 최대',  unit: 'kg/h', min: 50, max: 700, step: 10, fb: 200, formula: true },
       { k: 'steam_still_cap_kgh', label: '증류 쪽 스팀 공급량 (도면 320)', unit: 'kg/h', min: 100, max: 700, step: 10, fb: 320, formula: true },
       { k: 'man_hose_connect_min', label: '호스 연결, 해체 (각각)', unit: '분', min: 1, max: 60, step: 1, fb: 5 },
       { k: 'mgr_still_cut_min', label: '컷 확인 (하루 합계)', unit: '분', min: 10, max: 120, step: 10, fb: 40 },
@@ -5971,6 +5985,8 @@ function refreshAllAfterFormula_() {
       { k: 'man_lees_per_trip_min', label: '맥아박 배출 (1회 왕복)', unit: '분', min: 5, max: 90, step: 5, fb: 25 },
       { k: 'man_silo_load_min', label: '톤백 보충 (작업자, 관리자 함께)', unit: '분', min: 5, max: 90, step: 5, fb: 30 },
       { k: 'wort_direct', label: '1·2차 워트 (1 발효조로 바로, 0 서지 경유)', unit: '', min: 0, max: 1, step: 1, fb: 1 },
+      { k: 'mash3_collect_l', label: '3차 워트 서지 수취량 (나머지 폐기)', unit: 'L', min: 0, max: 2400, step: 100, fb: 1600 },
+      { k: 'man_hose_sanitize_min', label: '워트 호스·하단 밸브 살균', unit: '분', min: 0, max: 60, step: 5, fb: 10 },
       { k: 'man_vorlauf_min', label: '볼라우프 재순환', unit: '분', min: 0, max: 60, step: 5, fb: 15 },
       { k: 'yeast_rehydrate_mode', label: '효모 수화 (0 이송 후, 1 물, 2 워트)', unit: '', min: 0, max: 2, step: 1, fb: 2 },
       { k: 'yeast_rehydrate_min', label: '효모 수화 대기', unit: '분', min: 0, max: 60, step: 5, fb: 20 },
