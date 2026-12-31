@@ -3871,14 +3871,14 @@ if (id === 'SILO_2T') {
       const activeIds = new Set(active.map(tk => tk.equipId));
 
       // Rotors
-      // 교반기: 투입 중 24 rpm(도면 최대), 유지 중 느리게, 여과 중 아주 느리게(레이킹), 맥아박 배출은 역회전
+      // 교반기: 투입 중 24 rpm(도면 최대), 유지 중 느리게, 볼라우프와 여과 중에는 정지, 맥아박 배출은 역회전
       if (mashAgitator) {
         const has = f => active.some(f);
         const lees = active.find(tk => tk.equipId === 'CART_LEES'), lp = lees ? leesPhase(lees, state.curMin) : '';
         const rpm = lees ? (lp === 'machine' ? -4 : 0)
           : has(tk => tk.stage === 'mash1_sync' || tk.stage === 'conv_purge') ? 24
           : has(tk => tk.stage === 'hold1') ? 6
-          : has(tk => /^lauter/.test(tk.stage || '')) ? 1.5 : 0;
+          : 0; // 볼라우프와 워트 이송 중에는 멈춤 (맥아박층이 흐트러지면 탁도가 올라감)
         mashRpm += (rpm - mashRpm) * Math.min(1, dt * 1.5);
         mashAgitator.rotation.y += dt * mashRpm * Math.PI / 30;
         doorOpen += ((lees && lp !== 'move' ? 1 : 0) - doorOpen) * Math.min(1, dt * 3);
