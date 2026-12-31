@@ -1779,7 +1779,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
     let ganttAutoFit = true;  // true: 작업구간 자동맞춤, false: 전체(07:00~21:00)
     let ganttZoom = 1;        // 가로 줌 배율 (1, 1.5, 2.5, 4)
     let forkliftGroup, forkInnerMast, forkCarriage, forkBagGroup, forkBagBody, grainPourStream, standbyBagGroup;
-    let bagSpout, siloCover, stepLadder, leesRake, mashDoor, mashGrain, doorOpen = 0, plough, ploughChain, ploughY = 0.36, mashRpm = 0;
+    let mashGauge, bagSpout, siloCover, stepLadder, leesRake, mashDoor, mashGrain, doorOpen = 0, plough, ploughChain, ploughY = 0.36, mashRpm = 0;
     // 맥아박 배출 순서: 교반기 판으로 밀어냄 → 교반기 정지 → 남은 것만 작업자가 끌개로 (마지막 통에서)
     const leesPhase = (tk, m) => { const n = tk.leesTrips || 1, v = (m - tk.start) / Math.max(1, tk.end - tk.start) * n, ph = v % 1; return v < .14 ? 'move' : ph >= .4 ? 'haul' : (v >= n - 1 && ph > .27 ? 'hand' : 'machine'); };
     const flowBeads = [];
@@ -2134,9 +2134,9 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
     const ALC_HOME = [10.4, -0.4], ALC_WORK = [7.6, -0.35];
     const FERM_XZ = { FERM_1: [-3.81, 2.76], FERM_2: [-2.32, 2.76], FERM_3: [-0.8, 1.85], FERM_4: [-0.8, 0.35] };
     const FERM_DIR = id => /[12]$/.test(id) ? [0, -1] : [-1, 0];
-    const fermValve = id => { const [x, z] = FERM_XZ[id], [a, b] = FERM_DIR(id); return [x + a * 0.6, 0.4, z + b * 0.6]; };
+    const fermValve = id => { const [x, z] = FERM_XZ[id], [a, b] = FERM_DIR(id); return [x + a * 0.8, 0.4, z + b * 0.8]; };
     const pumpAt = id => { const [x, z] = FERM_XZ[id]; return /[12]$/.test(id) ? [x + 0.25, z - 1.65] : [x - 1.75, z - 0.2]; };
-    const STILL_IN = [0.98, 0.95, -2.2]; // 워시스틸 장입 연결구
+    const STILL_IN = [1.0, 0.95, -1.3]; // 발효액 고정 배관의 아래쪽 연결구 (높이와 자리는 추정)
     let hoseOn = {};
     let pumpCartGroup, alcPumpGroup;
     function buildPumpTrolley(g) {
@@ -2482,9 +2482,11 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         // 경첩은 작업자 반대쪽, 맥아박을 배출할 때만 열림
         mashDoor = new THREE.Group();
         mashDoor.position.set(bodyR + 0.1, legH + 0.52, 0.31);
-        const door = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.5, 0.6), MAT.sts); door.position.set(0, 0, -0.31); mashDoor.add(door);
+        const door = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.5, 0.6), TANK_SKIN); door.position.set(0, 0, -0.31); mashDoor.add(door);
         const seal = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.44, 0.54), new THREE.MeshStandardMaterial({ color: 0xe9e9e2, roughness: 0.7 })); seal.position.set(-0.03, 0, -0.31); mashDoor.add(seal);
-        const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.015, 12, 32), MAT.stsDark); wheel.rotation.y = Math.PI / 2; wheel.position.set(0.06, 0, -0.31); mashDoor.add(wheel);
+        const eye = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 32), new THREE.MeshStandardMaterial({ color: 0x1b2624, roughness: 0.1 })); eye.rotation.z = Math.PI / 2; eye.position.set(0.035, 0, -0.31); mashDoor.add(eye);
+        [-0.1, 0.1].forEach(y => { const q = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.025, 0.62), MAT.sts); q.position.set(0.04, y, -0.31); mashDoor.add(q); });
+        const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.056, 0.012, 12, 32), MAT.sts); wheel.rotation.y = Math.PI / 2; wheel.position.set(0.06, 0, -0.31); mashDoor.add(wheel);
         [-0.16, 0.16].forEach(y => { const q = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.09, 16), MAT.stsDark); q.position.set(0, y, 0.01); mashDoor.add(q); });
         hatchGroup.add(mashDoor);
         // 슈트로 미끄러져 내려오는 맥아박
@@ -2500,14 +2502,34 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         g.add(hatchGroup);
 
         // 5) 측면 원형 온도계 게이지
-        const gaugeRim = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.05, 48), MAT.stsDark);
-        gaugeRim.rotation.x = Math.PI / 2;
-        gaugeRim.position.set(0.32, legH + 0.58, bodyR - 0.01);
-        g.add(gaugeRim);
-        const gaugeFace = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.055, 48), new THREE.MeshBasicMaterial({ color: 0xf8fafc }));
-        gaugeFace.rotation.x = Math.PI / 2;
-        gaugeFace.position.set(0.32, legH + 0.58, bodyR + 0.005);
-        g.add(gaugeFace);
+        const dial = new THREE.Group();
+        const gaugeRim = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.05, 48), MAT.sts); gaugeRim.rotation.x = Math.PI / 2; dial.add(gaugeRim);
+        const gaugeFace = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.055, 48), new THREE.MeshBasicMaterial({ color: 0xf8fafc })); gaugeFace.rotation.x = Math.PI / 2; dial.add(gaugeFace);
+        const needle = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.04, 0.004), new THREE.MeshBasicMaterial({ color: 0xc8372b })); needle.position.set(0.008, 0.012, 0.03); needle.rotation.z = -0.6; dial.add(needle);
+        { const a = 0.75; dial.position.set(Math.cos(a) * (bodyR + 0.05), legH + 0.55, -Math.sin(a) * (bodyR + 0.05)); dial.rotation.y = Math.PI / 2 + a; } g.add(dial);
+
+        // 사이트글라스 (제작도: 지름 89 mm, 유리 650 mm, 아래는 워트 배출관, 위는 통기관 32 mm)
+        {
+          const gz = 1.145, y0 = 1.17, y1 = 1.82, add = (geo, mat, x, y, z, rx = 0, rz = 0) => { const q = new THREE.Mesh(geo, mat); q.position.set(x, y, z); q.rotation.set(rx, 0, rz); g.add(q); return q; };
+          const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xeaf6f6, roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.28, depthWrite: false });
+          const tube = add(new THREE.CylinderGeometry(0.0445, 0.0445, y1 - y0, 40, 1, true), glassMat, 0, (y0 + y1) / 2, gz); tube.renderOrder = 3;
+          const lq = new THREE.CylinderGeometry(0.038, 0.038, 1, 32); lq.translate(0, 0.5, 0);
+          mashGauge = add(lq, new THREE.MeshStandardMaterial({ color: 0xd98a1e, roughness: 0.3 }), 0, y0, gz); mashGauge.userData = { y0, y1 };
+          [y0, y1].forEach(y => add(new THREE.CylinderGeometry(0.062, 0.062, 0.03, 40), MAT.sts, 0, y, gz));
+          [0, 1, 2, 3].forEach(k => { const a = Math.PI / 4 + k * Math.PI / 2; add(new THREE.CylinderGeometry(0.004, 0.004, y1 - y0, 8), MAT.sts, Math.cos(a) * 0.054, (y0 + y1) / 2, gz + Math.sin(a) * 0.054); });
+          add(new THREE.CylinderGeometry(0.045, 0.026, 0.1, 32), MAT.sts, 0, y0 - 0.065, gz); add(new THREE.CylinderGeometry(0.018, 0.045, 0.08, 32), MAT.sts, 0, y1 + 0.055, gz);
+          const pipe = (pts, r) => g.add(new THREE.Mesh(new THREE.TubeGeometry(pipePath(pts, 0.07), 90, r, 16, false), MAT.sts));
+          pipe([[0, y1 + 0.08, gz], [0, 2.36, gz], [0, 2.36, 0.72], [0, 2.22, 0.72]], 0.016);
+          pipe([[0, y0 - 0.1, gz], [0, 0.78, gz], [0, 0.78, 0.45], [0, 1.02, 0.45]], 0.0255);
+          pipe([[0, 0.78, gz - 0.02], [0, 0.78, gz + 0.1], [0, 0.62, gz + 0.1]], 0.0255);
+          add(new THREE.SphereGeometry(0.045, 20, 16), MAT.stsDark, 0, 0.78, 0.86); add(new THREE.BoxGeometry(0.02, 0.02, 0.15), MAT.blue, 0, 0.84, 0.92);
+          // 눈금판: 화면 속 액위와 같은 기준으로 100 L마다 표시
+          const cv = document.createElement('canvas'); cv.width = 160; cv.height = 1024; const cx = cv.getContext('2d');
+          cx.fillStyle = '#fff'; cx.fillRect(0, 0, 160, 1024); cx.fillStyle = '#14211f'; cx.font = '600 44px sans-serif'; cx.textBaseline = 'middle';
+          for (let L = 100; L <= 2000; L += 50) { const y = legH + 0.05 + L / 2000 * (bodyH - 0.14), py = 1024 - (y - y0) / (y1 - y0) * 1024; if (py < 16 || py > 1008) continue; const big = L % 200 === 0; cx.fillRect(0, py - 2, big ? 46 : L % 100 ? 18 : 30, big ? 6 : 4); if (big) cx.fillText(L, 54, py); }
+          const tx = new THREE.CanvasTexture(cv); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8;
+          const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.1, y1 - y0), new THREE.MeshBasicMaterial({ map: tx, side: THREE.DoubleSide })); plate.rotation.y = Math.PI / 2; plate.position.set(0.02, (y0 + y1) / 2, gz - 0.115); g.add(plate);
+        }
 
         // 6) 상부 2단 원뿔형 그리스트 호퍼 & 수화기(Hydrator)
         const hydrator = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.09, 0.34, 48), MAT.sts);
@@ -2666,10 +2688,14 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         // 하단 배출 밸브 (통로 쪽)
         const [vx, vz] = FERM_DIR(f.id), out = (geo, mat, d, y, rx = 0, rz = 0) => { const q = new THREE.Mesh(geo, mat); q.position.set(vx * d, y, vz * d); q.rotation.set(rx, 0, rz); g.add(q); return q; };
         out(new THREE.CylinderGeometry(0.03, 0.03, 0.12, 20), MAT.sts, 0, 0.44);
-        out(new THREE.CylinderGeometry(0.026, 0.026, 0.56, 20), MAT.sts, 0.28, 0.4, vz ? Math.PI / 2 : 0, vx ? Math.PI / 2 : 0);
-        out(new THREE.SphereGeometry(0.055, 20, 16), MAT.stsDark, 0.44, 0.4);
-        out(new THREE.BoxGeometry(vx ? 0.2 : 0.03, 0.02, vx ? 0.03 : 0.2), MAT.blue, 0.5, 0.485);
-        out(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 24), MAT.sts, 0.57, 0.4, vz ? Math.PI / 2 : 0, vx ? Math.PI / 2 : 0);
+        out(new THREE.CylinderGeometry(0.026, 0.026, 0.72, 20), MAT.sts, 0.36, 0.4, vz ? Math.PI / 2 : 0, vx ? Math.PI / 2 : 0);
+        out(new THREE.SphereGeometry(0.055, 20, 16), MAT.stsDark, 0.68, 0.4);
+        out(new THREE.BoxGeometry(vx ? 0.2 : 0.03, 0.02, vx ? 0.03 : 0.2), MAT.blue, 0.72, 0.485);
+        out(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 24), MAT.sts, 0.77, 0.4, vz ? Math.PI / 2 : 0, vx ? Math.PI / 2 : 0);
+        // CIP 배관: 상부 세척볼에서 바닥 가까운 1.5인치 밸브까지 내려옴
+        const [cx, cz] = vz ? [0.66, -0.38] : [-0.38, -0.66];
+        g.add(new THREE.Mesh(new THREE.TubeGeometry(pipePath([[0, 2.45, 0], [0, 2.62, 0], [cx * 1.06, 2.62, cz * 1.06], [cx * 1.06, 0.62, cz * 1.06]], 0.08), 120, 0.02, 14, false), MAT.sts));
+        const cvb = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.07, 20), MAT.stsDark); cvb.position.set(cx * 1.06, 0.6, cz * 1.06); g.add(cvb);
         g.position.set(f.x, 0, f.z);
         registerEquip(f.id, g, f.lbl, {
           liquidMesh: liq, ringMesh: ring,
@@ -2731,7 +2757,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         g.add(pot);
 
         // 내부 액체: 자켓 바닥부터 채워짐
-        const liq = createLiquidCylinder(potR * 0.9, 0.7, baseY + 0.05, MAT.stillAmber.clone());
+        const liq = createLiquidCylinder(potR * 0.9, 0.7, baseY + 0.05, Object.assign(MAT.stillAmber.clone(), { opacity: 0.62 }));
         liq.geometry = new THREE.CylinderGeometry(potR * 0.9, potR * 0.79, 0.7, 48); liq.geometry.translate(0, 0.35, 0);
         g.add(liq);
 
@@ -2747,23 +2773,39 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
             for (let q = 0; q <= 32; q++) { const n = i * 33 + q; v.fromBufferAttribute(P, n).sub(c).multiplyScalar(r).add(c); P.setXYZ(n, v.x, v.y, v.z); } } }
         const armMesh = new THREE.Mesh(armGeo, MAT.copper); g.add(armMesh);
 
-        // 4) 구리 수직 1단 콘덴서(안에 웜코일) + 상부 플랜지 + 소형 스테인리스 2단 냉각기
-        const cond = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 1.65, 48), MAT.copper);
-        cond.position.set(dx, baseY + 1.12, dz);
-        g.add(cond);
-        const condCap = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.14, 48), MAT.sts);
-        condCap.position.set(dx, baseY + 1.98, dz);
-        g.add(condCap);
+        // 4) 1차 콘덴서(세로 기둥, 안에 구리관 다발) → 봉수통 → 2차 콘덴서(가로형). 위치와 지름은 배치도 기준
+        const tubeCopper = new THREE.MeshStandardMaterial({ color: 0xc46f42, metalness: 0.6, roughness: 0.3 });
+        const pc = (geo, mat, px, py, pz, rx = 0, rz = 0) => { const q = new THREE.Mesh(geo, mat); q.position.set(px, py, pz); q.rotation.set(rx, 0, rz); q.castShadow = true; g.add(q); return q; };
+        const cTop = peakY - 0.12, cBot = 2.02;
+        const cond = pc(new THREE.CylinderGeometry(0.225, 0.225, cTop - cBot, 48), MAT.copper, dx, (cTop + cBot) / 2, dz);
+        const condHead = pc(new THREE.CylinderGeometry(0.266, 0.266, 0.36, 48), MAT.copper, dx, cTop - 0.2, dz);
+        pc(new THREE.CylinderGeometry(0.28, 0.28, 0.04, 48), MAT.sts, dx, cTop, dz); pc(new THREE.CylinderGeometry(0.28, 0.28, 0.04, 48), MAT.sts, dx, cBot, dz);
+        pc(new THREE.CylinderGeometry(0.06, 0.2, 0.09, 32), MAT.sts, dx, cBot - 0.06, dz);
+        [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => pc(new THREE.BoxGeometry(0.04, cBot - 1.35, 0.04), MAT.stsDark, dx + a * 0.21, (cBot + 1.35) / 2, dz + b * 0.21));
+        for (let k = 0; k < 8; k++) { const an = k * Math.PI / 4, rr = k === 0 ? 0 : 0.14; pc(new THREE.CylinderGeometry(0.02, 0.02, cTop - cBot - 0.1, 12), tubeCopper, dx + Math.cos(an) * rr, (cTop + cBot) / 2, dz + Math.sin(an) * rr); }
         const sx = subX - x, side = Math.sign(sx - dx);
-        const coilPts = []; for (let i = 0; i <= 72; i++) { const an = i / 72 * Math.PI * 9 + (side > 0 ? Math.PI : 0); coilPts.push(new THREE.Vector3(dx + Math.cos(an) * 0.2, baseY + 1.86 - i / 72 * 0.55, dz + Math.sin(an) * 0.2)); }
-        const coil = new THREE.CatmullRomCurve3(coilPts);
-        g.add(new THREE.Mesh(new THREE.TubeGeometry(coil, 240, 0.02, 10, false), MAT.copper));
-        const subCond = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.48, 40), MAT.sts);
-        subCond.position.set(sx, baseY + 1.35, dz);
-        g.add(subCond);
-        const e = coilPts[72], outY = baseY + 1.3;
-        const product = pipePath([[e.x, e.y, e.z], [e.x, outY - 0.02, dz], [sx, outY - 0.04, dz], [sx, 2.36, dz], [sx, 2.36, -2.55 - z]], 0.05);
-        g.add(new THREE.Mesh(new THREE.TubeGeometry(product, 80, 0.018, 10, false), MAT.sts));
+        // 봉수통과 대기 배출관
+        const potY = cTop - 0.2;
+        const sealPot = pc(new THREE.CylinderGeometry(0.153, 0.153, 0.26, 40), MAT.copper, sx, potY, dz);
+        pc(new THREE.CylinderGeometry(0.05, 0.153, 0.1, 40), MAT.copper, sx, potY + 0.18, dz);
+        pc(new THREE.CylinderGeometry(0.04, 0.04, Math.abs(sx - dx) - 0.3, 24), MAT.copper, (sx + dx) / 2 + side * 0.06, potY, dz, 0, Math.PI / 2);
+        g.add(new THREE.Mesh(new THREE.TubeGeometry(pipePath([[sx, potY + 0.2, dz], [sx, 3.56, dz], [sx, 3.56, dz - 0.17], [sx, 3.42, dz - 0.17]], 0.07), 50, 0.032, 14, false), MAT.sts));
+        // 2차 콘덴서: 두 기둥 사이 앞쪽에 눕혀 설치. 배치도에는 한 자리로 겹쳐 보여 위아래로 둠
+        const hxY = hasBoilBall ? 1.76 : 2.0, hxX = 5.28 - x, hxZ = -2.42 - z, L2 = 1.04;
+        const hx = pc(new THREE.CylinderGeometry(0.076, 0.076, L2, 40), MAT.copper, hxX, hxY, hxZ, 0, Math.PI / 2);
+        [-1, 1].forEach(k => { pc(new THREE.CylinderGeometry(0.106, 0.106, 0.035, 40), MAT.sts, hxX + k * L2 / 2, hxY, hxZ, 0, Math.PI / 2); pc(new THREE.BoxGeometry(0.03, 0.05, 0.16), MAT.stsDark, hxX + k * 0.38, hxY - 0.1, hxZ); });
+        [[-0.036, 0], [0.036, 0], [0, 0.036], [0, -0.036]].forEach(([a, b]) => pc(new THREE.CylinderGeometry(0.009, 0.009, L2, 8), tubeCopper, hxX, hxY + a, hxZ + b, 0, Math.PI / 2));
+        // 냉수(칠러) 공급·회수
+        [-0.42, 0.42].forEach((o, k) => g.add(new THREE.Mesh(new THREE.TubeGeometry(pipePath([[hxX + o + side * 0.05, hxY + 0.07, hxZ], [hxX + o + side * 0.05, 3.5 - k * 0.07, hxZ], [hxX + o + side * 0.05, 3.5 - k * 0.07, dz - 0.45]], 0.06), 60, 0.017, 12, false), MAT.sts)));
+        // 응축액: 기둥 아래 → 사이트글라스 → 2차 콘덴서 → 스피릿 세이프
+        const outY = Math.max(hxY, cBot + 0.06) + 0.02, e0 = hxX - side * (L2 / 2 + 0.07), e1 = hxX + side * (L2 / 2 + 0.07);
+        const product = pipePath([[dx, cBot + 0.08, dz], [dx, cBot + 0.08, -2.59 - z], [e0, cBot + 0.08, -2.59 - z], [e0, hxY, -2.59 - z], [e0, hxY, hxZ], [e1, hxY, hxZ], [e1, hxY, -2.2 - z], [e1, 1.72, -2.2 - z], [5.41 + side * 0.3 - x, 1.72, -2.2 - z], [5.41 + side * 0.3 - x, 1.72, -1.92 - z]], 0.05);
+        const productPipe = new THREE.Mesh(new THREE.TubeGeometry(product, 220, 0.019, 12, false), MAT.sts); g.add(productPipe);
+        pc(new THREE.CylinderGeometry(0.034, 0.034, 0.12, 24), MAT.glass, (dx + e0) / 2, cBot + 0.08, -2.59 - z, 0, Math.PI / 2);
+        const coil = new THREE.LineCurve3(new THREE.Vector3(dx, cTop - 0.15, dz), new THREE.Vector3(dx, cBot + 0.08, dz));
+        // 내장 스팀 가열기 (공정도: 바닥의 구리 가열 장치)
+        for (let k = 0; k < 14; k++) { const an = k / 14 * Math.PI * 2; pc(new THREE.CylinderGeometry(0.022, 0.022, 0.3, 12), tubeCopper, Math.cos(an) * potR * 0.36, baseY + 0.24, Math.sin(an) * potR * 0.36); }
+        [0.09, 0.39].forEach(y => { pc(new THREE.TorusGeometry(potR * 0.36, 0.024, 10, 48), tubeCopper, 0, baseY + y, 0, Math.PI / 2); });
 
         // 내부 흐름: 끓는 기포 → 증기 → 코일에서 응축 → 스피릿 세이프
         const fx = { liq, top: baseY + 0.05, r: potR * 0.72, bub: [], vap: [], prod: [], arm, coil, product, riseTo: peakY - 0.36, amt: 0 };
@@ -2781,22 +2823,22 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         g.position.set(x, 0, z);
         registerEquip(id, g, lbl, {
           liquidMesh: liq,
-          shellMeshes: [...[pot, armMesh, cond].map(q => ({ mesh: q, solidMat: q === cond ? COPPER_SKIN : MAT.copper, xrayMat: MAT.copperXray })), { mesh: jacket, solidMat: jacket.material, xrayMat: MAT.jacketXray.clone() }, { mesh: subCond, solidMat: MAT.sts, xrayMat: MAT.stsXray }]
+          shellMeshes: [...[pot, armMesh, cond, condHead, sealPot, hx].map(q => ({ mesh: q, solidMat: q === pot || q === armMesh ? MAT.copper : COPPER_SKIN, xrayMat: MAT.copperXray })), { mesh: jacket, solidMat: jacket.material, xrayMat: MAT.jacketXray.clone() }, { mesh: productPipe, solidMat: MAT.sts, xrayMat: MAT.stsXray }]
         });
       }
-      makeStill('STILL_WASH', '2000L 워시스틸', 2.205, -2.37, 0.98, 3.55, 4.43, -2.91, 5.0, false);
-      makeStill('STILL_SPIRIT', '1300L 스피릿스틸', 8.5, -2.61, 0.75, 3.45, 6.325, -2.95, 5.82, true);
+      makeStill('STILL_WASH', '2000L 워시스틸', 2.205, -2.37, 0.98, 3.55, 4.43, -2.91, 4.99, false);
+      makeStill('STILL_SPIRIT', '1300L 스피릿스틸', 8.5, -2.61, 0.75, 3.45, 6.325, -2.95, 5.80, true);
 
       // SAFE_1 (데크 정중앙 브라스·유리 스피릿 세이프)
       {
         const g = new THREE.Group();
-        const st = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.1, 0.85, 12), MAT.brass);
-        st.position.y = 1.78; g.add(st);
+        const st = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.1, 0.12, 24), MAT.brass);
+        st.position.y = 1.41; g.add(st);
         const bx = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.52, 0.42), MAT.brass);
-        bx.position.y = 2.42; g.add(bx);
+        bx.position.y = 1.72; g.add(bx);
         const gl = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.44, 0.44), MAT.glass);
-        gl.position.y = 2.42; g.add(gl);
-        g.position.set(5.41, 0, -2.4);
+        gl.position.y = 1.72; g.add(gl);
+        g.position.set(5.41, 0, -1.72);
         registerEquip('SAFE_1', g, '스피릿 세이프');
       }
 
@@ -2897,18 +2939,18 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
 Object.keys(FERM_XZ).forEach(id => {
         const v = fermValve(id), [a, b] = FERM_DIR(id), [px, pz] = pumpAt(id);
         addFlowPipe([v, [v[0] + a * .22, .3, v[2] + b * .22], [(v[0] + px + .3) / 2 + a * .15, .06, (v[2] + pz) / 2 + b * .1], [px + .42, .14, pz], [px + .24, .32, pz]], 0x9a6bb8, 0.032, 'suc_' + id, 4);
-        addFlowPipe([[px + .17, .6, pz], [px + .2, .78, pz - .12], [px + .15, .3, pz - .5], [-2.1, .05, Math.min(pz - .9, -1)], [-1.5, .05, -2.6], [-.6, .05, -2.86], [.45, .05, -2.8], [.75, .4, -2.4], STILL_IN], 0x9a6bb8, 0.032, 'dis_' + id, 9);
+        addFlowPipe([[px + .17, .6, pz], [px + .2, .78, pz - .12], [px + .15, .3, pz - .5], [-2.1, .05, Math.min(pz - .9, -1)], [-1.5, .05, -2.6], [-.6, .05, -2.86], [.4, .05, -2.75], [.75, .06, -2.0], [.88, .45, -1.4], STILL_IN], 0x9a6bb8, 0.032, 'dis_' + id, 9);
       });
       // 워시스틸 장입 고정 배관
-      addFlowPipe([STILL_IN, [1.1, .95, -2.2], [1.1, 2.28, -2.2], [1.62, 2.28, -2.3]], 0x9a6bb8, 0.03, 'wash_xfer', 4, 'pipe');
+      addFlowPipe([STILL_IN, [1.12, .95, -1.3], [1.12, 2.62, -1.3], [1.87, 2.62, -1.3], [1.87, 2.62, -1.7], [1.87, 2.12, -1.7]], 0x9a6bb8, 0.03, 'wash_xfer', 4, 'pipe');
       // 로우와인·초후류 → 스피릿스틸 (LW&F 펌프 고정 배관)
       addFlowPipe([[4.11, 0.3, -1.89], [4.11, 0.1, -1.89], [4.11, 0.1, -3.42], [7.45, 0.1, -3.42], [7.45, 1.95, -3.42], [7.45, 1.95, -2.7], [7.9, 1.95, -2.7]], 0xe0a030, 0.022, 'low_to_spirit', 8, 'pipe');
       addFlowPipe([[5.63, 0.3, -1.89], [5.63, 0.18, -1.89], [5.63, 0.18, -3.34], [7.56, 0.18, -3.34], [7.56, 1.83, -3.34], [7.56, 1.83, -2.6], [7.9, 1.83, -2.6]], 0xd9b52a, 0.022, 'ht_to_spirit', 7, 'pipe');
       // 본류 → 3번 제성조 호스
       addFlowPipe([[6.97, 0.3, -1.89], [7.6, 0.35, -0.35], [6.6, 0.1, 0.6], [5.97, 1.4, 1.65]], 0x4aa3c7, 0.03, 'hearts_to_tank3', 6);
       // 스피릿 세이프 → 수취탱크
-      addFlowPipe([[5.15, 2.25, -2.4], [4.11, 2.25, -2.4], [4.11, 2.25, -1.9], [4.11, 1.05, -1.9]], 0xe0a030, 0.02, 'wash', 4, 'pipe');
-      addFlowPipe([[5.67, 2.25, -2.4], [6.97, 2.25, -2.4], [6.97, 2.25, -1.9], [6.97, 1.05, -1.9]], 0xf0dc8a, 0.02, 'spirit', 4, 'pipe');
+      addFlowPipe([[5.0, 1.56, -1.72], [4.11, 1.56, -1.72], [4.11, 1.05, -1.72]], 0xe0a030, 0.02, 'wash', 4, 'pipe');
+      addFlowPipe([[5.82, 1.56, -1.72], [6.97, 1.56, -1.72], [6.97, 1.05, -1.72]], 0xf0dc8a, 0.02, 'spirit', 4, 'pipe');
       // 쿨링타워 → 1단 콘덴서
       addFlowPipe([[-13.9, 0.4, 1.5], [-13.2, 0.4, 1.5], [-13.2, 3.52, 1.5], [-13.2, 3.52, -3.6], [4.43, 3.52, -3.6], [4.43, 3.52, -2.91], [4.43, 3.36, -2.91]], 0x4aa3c7, 0.038, 'CT100', 12, 'pipe');
       addFlowPipe([[4.43, 3.52, -3.6], [6.32, 3.52, -3.6], [6.32, 3.52, -2.95], [6.32, 3.36, -2.95]], 0x4aa3c7, 0.038, 'CT100', 3, 'pipe');
@@ -2945,7 +2987,7 @@ Object.keys(FERM_XZ).forEach(id => {
       });
       ['STILL_WASH', 'STILL_SPIRIT'].forEach(id => {
         const j = stillJackets[id]; if (!j) return;
-        const hot = active.some(t => t.equipId === id && t.type === 'distill') ? .3 : 0;
+        const hot = active.some(t => t.equipId === id && t.type === 'distill') ? (state.xrayMode ? .3 : .04) : 0;
         j.material.emissiveIntensity += (hot - j.material.emissiveIntensity) * Math.min(1, dt * 2);
       });
       // 증류기 내부: 예열 뒤부터 끓고, 증기가 코일에서 액체로 바뀌어 나감
@@ -2971,7 +3013,7 @@ Object.keys(FERM_XZ).forEach(id => {
           const u = q.userData; q.visible = f.amt > .5 && state.xrayMode;
           if (!q.visible) return;
           u.t = (u.t + dt * .14) % 1;
-          if (u.t < .55) f.coil.getPointAt(u.t / .55, q.position); else q.position.copy(f.product.getPointAt((u.t - .55) / .45));
+          if (u.t < .35) { f.coil.getPointAt(u.t / .35, q.position); q.position.x += Math.cos(u.an) * .14; q.position.z += Math.sin(u.an) * .14; } else q.position.copy(f.product.getPointAt((u.t - .35) / .65));
         });
       });
       [workerAvatar, managerAvatar].forEach(a => {
@@ -3902,7 +3944,7 @@ if (id === 'SILO_2T') {
         hoseOn['suc_' + srcF] = a >= .48 && b < .52;
         hoseOn['dis_' + srcF] = a >= .84 && b < .16;
         const v = fermValve(srcF), [dx, dz] = FERM_DIR(srcF), [px, pz] = pumpAt(srcF);
-        const atValve = [v[0] + dx * .5 - Math.abs(dz) * .28, v[2] + dz * .5 + Math.abs(dx) * .3, v[0], v[2]], atPump = [px + .75, pz - .35, px + .2, pz], atStill = [.62, -1.72, STILL_IN[0], STILL_IN[2]];
+        const atValve = [v[0] + dx * .5 - Math.abs(dz) * .28, v[2] + dz * .5 + Math.abs(dx) * .3, v[0], v[2]], atPump = [px + .75, pz - .35, px + .2, pz], atStill = [.56, -.92, STILL_IN[0], STILL_IN[2]];
         const step = a >= .3 && a < 1 ? (a < .5 ? atValve : a < .66 ? atPump : atStill) : b >= 0 && b < .7 ? (b < .24 ? atStill : b < .42 ? atPump : atValve) : null;
         const tk = a >= 0 && a < 1 ? on : off, who = tk && (tk.role === 'manager' ? managerAvatar : workerAvatar);
         if (step && who && (a < 1 || b >= 0)) {
@@ -4003,6 +4045,11 @@ if (id === 'SILO_2T') {
         const fillRatio = tl.pct / 100;
         o.liquidMesh.visible = fillRatio > 0.001; // 0%면 아예 숨김
         o.liquidMesh.scale.y = Math.max(0.001, fillRatio);
+        if (tid === 'MASH_1' && mashGauge) {
+          const { y0, y1 } = mashGauge.userData, draw = active.some(tk => /^lauter/.test(tk.stage || '')) ? 0.08 : 0;
+          const top = 1.10 + fillRatio * 1.01 - draw, h = Math.min(y1, top) - y0;
+          mashGauge.visible = h > 0.004; mashGauge.scale.y = Math.max(0.001, h);
+        }
         if (tid === 'HWT_4T' && pt) {
           const hotRatio = Math.max(0, Math.min(1, (pt.hwtTemp - 40) / 50));
           o.liquidMesh.material.color.setRGB(0.96, 0.55 - hotRatio * 0.32, 0.12);
