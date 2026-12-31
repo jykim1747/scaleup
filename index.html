@@ -190,7 +190,7 @@
         <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-amber-500 to-orange-700 flex items-center justify-center text-sm shrink-0">🥃</div>
         <div class="truncate">
           <h1 class="text-xs sm:text-sm font-bold text-white truncate">2,000L 위스키 증류소 3D 공정 &amp; 유틸리티 검증 시뮬레이터</h1>
-          <p class="text-[10px] text-slate-400 hidden sm:block">v2.2 · 탱크 투시 수위 · 실시간 현황(Telemetry) · 교체 100RT/집진기 외부 · 28일 누적 · 유틸 역산</p>
+          <p class="text-[10px] text-slate-400 hidden sm:block">v2.2 · 탱크 내부 수위 · 실시간 현황(Telemetry) · 교체 100RT/집진기 외부 · 28일 누적 · 유틸 역산</p>
         </div>
       </div>
 
@@ -249,7 +249,7 @@
 
         <div class="flex items-center gap-2.5 shrink-0 pl-2 border-l border-slate-300 text-[11px]">
           <label class="flex items-center gap-1 text-cyan-700 cursor-pointer font-semibold whitespace-nowrap">
-            <input id="chk-xray" type="checkbox" checked class="accent-cyan-600" /> 💧 탱크 투시
+            <input id="chk-xray" type="checkbox" checked class="accent-cyan-600" /> 💧 탱크 내부
           </label>
           <label class="flex items-center gap-1 text-amber-700 cursor-pointer font-medium whitespace-nowrap">
             <input id="chk-ceiling" type="checkbox" checked class="accent-amber-500" /> 천장고 3,647mm
@@ -270,7 +270,7 @@
         </div>
         <div class="flex items-center gap-1.5 shrink-0">
           <button id="btn-jump-peak" class="px-2.5 py-0.5 rounded bg-rose-600 hover:bg-rose-500 text-white text-[10.5px] font-semibold shadow-sm whitespace-nowrap">
-            ⚡ 최악 피크일 이동
+            ⚡ 최대 부하일로 이동
           </button>
           <button id="btn-jump-overtime" class="px-2.5 py-0.5 rounded bg-amber-600 hover:bg-amber-500 text-white text-[10.5px] font-semibold shadow-sm whitespace-nowrap">
             ⏱ 최대 연장일 이동
@@ -295,7 +295,7 @@
             <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-sky-500 inline-block"></i>작업자(Worker)</span>
             <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></i>관리자(Manager)</span>
             <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></i>발효중</span>
-            <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-cyan-400 inline-block"></i>주말홀딩</span>
+            <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-cyan-400 inline-block"></i>주말 연장발효</span>
             <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></i>병목/경고</span>
           </div>
           <!-- Bottom-Right 3D Zoom & Fullscreen Controls -->
@@ -636,20 +636,20 @@
       { ID:'DUST_1', Zone:'좌측외부', Name:'Dual-arm Dust Collector', Status:'신규(외부)', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:20, Rate_Unit:'㎡(여과)', Power_kW:1.5, Dim_mm:'650×950×1500', Material:'Polyester', Notes:'모델 DB3000-2, 당화조 왼편 외부 배치 + 벽체 관통 흡입 덕트' },
       { ID:'CT_NEW_150', Zone:'좌측외부', Name:'신규 교체 쿨링타워 (CU-100RT)', Status:'신규교체', Work_Vol_L:6000, Total_Vol_L:6000, Capacity_Rate:100, Rate_Unit:'RT', Power_kW:0, Dim_mm:'스키드 4.5×2.2m', Material:'FRP/STS', Notes:'당화조 왼편 외부 배치, 6T 수조 + DP125-114 펌프 → 증류실 1단 콘덴서 배관' },
       { ID:'MASH_1', Zone:'당화/발효실', Name:'Mash Lauter Tun', Status:'신규', Work_Vol_L:2000, Total_Vol_L:2800, Capacity_Rate:400, Rate_Unit:'kg/batch', Power_kW:2.2, Dim_mm:'Ø1860×H3050', Material:'SUS304 (3/2mm)', Notes:'스팀 자켓(보온 80mm), 1차·2차·3차 당화(설정온도 기준), 역회전 측면 맥아박 배출' },
-      { ID:'SURGE_1', Zone:'당화/발효실', Name:'Weak Wort / Surge Tank', Status:'신규', Work_Vol_L:2000, Total_Vol_L:2800, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'Ø1500×H2530', Material:'SUS304 (3mm)', Notes:'단층(무보온·무자켓) — 3차 약맥즙 보온 필요 시 스펙 보완 검토' },
+      { ID:'SURGE_1', Zone:'당화/발효실', Name:'Weak Wort / Surge Tank', Status:'신규', Work_Vol_L:2000, Total_Vol_L:2800, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'Ø1500×H2530', Material:'SUS304 (3mm)', Notes:'단층(무보온·무자켓) — 3차 워트 보온 필요 시 스펙 보완 검토' },
       { ID:'PUMP_WORT', Zone:'당화/발효실', Name:'Wort Delivery Pump', Status:'신규', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:3, Rate_Unit:'T/H', Power_kW:2.2, Dim_mm:'양정 30m', Material:'SUS304', Notes:'위생 원심펌프, 인버터 제어 (50L/min)' },
-      { ID:'PHE_1', Zone:'당화/발효실', Name:'Plate Heat Exchanger (2단)', Status:'신규', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:16, Rate_Unit:'㎡(8+8)', Power_kW:0, Dim_mm:'Ø51 포트', Material:'SUS316L/304', Notes:'1단: 온수조 열회수 / 2단: 지하수(1.5S) 맥즙 냉각' },
+      { ID:'PHE_1', Zone:'당화/발효실', Name:'Plate Heat Exchanger (2단)', Status:'신규', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:16, Rate_Unit:'㎡(8+8)', Power_kW:0, Dim_mm:'Ø51 포트', Material:'SUS316L/304', Notes:'1단: 온수조 열회수 / 2단: 지하수(1.5S) 워트 냉각' },
       { ID:'HWT_4T', Zone:'당화/발효실', Name:'4000L Hot Water Tank', Status:'신규', Work_Vol_L:4000, Total_Vol_L:4400, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'Ø1860×H2890', Material:'SUS304 (3/2mm)', Notes:'스팀 가열+보온 80mm, 1·2·3차 당화수 공급 및 3차 후 온수 보온 유지' },
-      { ID:'PUMP_HWT', Zone:'당화/발효실', Name:'Hot Water Pump', Status:'신규', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:3, Rate_Unit:'T/H', Power_kW:2.2, Dim_mm:'양정 30m', Material:'SUS304', Notes:'온수 공급 펌프 (50L/min — 24분간 최대 1,200L, 선주수량 체크 필요)' },
+      { ID:'PUMP_HWT', Zone:'당화/발효실', Name:'Hot Water Pump', Status:'신규', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:3, Rate_Unit:'T/H', Power_kW:2.2, Dim_mm:'양정 30m', Material:'SUS304', Notes:'온수 공급 펌프 (50L/min — 24분간 최대 1,200L, 선 급수량 체크 필요)' },
       { ID:'CART_LEES', Zone:'당화/발효실', Name:'Wheat Lees Cart (맥아박 카트)', Status:'이동식', Work_Vol_L:500, Total_Vol_L:600, Capacity_Rate:1, Rate_Unit:'대', Power_kW:0, Dim_mm:'4바퀴 수동', Material:'SUS304 (3mm)', Notes:'당화 종료 후에만 가동! 400kg 투입 시 습윤 맥아박 ~500kg 수동 왕복 배출' },
       { ID:'FERM_1', Zone:'당화/발효실', Name:'Fermenter #1 (FST01)', Status:'신규', Work_Vol_L:2000, Total_Vol_L:2800, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'Ø1400×H2550', Material:'SUS304 (3/2mm)', Notes:'칠러 냉각 자켓+PU 50mm, 2.0S 배기배관, 상부 작업대 제외' },
       { ID:'FERM_2', Zone:'당화/발효실', Name:'Fermenter #2 (FST02)', Status:'신규', Work_Vol_L:2000, Total_Vol_L:2800, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'Ø1400×H2550', Material:'SUS304 (3/2mm)', Notes:'칠러 냉각 자켓+PU 50mm, 2.0S 배기배관' },
       { ID:'FERM_3', Zone:'당화/발효실', Name:'Fermenter #3 (FST03)', Status:'신규', Work_Vol_L:2000, Total_Vol_L:2800, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'Ø1400×H2550', Material:'SUS304 (3/2mm)', Notes:'칠러 냉각 자켓+PU 50mm, 2.0S 배기배관' },
       { ID:'FERM_4', Zone:'당화/발효실', Name:'Fermenter #4 (FST04)', Status:'신규', Work_Vol_L:2000, Total_Vol_L:2800, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'Ø1400×H2550', Material:'SUS304 (3/2mm)', Notes:'칠러 냉각 자켓+PU 50mm, 2.0S 배기배관' },
-      { ID:'PUMP_CART', Zone:'당화/발효실', Name:'Mobile Cart Pump', Status:'이동식', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:3, Rate_Unit:'T/H', Power_kW:2.2, Dim_mm:'코드 25m', Material:'SUS304', Notes:'식품용 호스(6m×2, 8m×2), 발효액→워시스틸 수동 체결' },
+      { ID:'PUMP_CART', Zone:'당화/발효실', Name:'Mobile Cart Pump', Status:'이동식', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:3, Rate_Unit:'T/H', Power_kW:2.2, Dim_mm:'코드 25m', Material:'SUS304', Notes:'식품용 호스(6m×2, 8m×2), 워시→워시스틸 수동 체결' },
       { ID:'CIP_200', Zone:'당화/발효실', Name:'200L Mobile CIP Cart', Status:'이동식', Work_Vol_L:200, Total_Vol_L:200, Capacity_Rate:3, Rate_Unit:'T/H', Power_kW:1.5, Dim_mm:'이동식 카트', Material:'SUS304', Notes:'단일 탱크 가열식 이동형 CIP' },
-      { ID:'STILL_WASH', Zone:'증류실', Name:'2000L Wash Still (1차 증류기)', Status:'신규', Work_Vol_L:2000, Total_Vol_L:3200, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'H~3450(스완넥)', Material:'T2 적동(5/3mm)', Notes:'스팀 ≤0.3MPa, 1단 웜코일(CT100)+2단 냉수(칠러), L-DENS 7400' },
-      { ID:'STILL_SPIRIT', Zone:'증류실', Name:'1300L Spirit Still (2차 증류기)', Status:'신규', Work_Vol_L:1300, Total_Vol_L:1850, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'H~3200', Material:'T2 적동(5/3mm)', Notes:'스팀 ≤0.3MPa, 1단 웜코일(CT100)+2단 냉수(칠러), L-DENS 7400' },
+      { ID:'STILL_WASH', Zone:'증류실', Name:'2000L Wash Still (워시스틸)', Status:'신규', Work_Vol_L:2000, Total_Vol_L:3200, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'H~3450(스완넥)', Material:'T2 적동(5/3mm)', Notes:'스팀 ≤0.3MPa, 1단 웜코일(CT100)+2단 냉수(칠러), L-DENS 7400' },
+      { ID:'STILL_SPIRIT', Zone:'증류실', Name:'1300L Spirit Still (스피릿스틸)', Status:'신규', Work_Vol_L:1300, Total_Vol_L:1850, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'H~3200', Material:'T2 적동(5/3mm)', Notes:'스팀 ≤0.3MPa, 1단 웜코일(CT100)+2단 냉수(칠러), L-DENS 7400' },
       { ID:'SAFE_1', Zone:'증류실', Name:'Spirit Safe', Status:'신규', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'오픈커버형', Material:'SUS304/아크릴', Notes:'관리자 초류/본류/후류 컷팅 조작 및 L-DENS 확인' },
       { ID:'REC_LOW', Zone:'증류실', Name:'Low Wines Receiver', Status:'신규', Work_Vol_L:1200, Total_Vol_L:1200, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'-', Material:'SUS304 (3mm)', Notes:'1차 조류액(Low Wines) 1배치 저장 후 (1:1 확정) 2차 증류 투입' },
       { ID:'REC_HT', Zone:'증류실', Name:'Heads & Tails Receiver', Status:'신규', Work_Vol_L:900, Total_Vol_L:900, Capacity_Rate:0, Rate_Unit:'-', Power_kW:0, Dim_mm:'-', Material:'SUS304 (3mm)', Notes:'초류/후류 저장 (최종견적 900L 확정)' },
@@ -674,7 +674,7 @@
       { Util_Key:'gw_temp_c', Category:'지하수/환경', Label:'지하수 공급 수온', Value:16, Unit:'℃' },
       { Util_Key:'gw_flow_lpm', Category:'지하수/환경', Label:'지하수 유량(1.5S)', Value:80, Unit:'L/min' },
       { Util_Key:'ambient_malt_temp_c', Category:'지하수/환경', Label:'투입 맥아 온도', Value:20, Unit:'℃' },
-      { Util_Key:'wort_cool_target_c', Category:'지하수/환경', Label:'맥즙 냉각 목표', Value:20, Unit:'℃' }
+      { Util_Key:'wort_cool_target_c', Category:'지하수/환경', Label:'워트 냉각 목표', Value:20, Unit:'℃' }
     ];
 
     const DEFAULT_PARAMS = [
@@ -698,7 +698,7 @@
       { Param_Key:'mash3_water_l', Category:'당화/온수열수지', Label:'3차 당화 가수량', Value:1600, Unit:'L' },
       { Param_Key:'mash3_temp_c', Category:'당화/온수열수지', Label:'3차 온수 목표', Value:85, Unit:'℃' },
       { Param_Key:'hwt_hold_temp_c', Category:'당화/온수열수지', Label:'3차후 온수조 보온', Value:75, Unit:'℃' },
-      { Param_Key:'wort_vol_per_batch', Category:'당화/온수열수지', Label:'배치당 맥즙량', Value:2000, Unit:'L' },
+      { Param_Key:'wort_vol_per_batch', Category:'당화/온수열수지', Label:'배치당 워트량', Value:2000, Unit:'L' },
       { Param_Key:'mash1_yield_pct', Category:'당화/온수열수지', Label:'1차 당화 수득률', Value:75, Unit:'%' },
       { Param_Key:'mash2_yield_pct', Category:'당화/온수열수지', Label:'2차 당화 수득률', Value:100, Unit:'%' },
       { Param_Key:'mash3_yield_pct', Category:'당화/온수열수지', Label:'3차 스파징 수득률', Value:100, Unit:'%' },
@@ -719,8 +719,8 @@
       { Param_Key:'mash_in_hold_min', Category:'공정물리', Label:'1차 당화 유지', Value:60, Unit:'분' },
       { Param_Key:'lauter_sparge_min', Category:'공정물리', Label:'1~3차 여과/스파징', Value:120, Unit:'분' },
       { Param_Key:'ferm_hours', Category:'공정물리', Label:'발효 소요시간', Value:72, Unit:'시간' },
-      { Param_Key:'wash_still_min', Category:'공정물리', Label:'1차 워시증류', Value:360, Unit:'분' },
-      { Param_Key:'spirit_still_min', Category:'공정물리', Label:'2차 스피릿증류', Value:480, Unit:'분' },
+      { Param_Key:'wash_still_min', Category:'공정물리', Label:'1차 증류', Value:360, Unit:'분' },
+      { Param_Key:'spirit_still_min', Category:'공정물리', Label:'2차 증류', Value:480, Unit:'분' },
      { Param_Key:'low_wines_per_spirit', Category:'공정물리', Label:'2차당 1차배치(1:1)', Value:1, Unit:'배치' },
       { Param_Key:'cut_heads_abv', Category:'공정물리', Label:'초류 컷 도수', Value:76.9, Unit:'%ABV' },
       { Param_Key:'cut_hearts_abv', Category:'공정물리', Label:'본류 컷 도수', Value:69.4, Unit:'%ABV' },
@@ -735,7 +735,7 @@
       { Param_Key:'man_still_finish_min', Category:'작업자수동', Label:'증류 폐액/정리', Value:25, Unit:'분' },
       { Param_Key:'mgr_mash_setup_min', Category:'관리자수동', Label:'PLC/63℃ 확인', Value:20, Unit:'분' },
       { Param_Key:'mgr_qc_sampling_min', Category:'관리자수동', Label:'QC 시료/기록', Value:20, Unit:'분' },
-      { Param_Key:'mgr_still_cut_min', Category:'관리자수동', Label:'세이프 컷팅감시', Value:40, Unit:'분' }
+      { Param_Key:'mgr_still_cut_min', Category:'관리자수동', Label:'컷 포인트 확인', Value:40, Unit:'분' }
     ];
 
     const CHECKLIST_TARGET = {
@@ -745,10 +745,10 @@
     };
 
     const DEFAULT_CHECKLIST = [
-      { Check_ID:'CHK-01', Category:'유틸리티/칠러', Issue_Title:'기존 30HP 칠러 여유 용량 검증', Current_Spec:'보유 칠러 30HP(~27RT), 견적서 칠러 제외', Check_Point:'기존 타라인 점유율 감안 시 하절기 발효조 4기 + 증류 2단 콘덴서(및 맥즙 백업) 동시 부하 감당 여부', Status:'미확인', Owner_Memo:'기존 30HP 연동 예정' },
+      { Check_ID:'CHK-01', Category:'유틸리티/칠러', Issue_Title:'기존 30HP 칠러 여유 용량 검증', Current_Spec:'보유 칠러 30HP(~27RT), 견적서 칠러 제외', Check_Point:'기존 타라인 점유율 감안 시 하절기 발효조 4기 + 증류 2단 콘덴서(및 워트 백업) 동시 부하 감당 여부', Status:'미확인', Owner_Memo:'기존 30HP 연동 예정' },
       { Check_ID:'CHK-02', Category:'유틸리티/냉각탑', Issue_Title:'교체 쿨링타워(CU-100RT) 용량 적정성 확인', Current_Spec:'기존 노후 설비 교체 → 신규 CU-100RT 좌측외부 배치', Check_Point:'위스키 전용(피크 ~60~95RT) 시 충분. 기존 타라인 겸용 시 하절기 고ΔT 기준 100RT 여유 확인', Status:'미확인', Owner_Memo:'노후 교체로 100RT 반영' },
       { Check_ID:'CHK-03', Category:'유틸리티/스팀', Issue_Title:'50A 스팀 주관 감압(PRV) 위치 확인', Current_Spec:'보유 보일러 1.5T×3 병렬, 인입 50A, 설비 ≤0.3MPa', Check_Point:'50A 주관 앞단 감압 시 피크(500kg/h+) 압력강하 발생. 5bar 인입 후 당화·증류 40A 직전 감압 시공 필수', Status:'미확인', Owner_Memo:'보일러 본체(4.5T/H) 충분' },
-      { Check_ID:'CHK-04', Category:'당화/보온', Issue_Title:'3차 당화 후 보온 탱크 및 온수 펌프 동기화', Current_Spec:'HWT 4000L(보온+자켓) vs Weak Wort 2000L(단층 무보온)', Check_Point:'① 3차 약맥즙 보온 필요 시 Weak Wort 보온·자켓 추가 여부 ② 1차 가수(1400L) 시 펌프 50L/min 선주수(200L+) 운용', Status:'미확인', Owner_Memo:'' },
+      { Check_ID:'CHK-04', Category:'당화/보온', Issue_Title:'3차 당화 후 보온 탱크 및 온수 펌프 동기화', Current_Spec:'HWT 4000L(보온+자켓) vs Weak Wort 2000L(단층 무보온)', Check_Point:'① 3차 워트 보온 필요 시 Weak Wort 보온·자켓 추가 여부 ② 1차 가수(1400L) 시 펌프 50L/min 선 급수(200L+) 운용', Status:'미확인', Owner_Memo:'' },
       { Check_ID:'CHK-05', Category:'원료/동선', Issue_Title:'2T 사일로 상부 원료 투입 수단', Current_Spec:'컨베이어 1·2만 포함 (사일로 상부 리프트 없음)', Check_Point:'외부에서 사일로 상부로 맥아 포대/톤백을 올릴 지게차·호이스트 동선 확보 여부', Status:'미확인', Owner_Memo:'' },
       { Check_ID:'CHK-06', Category:'안전/작업성', Issue_Title:'발효조 상부 작업대 삭제(removed)', Current_Spec:'발효조 높이 2,550mm, 4기 연결 데크 제외', Check_Point:'효모 투입·상부 맨홀·CIP 점검 시 사다리 작업 안전성 및 천장고(3,647mm) 여유 확인', Status:'미확인', Owner_Memo:'' },
       { Check_ID:'CHK-07', Category:'폐기물/병목', Issue_Title:'맥아박 카트 1대 용량 및 하중', Current_Spec:'수동 4바퀴 카트 1대 (습윤 맥아박 ~500kg)', Check_Point:'1회 적재 한계 초과로 배출 중 교반기 중단 및 2회 이상 왕복 필요 여부, 1인 이동 하중 점검', Status:'미확인', Owner_Memo:'' },
@@ -1176,7 +1176,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
           const hwtStartVol = useSplitHwt ? mash1WaterL : Math.min(4000, mash1WaterL + mash2WaterL + mash3WaterL);
           const preheatDur = calcHwtHeatMin(hwtStartVol, hwtInitTempDay, strikeTempC);
           const hwtLabel = useHwtWeakMash1
-            ? `온수조 3차약맥즙 예열 (${preheatDur}분·${strikeTempC}℃)`
+            ? `온수조 3차 워트 예열 (${preheatDur}분·${strikeTempC}℃)`
             : (useSplitHwt
                 ? `온수조 1차 새물 예열 (${mash1WaterL}L·${preheatDur}분·${strikeTempC}℃)`
                 : `온수조 새물 일괄예열 (${hwtStartVol}L·${preheatDur}분·${strikeTempC}℃)`);
@@ -1187,12 +1187,12 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
           t = (hwtStartMode === 'work') ? Math.max(tSetup, tPreheatEnd) : tSetup;
 
           // 2) 1차 선주수 + 분쇄 동시 투입 (온수조에서 PUMP_HWT로 공급)
-          const srcLabel = useHwtWeakMash1 ? '온수조 3차약맥즙' : '온수조 새물';
+          const srcLabel = useHwtWeakMash1 ? '(3차 워트)' : '(새물)';
           if (preFillMin > 0) {
-            t = schedEquip('PUMP_HWT', `1차 선주수 ${srcLabel} (${preFillWaterL}L)`, t, preFillMin, 'theory', { stage: 'mash1_pre', waterL: preFillWaterL });
+            t = schedEquip('PUMP_HWT', `1차 선 급수 ${srcLabel} (${preFillWaterL}L)`, t, preFillMin, 'theory', { stage: 'mash1_pre', waterL: preFillWaterL });
           }
           schedEquip('DUST_1', '집진기(외부) 가동', t, feedTotalMin, 'theory');
-          schedEquip('PUMP_HWT', `1차 ${srcLabel} 동시투입 (${Math.min(mash1WaterL, maxSyncWaterL)}L)`, t, millingMin, 'theory', { stage: 'mash1_sync', waterL: Math.min(mash1WaterL, maxSyncWaterL) });
+          schedEquip('PUMP_HWT', `${useHwtWeakMash1 ? '1차 (3차 워트) 매싱' : '1차 급수 매싱'} (${Math.min(mash1WaterL, maxSyncWaterL)}L)`, t, millingMin, 'theory', { stage: 'mash1_sync', waterL: Math.min(mash1WaterL, maxSyncWaterL) });
           t = schedEquip('MILL_1', `분쇄 (${maltKg}kg·${millingMin}분)`, t, millingMin, 'theory');
           if (convPurgeMin > 0) {
             t = schedEquip('CONV_2', `컨베이어 잔량배출 (${convPurgeMin}분)`, t, convPurgeMin, 'theory', { stage: 'conv_purge' });
@@ -1227,22 +1227,22 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
          const cool1Min = Math.round(out1WortL / pheLpm);
           const cool2Min = Math.max(5, pheCoolMin - cool1Min);
           // 1차 여과 시작 10분 뒤(서지 최소 수위 확보)부터 바로 냉각·이송 동시 진행
-          const tCool1End = schedEquip('PHE_1', `1차 맥즙 냉각·이송 (${out1WortL}L → ${mashTank.name})`, tL1End - lauter1Min + 10, cool1Min, 'theory', { stage: 'phe_cool', targetFerm: mashTank.id, wortVolL: out1WortL });
-          const tL2End = schedEquip('MASH_1', `2차 당화·여과 (${out2WortL}L → 서지)`, tL2Start, lauter2Min, 'physics', { stage: 'lauter2' });
-          const tCoolEnd = schedEquip('PHE_1', `2차 맥즙 냉각·이송 (${out2WortL}L → ${mashTank.name})`, Math.max(tL2End, tCool1End), cool2Min, 'theory', { stage: 'phe_cool', targetFerm: mashTank.id, wortVolL: out2WortL });
+          const tCool1End = schedEquip('PHE_1', `1차 워트 냉각·이송 (${out1WortL}L → ${mashTank.name})`, tL1End - lauter1Min + 10, cool1Min, 'theory', { stage: 'phe_cool', targetFerm: mashTank.id, wortVolL: out1WortL });
+          const tL2End = schedEquip('MASH_1', `2차 급수·여과 (${out2WortL}L → 서지)`, tL2Start, lauter2Min, 'physics', { stage: 'lauter2' });
+          const tCoolEnd = schedEquip('PHE_1', `2차 워트 냉각·이송 (${out2WortL}L → ${mashTank.name})`, Math.max(tL2End, tCool1End), cool2Min, 'theory', { stage: 'phe_cool', targetFerm: mashTank.id, wortVolL: out2WortL });
 
           // 6) 3차 스파징·여과 (HWT → MASH_1 → 빈 SURGE_1) → 주중이면 HWT 이송, 주 마지막 날이면 비움
           const tL3End = schedEquip('MASH_1', `3차 스파징·여과 (${weakWortL}L → 서지)`, tCoolEnd, lauter3Min, 'physics', { stage: 'lauter3' });
           const mashEndForLees = tL3End;
 
           if (hasLaterMashThisWeek && weakWortL > 0) {
-            schedEquip('SURGE_1', `3차 약맥즙 → 온수조 이송 (${weakWortL}L)`, tL3End, weakXferMin, 'hwt', { stage: 'weak_to_hwt', weakVolL: weakWortL });
+            schedEquip('SURGE_1', `3차 워트 → 온수조 이송 (${weakWortL}L)`, tL3End, weakXferMin, 'hwt', { stage: 'weak_to_hwt', weakVolL: weakWortL });
           } else {
-            schedEquip('SURGE_1', `3차 약맥즙 비움 (주말 산패방지)`, tL3End, Math.min(20, weakXferMin), 'cip', { stage: 'weak_dump' });
+            schedEquip('SURGE_1', `3차 워트 비움 (주말 산패방지)`, tL3End, Math.min(20, weakXferMin), 'cip', { stage: 'weak_dump' });
           }
 
           schedRole('worker', mashTank.id, `${mashTank.name} 효모 투입(사다리)`, tCoolEnd, Number(p.man_yeast_pitch_min) || 20);
-          schedRole('manager', mashTank.id, `맥즙 비중/pH QC 기록`, tCoolEnd, Number(p.mgr_qc_sampling_min) || 20);
+          schedRole('manager', mashTank.id, `워트 비중/pH QC 기록`, tCoolEnd, Number(p.mgr_qc_sampling_min) || 20);
 
           const tLeesEnd = schedRole('worker', 'CART_LEES', `맥아박 배출 (${wetLeesKg}kg · ${leesTrips}회 왕복)`, mashEndForLees, leesTotalMin, { leesTrips });
           const tCipMove = schedRole('worker', 'CIP_200', '당화조 CIP 이동·체결', tLeesEnd, Number(p.man_cip_move_min) || 25);
@@ -1269,7 +1269,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
 
           // (3) 2차 스피릿 증류 실행
           const totalChargeL = useLowL + useFeintsL;
-          const spiritEnd = schedEquip('STILL_SPIRIT', `2차 스피릿 (총 ${Math.round(totalChargeL)}L)`, sStart, spiritStillMin, 'distill', { stage: 'spirit_run', chargeL: totalChargeL });
+          const spiritEnd = schedEquip('STILL_SPIRIT', `2차 증류 (총 ${Math.round(totalChargeL)}L)`, sStart, spiritStillMin, 'distill', { stage: 'spirit_run', chargeL: totalChargeL });
 
           // 회수량 산정 (Process_Params % 연동)
           const heartsMadeL = Math.round(totalChargeL * heartsPct);
@@ -1294,17 +1294,17 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
           // (1) 발효조 -> 1차 워시스틸 이송 (호스 연결 5분 -> 이송 -> 해체 5분)
           const washXferMin = Math.max(5, Math.round(washChargeL / pumpLpm));
           wStart = schedRole('worker', 'PUMP_CART', '워시스틸 호스연결 (5분)', wStart, 5, 'prep', { stage: 'hose_wash' });
-          wStart = schedEquip('PUMP_CART', `발효액 이송 (${washChargeL}L→1차·${washXferMin}분)`, wStart, washXferMin, 'theory', { stage: 'wash_charge', chargeL: washChargeL, srcFerm: washTank.id });
+          wStart = schedEquip('PUMP_CART', `워시 이송 (${washChargeL}L→1차·${washXferMin}분)`, wStart, washXferMin, 'theory', { stage: 'wash_charge', chargeL: washChargeL, srcFerm: washTank.id });
           wStart = schedRole('worker', 'PUMP_CART', '워시스틸 호스해체 (5분)', wStart, 5, 'prep', { stage: 'hose_off' });
           // 발효액 이송 완료 후 비워진 발효조 CIP (50분: 연결 5 + 약품 30 + 린스 10 + 해체 5)
           let fCip = schedRole('worker', washTank.id, `${washTank.name} CIP 연결 (5분)`, wStart, 5, { stage: 'cip_hose_on' });
           fCip = schedEquip('CIP_200', `${washTank.name} 약품 CIP (30분)`, fCip, 30, 'cip', { stage: 'ferm_cip' });
-          fCip = schedEquip('CIP_200', `${washTank.name} 물 린스 (10분)`, fCip, 10, 'cip', { stage: 'ferm_rinse' });
+          fCip = schedEquip('CIP_200', `${washTank.name} 물 헹굼 (10분)`, fCip, 10, 'cip', { stage: 'ferm_rinse' });
           schedRole('worker', washTank.id, `${washTank.name} CIP 해체 (5분)`, fCip, 5, { stage: 'cip_hose_off' });
 
           // (2) 1차 워시스틸 증류 실행 + 로우와인(REC_LOW) 회수량 누적
-          const washEnd = schedEquip('STILL_WASH', `1차 워시 (${washChargeL}L)`, wStart, washStillMin, 'distill', { stage: 'wash_run', chargeL: washChargeL });
-          schedRole('worker', 'STILL_WASH', `1차 거품제어 감시 (${washFoamMin}분)`, wStart + washFullHeatMin, washFoamMin);  
+          const washEnd = schedEquip('STILL_WASH', `1차 증류 (${washChargeL}L)`, wStart, washStillMin, 'distill', { stage: 'wash_run', chargeL: washChargeL });
+          schedRole('worker', 'STILL_WASH', `1차 거품 확인 (${washFoamMin}분)`, wStart + washFullHeatMin, washFoamMin);  
           const lowMadeL = Math.round(washChargeL * lowWinesPct);
           lowWinesStockL += lowMadeL;
           // 1차 증류 종료 시점과 (당일 2차 증류가 있으면) 2차 증류+CIP 완료 시점 중 늦은 때에 이송
@@ -1321,10 +1321,10 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
           if (d % 5 === 0) {
             let cStart = schedRole('worker', 'STILL_WASH', '워시스틸 CIP 연결 (5분)', washEnd, 5, 'prep', { stage: 'cip_hose_on' });
             cStart = schedEquip('STILL_WASH', '워시스틸 약품 CIP (30분)', cStart, 30, 'cip', { stage: 'wash_cip' });
-            cStart = schedEquip('STILL_WASH', '워시스틸 물 린스 (10분)', cStart, 10, 'cip', { stage: 'wash_rinse' });
+            cStart = schedEquip('STILL_WASH', '워시스틸 물 헹굼 (10분)', cStart, 10, 'cip', { stage: 'wash_rinse' });
             schedRole('worker', 'STILL_WASH', '워시스틸 CIP 해체 (5분)', cStart, 5, 'prep', { stage: 'cip_hose_off' });
           } else {
-            schedEquip('STILL_WASH', '잔액 배출·온수 수세 (15분)', washEnd, 15, 'cip', { stage: 'wash_rinse' });
+            schedEquip('STILL_WASH', 'Pot ale 배출·온수 헹굼 (15분)', washEnd, 15, 'cip', { stage: 'wash_rinse' });
           }
         }
 
@@ -2045,7 +2045,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         const m = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.42, 14), MAT.blue);
         m.rotation.z = Math.PI / 2; m.position.y = 0.24; g.add(m);
         g.position.set(-8.4, 0, 0.8);
-        registerEquip('PUMP_WORT', g, '맥즙펌프');
+        registerEquip('PUMP_WORT', g, '워트 펌프');
       }
 
       // CART_LEES
@@ -2152,7 +2152,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         const g = new THREE.Group();
         g.add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.42, 0.42), MAT.blue));
         g.position.set(-2.5, 0.21, 1.1);
-        registerEquip('PUMP_CART', g, '카트펌프');
+        registerEquip('PUMP_CART', g, '이동식 펌프');
       }
 
     // === INSIDE RIGHT ROOM: 증류실 (사진 대칭형 구리 콘덴서 + 2층 난간 데크 + 하부 리시버 3기) ===
@@ -2610,7 +2610,7 @@ if (id === 'SILO_2T') {
           const prog = (m - preTk.start) / Math.max(1, preTk.end - preTk.start);
           res.val = Math.round(s.preFillWaterL * prog); res.flowText = `+${p.pump_rate_lpm} L/min`;
           res.status = '투입 중'; res.badgeCls = 'bg-orange-500/20 text-orange-300 border-orange-500/40';
-          tempC = s.strikeTempC; stage = day.usedHwtWeakMash1 ? '1차 선주수(3차 약맥즙)' : '1차 선주수(새물)';
+          tempC = s.strikeTempC; stage = day.usedHwtWeakMash1 ? '1차 선 급수(3차 워트)' : '1차 선 급수(새물)';
         } else if (millTk && m >= millTk.start && m <= millTk.end) {
           const prog = (m - millTk.start) / Math.max(1, millTk.end - millTk.start);
           res.val = Math.round(s.preFillWaterL + (mash1FullL - s.preFillWaterL) * prog);
@@ -2641,12 +2641,12 @@ if (id === 'SILO_2T') {
           const hump = Math.sin(prog * Math.PI) * Math.min(w2 * 0.65, 600);
           res.val = Math.round(afterL1L + (afterL2L - afterL1L) * prog + hump);
           res.flowText = `-${Math.round(out2L / Math.max(1, l2Tk.end - l2Tk.start))} L/min`;
-          res.status = '2차 당화·여과'; res.badgeCls = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
-          tempC = Number(p.mash2_temp_c) || 78; stage = `2차 당화·여과 (${out2L}L → 서지)`; remLees = s.wetLeesKg;
+          res.status = '2차 급수·여과'; res.badgeCls = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+          tempC = Number(p.mash2_temp_c) || 78; stage = `2차 급수·여과 (${out2L}L → 서지)`; remLees = s.wetLeesKg;
         } else if (l2Tk && l3Tk && m > l2Tk.end && m < l3Tk.start) {
           res.val = afterL2L;
           res.status = '서지 비움 대기'; res.badgeCls = 'bg-sky-500/20 text-sky-300 border-sky-500/40';
-          tempC = 76; stage = '본맥즙 냉각·이송 중 (3차 대기)'; remLees = s.wetLeesKg;
+          tempC = 76; stage = '1·2차 워트 냉각·이송 중 (3차 대기)'; remLees = s.wetLeesKg;
         } else if (l3Tk && m >= l3Tk.start && m <= l3Tk.end) {
           const prog = (m - l3Tk.start) / Math.max(1, l3Tk.end - l3Tk.start);
           const hump = Math.sin(prog * Math.PI) * Math.min(w3 * 0.5, 750);
@@ -2666,12 +2666,12 @@ if (id === 'SILO_2T') {
           res.val = 200; res.status = 'CIP 세척'; res.badgeCls = 'bg-sky-500/20 text-sky-300 border-sky-500/40';
           tempC = 70; stage = '200L CIP 순환 세척';
         } else if (day.isBlocked) {
-          res.status = '탱크막힘'; res.badgeCls = 'bg-rose-500/25 text-rose-300 border-rose-500/50'; stage = '빈 발효조 없음(대기)';
+          res.status = '빈 발효조 없음'; res.badgeCls = 'bg-rose-500/25 text-rose-300 border-rose-500/50'; stage = '발효조 비움 대기';
         }
         res.details.push(
           ['실시간 온도', `${tempC} ℃ (1차 목표 ${s.mash1TargetC}℃)`],
           ['현재 당화 단계', stage],
-          ['차수별 실수득량', `1차 ${out1L}L + 2차 ${out2L}L = 본맥즙 ${day.mainWortL ?? 2000}L`],
+          ['차수별 실수득량', `1차 ${out1L}L + 2차 ${out2L}L = 1·2차 워트 ${day.mainWortL ?? 2000}L`],
           ['잔여 습윤 맥아박', `${remLees} kg (베드 체적 ${bedL}L)`]
         );
       } else if (id === 'SURGE_1') {
@@ -2683,23 +2683,23 @@ if (id === 'SILO_2T') {
         const out1L = day.out1WortL ?? 1200;
         const mainL = day.mainWortL ?? 2000;
         const weakL = day.weakWortL ?? 1600;
-        let tempC = 25, roleNote = '공탱크 대기 (본맥즙 버퍼 & 3차 중계)';
+        let tempC = 25, roleNote = '공탱크 대기 (1·2차 워트 버퍼 & 3차 중계)';
 
         if (l1Tk && m >= l1Tk.start && m <= l1Tk.end) {
           const prog = (m - l1Tk.start) / Math.max(1, l1Tk.end - l1Tk.start);
           res.val = Math.round(out1L * prog); res.flowText = `+${Math.round(out1L / Math.max(1, l1Tk.end - l1Tk.start))} L/min`;
-          res.status = '1차 본맥즙 유입'; res.badgeCls = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
-          tempC = 63; roleNote = '1차 고비중 맥즙 버퍼링 중';
+          res.status = '1차 워트 유입'; res.badgeCls = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+          tempC = 63; roleNote = '1차 고비중 워트 버퍼링 중';
         } else if (l1Tk && l2Tk && m > l1Tk.end && m < l2Tk.start) {
           res.val = out1L;
-          res.status = '1차 본맥즙 대기'; res.badgeCls = 'bg-amber-500/20 text-amber-300 border-amber-500/40';
+          res.status = '1차 워트 대기'; res.badgeCls = 'bg-amber-500/20 text-amber-300 border-amber-500/40';
           tempC = 62; roleNote = '온수조 가열 완료 대기 후 2차 합류';
         } else if (l2Tk && m >= l2Tk.start && m <= l2Tk.end) {
           const prog = (m - l2Tk.start) / Math.max(1, l2Tk.end - l2Tk.start);
           res.val = Math.round(out1L + (mainL - out1L) * prog);
           res.flowText = `+${Math.round((mainL - out1L) / Math.max(1, l2Tk.end - l2Tk.start))} L/min`;
-          res.status = '2차 본맥즙 합류'; res.badgeCls = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
-          tempC = 70; roleNote = `1·2차 본맥즙 합산 (${mainL}L)`;
+          res.status = '2차 워트 합류'; res.badgeCls = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+          tempC = 70; roleNote = `1·2차 워트 합산 (${mainL}L)`;
         } else if (pheTk && m >= pheTk.start && m <= pheTk.end) {
           const prog = (m - pheTk.start) / Math.max(1, pheTk.end - pheTk.start);
           res.val = Math.round(mainL * (1 - prog)); res.flowText = `-${p.phe_cool_rate_lpm} L/min`;
@@ -2708,20 +2708,20 @@ if (id === 'SILO_2T') {
         } else if (l3Tk && m >= l3Tk.start && m <= l3Tk.end) {
           const prog = (m - l3Tk.start) / Math.max(1, l3Tk.end - l3Tk.start);
           res.val = Math.round(weakL * prog); res.flowText = `+${Math.round(weakL / Math.max(1, l3Tk.end - l3Tk.start))} L/min`;
-          res.status = '3차 약맥즙 유입'; res.badgeCls = 'bg-orange-500/20 text-orange-300 border-orange-500/40';
-          tempC = 80; roleNote = '빈 서지탱크에 3차 약맥즙 수취';
+          res.status = '3차 워트 유입'; res.badgeCls = 'bg-orange-500/20 text-orange-300 border-orange-500/40';
+          tempC = 80; roleNote = '빈 서지탱크에 3차 워트 수취';
         } else if (xferTk && m >= xferTk.start && m <= xferTk.end) {
           const prog = (m - xferTk.start) / Math.max(1, xferTk.end - xferTk.start);
           res.val = Math.round(weakL * (1 - prog)); res.flowText = `-${p.pump_rate_lpm} L/min`;
           res.status = xferTk.stage === 'weak_to_hwt' ? '온수조 이송 중' : '주말전 비움';
           res.badgeCls = 'bg-orange-500/20 text-orange-300 border-orange-500/40';
-          tempC = 78; roleNote = xferTk.stage === 'weak_to_hwt' ? '3차 약맥즙 → HWT_4T 보관 이송' : '주말 산패 방지 폐기/비움';
+          tempC = 78; roleNote = xferTk.stage === 'weak_to_hwt' ? '3차 워트 → HWT_4T 보관 이송' : '주말 산패 방지 폐기/비움';
         }
-        res.details.push(['맥즙 온도', `${tempC} ℃`], ['역할/상태', roleNote], ['탱크 구조', '단층 버퍼(3차 약맥즙은 HWT 이송 보관)']);
+        res.details.push(['워트 온도', `${tempC} ℃`], ['역할/상태', roleNote], ['탱크 구조', '단층 버퍼(3차 워트는 HWT 이송 보관)']);
       } else if (id === 'HWT_4T') {
         res.val = pt.hwtVol;
         const weakXferTk = active.find(tk => tk.stage === 'weak_to_hwt');
-        let mode = day.hwtWeakEndL > 0 ? '3차 약맥즙 보온 보관 대기' : '대기 (야간·주말 보일러 OFF)';
+        let mode = day.hwtWeakEndL > 0 ? '3차 워트 보온 보관 대기' : '대기 (야간·주말 보일러 OFF)';
         if (myTask) {
           mode = myTask.title;
           if (myTask.stage === 'refill') {
@@ -2732,16 +2732,16 @@ if (id === 'SILO_2T') {
             res.steam = s.hwtSteamKgh;
           }
         } else if (weakXferTk) {
-          mode = '서지 → 3차 약맥즙 유입 중';
-          res.status = '약맥즙 수취'; res.badgeCls = 'bg-amber-500/20 text-amber-300 border-amber-500/40';
+          mode = '서지 → 3차 워트 유입 중';
+          res.status = '3차 워트 수취'; res.badgeCls = 'bg-amber-500/20 text-amber-300 border-amber-500/40';
           res.flowText = `+${p.pump_rate_lpm} L/min`;
         } else if (active.some(tk => tk.equipId === 'PUMP_HWT' || tk.stage === 'lauter2' || tk.stage === 'lauter3')) {
           res.flowText = `-${p.pump_rate_lpm} L/min`; mode = '당화수 공급 중';
           res.status = '공급 중'; res.badgeCls = 'bg-orange-500/20 text-orange-300 border-orange-500/40';
         }
         const mediaLabel = day.usedHwtWeakMash1
-          ? (m < (day.tasks.find(tk => tk.stage === 'refill')?.start ?? 9999) ? '전일 3차 약맥즙 (익일 재가열)' : '2·3차용 깨끗한 온수')
-          : (m >= (day.tasks.find(tk => tk.stage === 'weak_to_hwt')?.start ?? 9999) ? '당일 3차 약맥즙 (익일 보관)' : '깨끗한 온수');
+          ? (m < (day.tasks.find(tk => tk.stage === 'refill')?.start ?? 9999) ? '전일 3차 워트 (익일 재가열)' : '2·3차용 깨끗한 온수')
+          : (m >= (day.tasks.find(tk => tk.stage === 'weak_to_hwt')?.start ?? 9999) ? '당일 3차 워트 (익일 보관)' : '깨끗한 온수');
         res.details.push(
           ['실시간 수온', `${pt.hwtTemp} ℃`],
           ['내부 액체 구분', mediaLabel],
@@ -2764,36 +2764,36 @@ if (id === 'SILO_2T') {
           const prog = (m - pheTk.start) / Math.max(1, pheTk.end - pheTk.start);
           res.val = Math.round(curBatchVolL * prog); res.flowText = `+${p.phe_cool_rate_lpm} L/min`;
           res.status = '투입 중'; res.badgeCls = 'bg-orange-500/20 text-orange-300 border-orange-500/40';
-          tempC = s.achievableWortC; nextPlan = `냉각 맥즙 ${curBatchVolL}L 투입 후 효모 접종`;
+          tempC = s.achievableWortC; nextPlan = `냉각 워트 ${curBatchVolL}L 투입 후 효모 접종`;
         } else if (xferTk && m >= xferTk.start && m <= xferTk.end) {
           const prog = (m - xferTk.start) / Math.max(1, xferTk.end - xferTk.start);
           res.val = Math.round(curBatchVolL * (1 - prog)); res.flowText = `-${p.pump_rate_lpm} L/min`;
           res.status = '배출 중'; res.badgeCls = 'bg-purple-500/20 text-purple-300 border-purple-500/40';
-          tempC = 25.0; nextPlan = '2,000L 워시 스틸로 발효액 이송 중';
+          tempC = 25.0; nextPlan = '2,000L 워시 스틸로 워시 이송 중';
         } else if (xferTk && m > xferTk.end) {
           res.val = 0; res.status = '대기'; nextPlan = '1차 증류 투입 완료 (비워짐)';
         } else if (pheTk && m > pheTk.end) {
           res.val = curBatchVolL; elapsed = (m - pheTk.end) / 60;
           res.status = '발효 중'; res.badgeCls = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
-          tempC = freeRiseTemp(elapsed); nextPlan = `${targetH}h 자연발효 후 1차 워시 증류 예정`;
+          tempC = freeRiseTemp(elapsed); nextPlan = `${targetH}h 자연발효 후 1차 증류 예정`;
         } else if (fState.status === 'FERMENTING') {
           res.val = curBatchVolL; res.status = '발효 중'; res.badgeCls = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
           tempC = freeRiseTemp(elapsed);
           const remDays = Math.max(1, Math.ceil((targetH - elapsed) / 24));
-          nextPlan = `약 Day ${day.dayNum + remDays} 1차 워시 증류 예정`;
+          nextPlan = `약 Day ${day.dayNum + remDays} 1차 증류 예정`;
         } else if (fState.status === 'HOLD') {
-          res.val = curBatchVolL; res.status = '주말 홀딩'; res.badgeCls = 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40';
+          res.val = curBatchVolL; res.status = '주말 연장발효'; res.badgeCls = 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40';
           tempC = 26.5; nextPlan = '다음 영업일(월) 1차 증류 자동 순연';
         } else if (fState.status === 'READY') {
           res.val = curBatchVolL; res.status = '증류 대기'; res.badgeCls = 'bg-amber-500/20 text-amber-300 border-amber-500/40';
-          tempC = 26.0; nextPlan = '1차 워시 스틸 대기열 (FIFO)';
+          tempC = 26.0; nextPlan = '워시스틸 대기열 (FIFO)';
         }
 
         res.chiller = 0;
         const holdExtra = Math.max(0, +(elapsed - targetH).toFixed(1));
         res.details.push(
           ['투입 배치 / 실수득량', fState.batchNo ? `Batch #${fState.batchNo} (${curBatchVolL}L)` : (pheTk ? `금일 신규 (${curBatchVolL}L)` : '-')],
-          ['발효 경과 / 목표', `${elapsed.toFixed(1)}h / ${targetH}h${holdExtra > 0 ? ` (홀딩 +${holdExtra}h)` : ''}`],
+          ['발효 경과 / 목표', `${elapsed.toFixed(1)}h / ${targetH}h${holdExtra > 0 ? ` (연장 +${holdExtra}h)` : ''}`],
           ['발효조 온도(추정)', `${tempC} ℃ · 칠러 미연결 (자연승온)`],
           ['다음 예정 공정', nextPlan]
         );
@@ -2811,7 +2811,7 @@ if (id === 'SILO_2T') {
           const prog = (m - xferTk.start) / Math.max(1, xferTk.end - xferTk.start);
           res.val = Math.round(cap * prog); res.flowText = `+${p.pump_rate_lpm} L/min`;
           res.status = '투입 중'; res.badgeCls = 'bg-purple-500/20 text-purple-300 border-purple-500/40';
-          stage = '발효액 이송 중'; abv = 8.0;
+          stage = '워시 이송 중'; abv = 8.0;
         } else if (distTk && m >= distTk.start && m <= distTk.end) {
           const el = m - distTk.start;
           const prog = el / Math.max(1, distTk.end - distTk.start);
@@ -2822,7 +2822,7 @@ if (id === 'SILO_2T') {
             if (el < s.washFullHeatMin) {
               stage = '1차 예열 (풀스팀)'; abv = 8.0; res.steam = s.washHeatSteam; res.flowText = '0 L/min';
             } else if (el < s.washHeatMin) {
-              stage = `거품 제어 감속 (${s.washFoamMin}분)`; abv = 8.0; res.steam = s.washFoamSteam; res.flowText = '0 L/min';
+              stage = `스팀 감량 (${s.washFoamMin}분)`; abv = 8.0; res.steam = s.washFoamSteam; res.flowText = '0 L/min';
             } else {
               const rp = (el - s.washHeatMin) / Math.max(1, s.washRunMin);
               stage = '1차 본증류 (풀스팀)'; abv = +(52 - rp * 51).toFixed(1);
@@ -2837,7 +2837,7 @@ if (id === 'SILO_2T') {
               stage = '2차 예열'; abv = 28.0; res.steam = s.spiritHeatSteam; res.flowText = '0 L/min';
             } else if (el < t2) {
               const k = (el - t1) / Math.max(1, s.spiritHeadsMin);
-              stage = `초류(Heads) ~${cutHeads}% 컷`; abv = +(81.0 - (81.0 - cutHeads) * k).toFixed(1);
+              stage = `초류(Foreshots) ~${cutHeads}% 컷`; abv = +(81.0 - (81.0 - cutHeads) * k).toFixed(1);
               res.steam = s.spiritHeadsSteam; res.ct = +(s.spiritHeadsCtRt * s.ctDeltaTFactor).toFixed(1);
               res.chiller = getF('spirit_chiller_heads_rt', 1.6); condOutC = 20.0; res.flowText = `-${(40 / Math.max(1, s.spiritHeadsMin)).toFixed(1)} L/min`;
             } else if (el < t3) {
@@ -2847,7 +2847,7 @@ if (id === 'SILO_2T') {
               res.chiller = getF('spirit_chiller_hearts_rt', 2.0); condOutC = 20.2; res.flowText = `-${(210 / Math.max(1, s.spiritHeartsMin)).toFixed(1)} L/min`;
             } else {
               const k = (el - t3) / Math.max(1, s.spiritTailsMin);
-              stage = `후류(Tails) 풀스팀 →${cutTails}%`; abv = +(cutHearts - (cutHearts - cutTails) * k).toFixed(1);
+              stage = `후류(Feints) 풀스팀 →${cutTails}%`; abv = +(cutHearts - (cutHearts - cutTails) * k).toFixed(1);
               res.steam = s.spiritTailsSteam; res.ct = +(s.spiritTailsCtRt * s.ctDeltaTFactor).toFixed(1);
               res.chiller = getF('spirit_chiller_tails_rt', 2.8); condOutC = 21.0; res.flowText = `-${(410 / Math.max(1, s.spiritTailsMin)).toFixed(1)} L/min`;
             }
@@ -3125,7 +3125,7 @@ if (id === 'SILO_2T') {
           if (tl.status === '발효 중') {
             o.dotEl.className = 'dot dot-run';
             if (o.ringMesh) o.ringMesh.material.color.setHex(0x10b981);
-          } else if (tl.status === '주말 홀딩') {
+          } else if (tl.status === '주말 연장발효') {
             o.dotEl.className = 'dot dot-hold';
             if (o.ringMesh) o.ringMesh.material.color.setHex(0x06b6d4);
           } else if (tl.status === '증류 대기') {
@@ -3323,7 +3323,7 @@ if (id === 'SILO_2T') {
       if (calBtn) calBtn.textContent = `📅 캘린더(${state.sim.simDays}일)`;
       document.getElementById('bottom-summary-strip').innerHTML = `
         <span class="whitespace-nowrap shrink-0">판정: <strong class="${state.sim.overallVerdict === 'PASS' ? 'text-emerald-400' : (state.sim.overallVerdict === '주의' ? 'text-amber-400' : 'text-rose-400')}">${state.sim.overallVerdict}</strong></span>
-        <span class="whitespace-nowrap shrink-0 cursor-help" title="시뮬레이션 기간 내 당화 / 1차 워시증류 / 2차 스피릿증류 누적 횟수">당화${state.sim.totalMashBatches}·1차${state.sim.totalWashBatches}·2차${state.sim.totalSpiritBatches}</span>
+        <span class="whitespace-nowrap shrink-0 cursor-help" title="시뮬레이션 기간 내 당화 / 1차 증류 / 2차 증류 누적 횟수">당화${state.sim.totalMashBatches}·1차${state.sim.totalWashBatches}·2차${state.sim.totalSpiritBatches}</span>
         <span class="whitespace-nowrap shrink-0">연장 <strong class="font-mono-num text-amber-300">+${state.sim.maxOvertimeVal}분</strong></span>
       `; 
       renderCalendar();
@@ -3790,30 +3790,30 @@ function applyHwtStartMode(mode) {
        <div class="p-2.5 rounded-lg bg-slate-950/80 border border-sky-500/40 space-y-1">
           <div class="flex justify-between items-center"><span class="font-bold text-sky-400">0. 열역학 자동 산출 소요시간 (스팀 연동)</span><span class="text-[9.5px] text-slate-400">0.25MPa·효율90%</span></div>
          <div class="text-[10.5px] text-slate-300">온수조(${s.hwtSteamBar}bar → ${s.hwtSteamKgh}kg/h): 평일 <strong class="text-white">${s.hwtWkMin}분</strong> · 월요일 <strong class="text-white">${s.hwtMonMin}분</strong> · 냉수 <strong class="text-amber-300">${s.hwtColdMin}분</strong></div>
-          <div class="text-[10.5px] text-slate-300">1차 워시(${s.washHeatBar}/${s.washFoamBar}/${s.washRunBar}bar): 예열${s.washFullHeatMin}+거품${s.washFoamMin}+증류${s.washRunMin}분 = <strong class="text-white">${Math.floor(s.washStillMin/60)}h ${s.washStillMin%60}m</strong></div>
-          <div class="text-[10.5px] text-slate-300">2차 스피릿(${s.spiritHeatBar}/초${s.spiritHeadsBar}/본${s.spiritHeartsBar}/후${s.spiritTailsBar}bar): 예${s.spiritHeatMin}+초${s.spiritHeadsMin}+본${s.spiritHeartsMin}+후${s.spiritTailsMin}분 = <strong class="text-white">${Math.floor(s.spiritStillMin/60)}h ${s.spiritStillMin%60}m</strong></div>
+          <div class="text-[10.5px] text-slate-300">1차 증류(${s.washHeatBar}/${s.washFoamBar}/${s.washRunBar}bar): 예열${s.washFullHeatMin}+거품${s.washFoamMin}+증류${s.washRunMin}분 = <strong class="text-white">${Math.floor(s.washStillMin/60)}h ${s.washStillMin%60}m</strong></div>
+          <div class="text-[10.5px] text-slate-300">2차 증류(${s.spiritHeatBar}/초${s.spiritHeadsBar}/본${s.spiritHeartsBar}/후${s.spiritTailsBar}bar): 예${s.spiritHeatMin}+초${s.spiritHeadsMin}+본${s.spiritHeartsMin}+후${s.spiritTailsMin}분 = <strong class="text-white">${Math.floor(s.spiritStillMin/60)}h ${s.spiritStillMin%60}m</strong></div>
         </div>
         <div class="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 space-y-1">
           <div class="flex justify-between items-center"><span class="font-bold text-orange-300">1. 1차 당화 ${s.mash1TargetC}℃ &amp; 펌프 동기화</span>${badge(s.mash63Verdict)}</div>
-          <div class="text-[10.5px] text-slate-300">분쇄 ${s.millingMin}분 중 온수펌프 최대 ${s.maxSyncWaterL}L 공급 → ${s.preFillWaterL > 0 ? `<strong class="text-amber-300">선주수 ${s.preFillWaterL}L(${s.preFillMin}분) 필요</strong>` : '동시 투입 가능'}</div>
+          <div class="text-[10.5px] text-slate-300">분쇄 ${s.millingMin}분 중 온수펌프 최대 ${s.maxSyncWaterL}L 공급 → ${s.preFillWaterL > 0 ? `<strong class="text-amber-300">선 급수 ${s.preFillWaterL}L(${s.preFillMin}분) 필요</strong>` : '동시 투입 가능'}</div>
           <div class="text-[10.5px] text-slate-400">필요 온수조 스트라이크 온도: <strong class="text-white">${s.strikeTempC}℃</strong> (맥아 ${state.utility.ambient_malt_temp_c}℃ 기준)</div>
         </div>
         <div class="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 space-y-1">
           <div class="flex justify-between items-center"><span class="font-bold text-rose-300">2. 보일러(1.5T×3) &amp; 50A 배관</span>${badge(s.steamVerdict)}</div>
-          <div class="text-[10.5px] text-slate-300">최악 피크 <strong class="font-mono-num text-white">${s.globalSteamPeak} kg/h</strong> (보일러 여유 ${s.boilerAvailKgh}kg/h · ${s.boilerRatio}%)</div>
+          <div class="text-[10.5px] text-slate-300">최대 부하 <strong class="font-mono-num text-white">${s.globalSteamPeak} kg/h</strong> (보일러 여유 ${s.boilerAvailKgh}kg/h · ${s.boilerRatio}%)</div>
           <div class="text-[10.5px] text-slate-400">50A 주관(${s.supplyBar}bar) 한계 ${s.pipe50ALimitKgh}kg/h (${s.pipeRatio}%) — 40A 직전 감압 필수</div>
         </div>
         <div class="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 space-y-1">
           <div class="flex justify-between items-center"><span class="font-bold text-cyan-300">3. 기존 칠러 (30HP / ${state.utility.chiller_rt}RT)</span>${badge(s.chillerVerdict)}</div>
-          <div class="text-[10.5px] text-slate-300">최악 피크 <strong class="font-mono-num text-white">${s.globalChillerPeak} RT</strong> / 가용 ${s.chillerAvailRt} RT (${s.chillerRatio}%)</div>
+          <div class="text-[10.5px] text-slate-300">최대 부하 <strong class="font-mono-num text-white">${s.globalChillerPeak} RT</strong> / 가용 ${s.chillerAvailRt} RT (${s.chillerRatio}%)</div>
         </div>
         <div class="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 space-y-1">
           <div class="flex justify-between items-center"><span class="font-bold text-blue-300">4. 교체 쿨링타워 (CU-100RT)</span>${badge(s.ctVerdict)}</div>
-          <div class="text-[10.5px] text-slate-300">최악 피크 <strong class="font-mono-num text-white">${s.globalCtPeak} RT</strong> / 가용 ${s.ctAvailRt} RT (${s.ctRatio}%)</div>
+          <div class="text-[10.5px] text-slate-300">최대 부하 <strong class="font-mono-num text-white">${s.globalCtPeak} RT</strong> / 가용 ${s.ctAvailRt} RT (${s.ctRatio}%)</div>
         </div>
         <div class="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800 space-y-1">
           <div class="flex justify-between items-center"><span class="font-bold text-emerald-300">5. 지하수 2단 열교환기(8+8㎡)</span>${badge(s.pheVerdict)}</div>
-          <div class="text-[10.5px] text-slate-300">도달 맥즙온도 <strong class="text-white">${s.achievableWortC}℃</strong> (목표 ${s.wortTargetC}℃) ${s.needsChillerWortBackup ? `→ 칠러 백업 +${s.wortBackupChillerRt}RT 반영` : '→ 지하수 단독 냉각 가능'}</div>
+          <div class="text-[10.5px] text-slate-300">도달 워트 온도 <strong class="text-white">${s.achievableWortC}℃</strong> (목표 ${s.wortTargetC}℃) ${s.needsChillerWortBackup ? `→ 칠러 백업 +${s.wortBackupChillerRt}RT 반영` : '→ 지하수 단독 냉각 가능'}</div>
         </div>
       `;
     }
@@ -3975,7 +3975,7 @@ function applyHwtStartMode(mode) {
       const totalMaltKg = s.totalMashBatches * s.maltKg;
       const totalWetLeesKg = s.totalMashBatches * s.wetLeesKg;
       const maxOtLabel = s.maxOvertimeVal > 0 ? `+${s.maxOvertimeVal}분 (Day ${s.maxOvertimeDayIdx + 1})` : '없음 (0분)';
-      const mash63Reason = s.preFillWaterL > 0 ? `주의 (선주수 ${s.preFillWaterL}L 필요)` : 'PASS (동시 투입 가능)';
+      const mash63Reason = s.preFillWaterL > 0 ? `주의 (선 급수 ${s.preFillWaterL}L 필요)` : 'PASS (동시 투입 가능)';
 
       // 4. 병목·주의 구간 자동 진단
       const findings = [];
@@ -4001,10 +4001,10 @@ function applyHwtStartMode(mode) {
         addF('참고', '지하수 열교환기 온도 마진', `출구 ${s.achievableWortC}℃ / 목표 ${s.wortTargetC}℃ (여유 ${pheMargin}℃뿐)`, '지하수가 1~2℃만 상승해도 칠러 백업이 필요해짐');
       }
       if (s.blockedDaysCount > 0) {
-        addF('경고', '발효조 탱크 막힘', `${s.simDays}일 중 ${s.blockedDaysCount}일 빈 발효조 부족으로 당화 지연`, '발효시간·당화 요일 조정 또는 발효조 증설 검토');
+        addF('경고', '빈 발효조 없음', `${s.simDays}일 중 ${s.blockedDaysCount}일 빈 발효조 부족으로 당화 지연`, '발효시간·당화 요일 조정 또는 발효조 증설 검토');
       }
       if (s.preFillWaterL > 0) {
-        addF('주의', '1차 선주수 필요 (분쇄-펌프)', `분쇄 ${s.millingMin}분(+컨베이어 배출 ${s.convPurgeMin}분) 중 동시급수 ${s.maxSyncWaterL}L 한계 → 선주수 ${s.preFillWaterL}L(${s.preFillMin}분)`, '선주수는 순수 분쇄시간 기준으로 유지해 바닥 거름판 보호');
+        addF('주의', '1차 선 급수 필요 (분쇄-펌프)', `분쇄 ${s.millingMin}분(+컨베이어 배출 ${s.convPurgeMin}분) 중 동시급수 ${s.maxSyncWaterL}L 한계 → 선 급수 ${s.preFillWaterL}L(${s.preFillMin}분)`, '선 급수는 순수 분쇄시간 기준으로 유지해 바닥 거름판 보호');
       }
       if (hwtWaitDays.length > 0) {
         addF('주의', '온수조 가열 대기 병목', `${hwtWaitDays.length}일 발생 (최대 +${Math.max(...hwtWaitDays.map(d => d.hwtWaitMin))}분, 분리 급수·가열 모드)`, '일괄 4,000L 모드 비교 또는 온수조 스팀압·유량 검토');
@@ -4060,16 +4060,16 @@ function applyHwtStartMode(mode) {
         <table style="width:100%;border-collapse:collapse;margin-bottom:12px;">
           <tr><th style="border:1px solid #cbd5e1;padding:5px;background:#f1f5f9;">당화 요일 / 근무</th><td style="border:1px solid #cbd5e1;padding:5px;">${mashDaysKo} (주말 순연) / ${state.params.work_start}~${state.params.work_end} (작업자 ${state.params.worker_count}+관리자 ${state.params.manager_count})</td>
               <th style="border:1px solid #cbd5e1;padding:5px;background:#f1f5f9;">배치당 맥아 / 맥아박</th><td style="border:1px solid #cbd5e1;padding:5px;">${s.maltKg} kg / 습윤 ${s.wetLeesKg} kg (${s.leesTrips}회 왕복·${s.leesTotalMin}분)</td></tr>
-          <tr><th style="border:1px solid #cbd5e1;padding:5px;background:#f1f5f9;">분쇄-온수 동기화</th><td style="border:1px solid #cbd5e1;padding:5px;">분쇄 ${s.millingMin}분+배출버퍼 ${s.convPurgeMin}분=<strong>${s.feedTotalMin}분</strong> (1차 ${s.mash1WaterL}L 중 동시 ${s.maxSyncWaterL}L → <strong>${s.preFillWaterL > 0 ? `선주수 ${s.preFillWaterL}L·${s.preFillMin}분` : '동시 투입'}</strong>)</td>
+          <tr><th style="border:1px solid #cbd5e1;padding:5px;background:#f1f5f9;">분쇄-온수 동기화</th><td style="border:1px solid #cbd5e1;padding:5px;">분쇄 ${s.millingMin}분+배출버퍼 ${s.convPurgeMin}분=<strong>${s.feedTotalMin}분</strong> (1차 ${s.mash1WaterL}L 중 동시 ${s.maxSyncWaterL}L → <strong>${s.preFillWaterL > 0 ? `선 급수 ${s.preFillWaterL}L·${s.preFillMin}분` : '동시 투입'}</strong>)</td>
               <th style="border:1px solid #cbd5e1;padding:5px;background:#f1f5f9;">1차 ${s.mash1TargetC}℃ 스트라이크</th><td style="border:1px solid #cbd5e1;padding:5px;">필요 수온 <strong>${s.strikeTempC}℃</strong> · ${mash63Reason}</td></tr>
           <tr><th style="border:1px solid #cbd5e1;padding:5px;background:#f1f5f9;">온수조 운전 모드</th><td style="border:1px solid #cbd5e1;padding:5px;" colspan="3">${hwtFillMode === 'split' ? '분리 급수·가열' : '일괄 4,000L'} / ${hwtStartMode === 'work' ? '09시 작업시작(정시 예열)' : '09시 당화착수(사전 예열)'} · 온수조 자켓 ${s.hwtSteamBar} bar (${s.hwtSteamKgh} kg/h)</td></tr>
         </table>
 
-        <h3 style="font-size:13px;font-weight:700;margin:10px 0 4px;">2. 4대 유틸리티 적정성 판정표 (최악 피크일: Day ${worstDay.dayNum})</h3>
+        <h3 style="font-size:13px;font-weight:700;margin:10px 0 4px;">2. 4대 유틸리티 적정성 판정표 (최대 부하일: Day ${worstDay.dayNum})</h3>
         <table style="width:100%;border-collapse:collapse;margin-bottom:4px;">
           <thead><tr style="background:#f1f5f9;">
             <th style="border:1px solid #cbd5e1;padding:5px;">유틸리티</th><th style="border:1px solid #cbd5e1;padding:5px;">보유/교체 가용 스펙</th>
-            <th style="border:1px solid #cbd5e1;padding:5px;">최악 피크 (시각)</th><th style="border:1px solid #cbd5e1;padding:5px;">부하율</th><th style="border:1px solid #cbd5e1;padding:5px;">판정</th>
+            <th style="border:1px solid #cbd5e1;padding:5px;">최대 부하 (시각)</th><th style="border:1px solid #cbd5e1;padding:5px;">부하율</th><th style="border:1px solid #cbd5e1;padding:5px;">판정</th>
           </tr></thead>
           <tbody>
             <tr><td style="border:1px solid #cbd5e1;padding:5px;">스팀 보일러 (1.5T×3)</td><td style="border:1px solid #cbd5e1;padding:5px;">여유 ${s.boilerAvailKgh} kg/h (50A ${s.supplyBar}bar 한계 ${s.pipe50ALimitKgh} kg/h)</td><td style="border:1px solid #cbd5e1;padding:5px;">${s.globalSteamPeak} kg/h (${fmtHHMM(stmPk.m)})</td><td style="border:1px solid #cbd5e1;padding:5px;">보일러 ${s.boilerRatio}% / 배관 ${s.pipeRatio}%</td><td style="border:1px solid #cbd5e1;padding:5px;font-weight:700;">${s.steamVerdict}</td></tr>
@@ -4078,7 +4078,7 @@ function applyHwtStartMode(mode) {
             <tr><td style="border:1px solid #cbd5e1;padding:5px;">지하수 2단 열교환기</td><td style="border:1px solid #cbd5e1;padding:5px;">지하수 ${state.utility.gw_temp_c}℃ / ${state.utility.gw_flow_lpm} L/min</td><td style="border:1px solid #cbd5e1;padding:5px;">출구 ${s.achievableWortC}℃ (목표 ${s.wortTargetC}℃)</td><td style="border:1px solid #cbd5e1;padding:5px;">${s.wortBackupChillerRt > 0 ? `백업 +${s.wortBackupChillerRt} RT` : '백업 불필요 (0 RT)'}</td><td style="border:1px solid #cbd5e1;padding:5px;font-weight:700;">${s.pheVerdict}</td></tr>
           </tbody>
         </table>
-        <p style="font-size:9px;color:#64748b;margin:0 0 12px;">※ 판정 기준: 부하율 &gt;80% 주의, &gt;100% 용량부족 (단, 1차 당화 판정은 선주수 필요 여부 기준)</p>
+        <p style="font-size:9px;color:#64748b;margin:0 0 12px;">※ 판정 기준: 부하율 &gt;80% 주의, &gt;100% 용량부족 (단, 1차 당화 판정은 선 급수 필요 여부 기준)</p>
 
         <h3 style="font-size:13px;font-weight:700;margin:10px 0 4px;">3. ${s.simDays}일 누적 운영 요약</h3>
         <table style="width:100%;border-collapse:collapse;margin-bottom:12px;">
@@ -4087,7 +4087,7 @@ function applyHwtStartMode(mode) {
             <th style="border:1px solid #cbd5e1;padding:5px;background:#f1f5f9;">누적 맥아 / 습윤 맥아박</th><td style="border:1px solid #cbd5e1;padding:5px;">${(totalMaltKg / 1000).toFixed(1)}톤 / ${(totalWetLeesKg / 1000).toFixed(1)}톤 (사일로 보충 ${siloRefillDays.length}회)</td>
           </tr>
           <tr>
-            <th style="border:1px solid #cbd5e1;padding:5px;background:#f1f5f9;">탱크 막힘 / 주말 홀딩</th><td style="border:1px solid #cbd5e1;padding:5px;">${s.blockedDaysCount}일 / ${s.weekendHoldEvents}건</td>
+            <th style="border:1px solid #cbd5e1;padding:5px;background:#f1f5f9;">빈 발효조 없음 / 주말 연장발효</th><td style="border:1px solid #cbd5e1;padding:5px;">${s.blockedDaysCount}일 / ${s.weekendHoldEvents}건</td>
             <th style="border:1px solid #cbd5e1;padding:5px;background:#f1f5f9;">최대 연장근무</th><td style="border:1px solid #cbd5e1;padding:5px;"><strong>${maxOtLabel}</strong></td>
           </tr>
         </table>
@@ -4279,7 +4279,7 @@ function applyHwtStartMode(mode) {
         state.selectedDayIdx = state.sim.worstPeakDayIdx;
         state.curMin = state.sim.workStart + 120;
         renderAllUI();
-        showToast(`⚡ 최악 유틸리티 피크일(Day ${state.selectedDayIdx + 1})로 이동했습니다.`);
+        showToast(`⚡ 최대 부하일(Day ${state.selectedDayIdx + 1})로 이동했습니다.`);
       });
       document.getElementById('btn-jump-overtime').addEventListener('click', () => {
         state.selectedDayIdx = state.sim.maxOvertimeDayIdx;
