@@ -3182,6 +3182,9 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         // 당화조 위 호퍼로 떨어지는 분쇄 맥아
         const hop = (u, f, o) => { const y = 3.03 - f * .5, r = (y > 2.9 ? .1 + (3.03 - y) * .9 : .1 + Math.max(0, y - 2.53) * .35) * u.r; o.set(-9.81 + Math.cos(u.a) * r, y, -1.92 + Math.sin(u.a) * r); };
         grainStream('hopper', 'husk', 260, .028, HUSK_COL, .9, hop); grainStream('hopper', 'grit', 300, .012, GRIT_COL, 1, hop);
+        // 호퍼 아래에서 온수에 젖어 당화조로 떨어지는 분쇄 맥아
+        const wet = (u, f, o) => { const lv = 1.15 + (eqMap.get('MASH_1')?.liquidMesh?.scale.y || 0) * 1.01, r = .075 * u.r * (1 + f * .9); o.set(-9.81 + Math.cos(u.a) * r, 2.36 - f * f * (2.36 - lv), -1.92 + Math.sin(u.a) * r); };
+        grainStream('mashin', 'husk', 420, .03, WET_COL, 1.1, wet); grainStream('mashin', 'grit', 420, .013, GRIT_COL, 1.2, wet);
         // 톤백에서 사일로로 쏟아지는 낟알, 사일로 안에서 가운데로 흘러내리는 낟알
         const top = () => siloHeap.y0 + siloHeap.span * siloHeap.liq.scale.y;
         grainStream('pour', 'kernel', 760, .044, MALT_COL, 1.15, (u, f, o) => { const y1 = top() + siloHeap.h(u.r * .25, siloHeap.p), r = u.r * (.1 + .09 * f); o.set(-10.44 + Math.cos(u.a) * r, 3.4 - (3.4 - y1) * (f * .35 + f * f * .65), -5.13 + Math.sin(u.a) * r); });
@@ -3337,7 +3340,7 @@ Object.keys(FERM_XZ).forEach(id => {
         const run = (list, on, sp, fn) => list.forEach(q => { const u = q.userData; q.visible = see && on; if (q.visible) { u.f = (u.f + dt * sp) % 1; fn(q, u, u.f); } });
         run(mashMix.grist, sync || purge, .9, (q, u, f) => { const y = 2.98 - f * .45, r = (y > 2.9 ? .22 : .1 + (y - 2.53) * .4) * u.r; q.position.set(Math.cos(u.a) * r, y, Z + Math.sin(u.a) * r); });
         run(mashMix.water, sync || pre, 1.1, (q, u, f) => { const y = 2.57 - f * .26, r = .085 + (y - 2.29) * .32, a = -1.1 - f * 13 + u.r * .5; q.position.set(Math.cos(a) * r, y, Z + Math.sin(a) * r); });
-        run(mashMix.mash, sync || pre || purge, 1.3, (q, u, f) => { q.position.set(Math.cos(u.a) * .06 * u.r * (1 + f), 2.31 - f * f * (2.31 - lv), Z + Math.sin(u.a) * .06 * u.r * (1 + f)); });
+        run(mashMix.mash, pre, 1.3, (q, u, f) => { q.position.set(Math.cos(u.a) * .06 * u.r * (1 + f), 2.31 - f * f * (2.31 - lv), Z + Math.sin(u.a) * .06 * u.r * (1 + f)); });
         run(mashMix.spray, rinse, 1.2, (q, u, f) => { const r = (u.r > .55 ? .5 : .375) * (1 + f * .3 * (u.r - .5)); q.position.set(Math.cos(u.a) * r, 2.09 - f * (2.09 - Math.max(lv, 1.35)), Math.sin(u.a) * r); });
       }
       // 증류기 내부: 예열 뒤부터 끓고, 증기가 코일에서 액체로 바뀌어 나감
@@ -4575,7 +4578,7 @@ if (id === 'SILO_2T') {
         const clamp = THREE.MathUtils.clamp, down = ml ? clamp((m - ml.start) / Math.max(1, (ml.end - ml.start) * .35), 0, 1) : 0, up = rf ? clamp(((m - rf.start) / Math.max(1, rf.end - rf.start) - .56) / .15, 0, 1) : 0;
         siloHeap.g.visible = siloHeap.inCone.visible = fill > .004; siloHeap.g.position.y = siloHeap.y0 + siloHeap.span * fill; siloHeap.sideTex.repeat.y = 1.7 * Math.max(.01, fill); siloHeap.liq.material.side = THREE.FrontSide; siloHeap.set(Math.max(1 - down, up));
         const purge = st.includes('conv_purge'), sync = st.includes('mash1_sync');
-        runGrain({ conv1: !!mill, mill: see && !!mill, draw: see && !!mill, grist: !!mill || purge, hopper: see && (sync || purge), pour: siloPour }, dt);
+        runGrain({ conv1: !!mill, mill: see && !!mill, draw: see && !!mill, grist: !!mill || purge, hopper: see && (sync || purge), mashin: see && (sync || purge), pour: siloPour }, dt);
         millRolls.fill.visible = see && !!mill; millRolls.pile.forEach(q => { q.visible = see && (!!mill || purge); });
         if (mill) millRolls.forEach(({ cy, sd }) => { cy.rotation.y += dt * 5 * sd; });
       }
