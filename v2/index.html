@@ -2418,39 +2418,68 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
     // 발효 거품: 효모를 넣고 약 24시간까지 차오르고 48시간이면 사라짐 (현장 경험). 가장 높을 때 두께 24 cm는 추정
     const fermFoam = {}, lidPick = [], _ss = (x, a, b) => { const q = Math.max(0, Math.min(1, (x - a) / (b - a))); return q * q * (3 - 2 * q); };
     const foamLevel = h => h < 0 ? 0 : _ss(h, 1.5, 20) * (1 - _ss(h, 26, 48)), fizzLevel = h => h < 0 ? 0 : _ss(h, .5, 10) * (1 - _ss(h, 30, 64));
-    let foamTex;
-    function foamTexture() {
-      if (foamTex) return foamTex;
-      const N = 1024, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'); x.fillStyle = '#e2cda4'; x.fillRect(0, 0, N, N);
-      for (let i = 0; i < 5200; i++) {
-        const r = 4 + Math.pow(rng(), 3.2) * 30, px = rng() * N, py = rng() * N, t = rng();
-        [-N, 0, N].forEach(ox => [-N, 0, N].forEach(oy => { const X = px + ox, Y = py + oy; if (X < -40 || X > N + 40 || Y < -40 || Y > N + 40) return;
-          const g = x.createRadialGradient(X - r * .3, Y - r * .35, r * .1, X, Y, r); g.addColorStop(0, '#fffaf0'); g.addColorStop(.55, t > .5 ? '#f4e6c8' : '#efdcb6'); g.addColorStop(.9, '#e6d1a6'); g.addColorStop(1, '#c2a273'); x.fillStyle = g; x.beginPath(); x.arc(X, Y, r, 0, 6.283); x.fill(); }));
-      }
-      foamTex = new THREE.CanvasTexture(c); foamTex.wrapS = foamTex.wrapT = THREE.RepeatWrapping; foamTex.colorSpace = THREE.SRGBColorSpace; foamTex.anisotropy = 8; return foamTex;
+    // 거품 표면: 크기가 다른 기포를 겹쳐 그리는 셰이더 (잔거품 + 군데군데 큰 기포, 자라다가 터짐)
+    const FOAM_GLSL = `
+      uniform float uT, uK; varying vec2 vP; varying vec3 vTa, vBi;
+      vec3 fh(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
+      float fn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(fh(i).x, fh(i + vec2(1, 0)).x, f.x), mix(fh(i + vec2(0, 1)).x, fh(i + vec2(1, 1)).x, f.x), f.y); }
+      // 반환: 기울기 xy, 높이, 가장자리 정도
+      vec4 cells(vec2 p, float keep, float life) {
+        vec2 g = floor(p), f = fract(p); vec4 o = vec4(0.);
+        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+          vec2 c = vec2(float(x), float(y)); vec3 h = fh(g + c + 7.3); if (fh(g + c + 91.7).x > keep) continue;
+          float a = fract(uT * life * (.5 + h.z) + h.x * 7.), r = (.34 + .4 * h.z) * (life > 0. ? smoothstep(0., .25, a) * (1. - smoothstep(.96, 1., a)) * (.75 + .25 * a) : 1.);
+          vec2 d = c + .15 + .7 * h.xy - f; float q = dot(d, d), z = r * r - q; if (z > 0.) { z = sqrt(z); if (z > o.z) o = vec4(-d / max(r, .01), z, q / (r * r)); }
+        } return o;
+      }`;
+    function foamMat(edge) {
+      const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .42, clearcoat: .35, clearcoatRoughness: .25 }); m.userData.u = { uT: { value: 0 }, uK: { value: 1 } };
+      m.onBeforeCompile = sh => {
+        Object.assign(sh.uniforms, m.userData.u);
+        sh.vertexShader = 'varying vec2 vP; varying vec3 vTa, vBi;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (edge
+          ? 'vP = vec2(atan(position.z, position.x) * .632, (modelMatrix * vec4(position, 1.)).y); vTa = normalize(normalMatrix * vec3(-position.z, 0., position.x)); vBi = normalize(normalMatrix * vec3(0., 1., 0.));'
+          : 'vP = position.xy; vTa = normalize(normalMatrix * vec3(1., 0., 0.)); vBi = normalize(normalMatrix * vec3(0., 1., 0.));'));
+        sh.fragmentShader = FOAM_GLSL + '\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+          vec2 wp = vP + .006 * vec2(fn(vP * 30. + uT * .05), fn(vP * 30. + 40.)); float px = length(fwidth(vP));
+          float big = fn(vP * 7. + 3.), w1 = 1. - smoothstep(.25, .7, px * 42.), w2 = 1. - smoothstep(.25, .7, px * 105.), w3 = 1. - smoothstep(.25, .7, px * 230.), w4 = 1. - smoothstep(.25, .7, px * 480.);
+          vec4 a4 = cells(wp * 480., 1., 0.), a3 = cells(wp * 230. + 11., .85, .05), a2 = cells(wp * 105. + 5., .2 + .5 * big, .12), a1 = cells(wp * 42. + 23., ${edge ? '.05' : '.3 * smoothstep(.45, .8, big)'}, .16);
+          vec2 sl = a4.xy * .35 * w4; float ao = mix(1., .86 + .14 * smoothstep(0., .5, a4.z), w4), thin = 0.;
+          if (a3.z > 0.) { sl = mix(sl, a3.xy * .5, w3); ao = mix(ao, .9 + .1 * (1. - a3.w), w3); } else ao *= mix(1., .93, w3);
+          if (a2.z > 0.) { sl = mix(sl, a2.xy * .62, w2); ao = mix(ao, .97 - .16 * smoothstep(.78, 1., a2.w), w2); thin = .35 * (1. - a2.w) * w2; }
+          if (a1.z > 0.) { sl = mix(sl, mix(sl, a1.xy * .8, .75), w1); ao = mix(ao, ao * (.93 - .2 * smoothstep(.84, 1., a1.w)), w1); thin = max(thin, .5 * (1. - a1.w) * w1); }
+          float pt = fn(vP * 4.5 + 9.) * .6 + fn(vP * 13.) * .4, yeast = smoothstep(.56, .8, fn(vP * vec2(9., 11.) + 60.) * .65 + fn(vP * 34.) * .35);
+          vec3 cream = mix(vec3(.80, .69, .49), vec3(.62, .47, .255), pt * .8); cream = mix(cream, vec3(.40, .255, .11), yeast * .5); cream = mix(cream, vec3(.52, .36, .13), thin);
+          diffuseColor.rgb = cream * ao * mix(.92, 1., uK);`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          normal = normalize(normal + (vTa * sl.x + vBi * sl.y) * ${edge ? '.35' : '.95'});`);
+      }; m.customProgramCacheKey = () => 'foam' + edge; return m;
     }
     function makeFoam(parent) {
-      const g = new THREE.Group(), RF = .632, tx = (u, v) => { const t = foamTexture().clone(); t.repeat.set(u, v); t.needsUpdate = true; return t; }; g.visible = false; parent.add(g);
-      const side = new THREE.Mesh(new THREE.CylinderGeometry(RF, RF, 1, 64, 1, true).translate(0, .5, 0), new THREE.MeshStandardMaterial({ map: tx(8, 1), roughness: .6 })); g.add(side);
-      const top = new THREE.Mesh(new THREE.RingGeometry(.001, RF, 72, 16), new THREE.MeshStandardMaterial({ map: tx(2.4, 2.4), roughness: .5 })); top.rotation.x = -Math.PI / 2; g.add(top);
+      const g = new THREE.Group(), RF = .632; g.visible = false; parent.add(g);
+      const side = new THREE.Mesh(new THREE.CylinderGeometry(RF, RF, 1, 64, 1, true).translate(0, .5, 0), foamMat(1)); g.add(side);
+      const top = new THREE.Mesh(new THREE.RingGeometry(.001, RF, 96, 34), foamMat(0)); top.rotation.x = -Math.PI / 2; g.add(top);
       const inst = (geo, n, mat) => { const q = new THREE.InstancedMesh(geo, mat, n); q.frustumCulled = false; GRAINS.push({ q, n, hi: geo, lo: geo }); return q; };
-      const nb = 700, pop = inst(new THREE.SphereGeometry(1, 12, 6, 0, 6.283, 0, Math.PI / 2), nb, new THREE.MeshPhysicalMaterial({ color: 0xfff6e2, roughness: .08, transparent: true, opacity: .62, clearcoat: 1, depthWrite: false })); g.add(pop);
-      const nr = 260, rise = inst(new THREE.IcosahedronGeometry(1, 1), nr, new THREE.MeshStandardMaterial({ color: 0xfffbe8, roughness: .15, transparent: true, opacity: .75 })); rise.visible = false; parent.add(rise);
-      const mk = n => Array.from({ length: n }, () => ({ a: rng() * 6.283, r: Math.sqrt(rng()), f: rng(), v: .35 + rng() * .8, s: .008 + Math.pow(rng(), 3) * .05 }));
+      // 투명한 얇은 막 기포: 가운데는 거의 안 보이고 테두리만 빛남
+      const film = new THREE.MeshPhysicalMaterial({ color: 0xfff3d8, roughness: .04, clearcoat: 1, transparent: true, depthWrite: false }); film.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'float fz = pow(1. - abs(dot(normalize(vViewPosition), normal)), 2.2); diffuseColor.a = .05 + .55 * fz; outgoingLight = mix(outgoingLight, outgoingLight * 1.15, fz);\n#include <opaque_fragment>'); };
+      const nb = 130, pop = inst(new THREE.SphereGeometry(1, 20, 9, 0, 6.283, 0, Math.PI / 2), nb, film); g.add(pop);
+      const nr = 420, rise = inst(new THREE.IcosahedronGeometry(1, 1), nr, new THREE.MeshStandardMaterial({ color: 0xfff6d6, roughness: .15, transparent: true, opacity: .55, depthWrite: false })); rise.visible = false; parent.add(rise);
+      const mk = n => Array.from({ length: n }, () => ({ a: rng() * 6.283, r: Math.sqrt(rng()), f: rng(), v: .35 + rng() * .8, s: .005 + Math.pow(rng(), 2.4) * .017 }));
       return { g, side, top, pop, rise, pb: mk(nb), rb: mk(nr), t: rng() * 50 };
     }
     // h: 발효 경과 시간(-1이면 발효 아님), yl: 액면 높이
     function runFoam(F, h, yl, see, dt) {
       const k = foamLevel(h), z = fizzLevel(h), H = .24 * k; F.g.visible = see && k > .015; F.rise.visible = see && z > .02; if (!F.g.visible && !F.rise.visible) return; F.t += dt;
-      const bump = (x, y) => (Math.sin(x * 9 + F.t * .5) * Math.cos(y * 8 - F.t * .42) * .5 + Math.sin(x * 21 - F.t * .9 + y * 17) * .22 + Math.sin(y * 27 + F.t * 1.1) * .14) * .03 * Math.min(1, k * 1.6);
+      // 몽글몽글 솟은 표면: 둥근 덩어리를 겹치고 천천히 움직임
+      const lump = (x, y, f, p) => { const a = Math.sin(x * f + p + 1.3 * Math.sin(y * f * .7 + p)), b = Math.sin(y * f * 1.13 - p * .8 + 1.1 * Math.sin(x * f * .6)); return 1 - Math.abs(a * b); };
+      const bump = (x, y) => ((lump(x, y, 7, F.t * .09) - .6) * .05 + (lump(x + 3, y, 17, F.t * .16) - .6) * .022 + (lump(x, y + 5, 39, F.t * .25) - .6) * .008) * Math.min(1, k * 1.5);
+      [F.side, F.top].forEach(q => { q.material.userData.u.uT.value = F.t * (.25 + .9 * z); q.material.userData.u.uK.value = k; });
       if (F.g.visible) {
-        F.g.position.y = yl; F.side.scale.y = Math.max(.004, H); F.side.material.map.repeat.y = Math.max(.02, H * 2);
+        F.g.position.y = yl; F.side.scale.y = Math.max(.004, H);
         const P = F.top.geometry.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), e = 1 - Math.pow(Math.hypot(x, y) / .632, 6); P.setZ(i, H + bump(x, y) * e); } P.needsUpdate = true; F.top.geometry.computeVertexNormals();
         for (let i = 0; i < F.pop.count; i++) { const u = F.pb[i]; u.f += dt * u.v * (.3 + .9 * z); if (u.f >= 1) { u.f = 0; u.a = Math.random() * 6.283; u.r = Math.sqrt(Math.random()); }
           const r = u.r * .6, x = Math.cos(u.a) * r, y = Math.sin(u.a) * r, sz = u.f < .9 ? u.s * (.35 + .75 * Math.sqrt(u.f)) : u.s * 1.06 * (1 - (u.f - .9) * 10);
           _gp.set(x, H + bump(x, y) - sz * .15, -y); _gs.setScalar(Math.max(1e-5, sz * (.5 + .5 * k))); F.pop.setMatrixAt(i, _gm.compose(_gp, _gq.identity(), _gs)); } F.pop.instanceMatrix.needsUpdate = true;
       }
-      if (F.rise.visible) { for (let i = 0; i < F.rise.count; i++) { const u = F.rb[i]; u.f = (u.f + dt * u.v * .55) % 1; const r = u.r * .6, w = Math.sin(u.f * 22 + u.a * 5) * .012; _gp.set(Math.cos(u.a) * r + w, 1.14 + u.f * Math.max(.01, yl - 1.16), Math.sin(u.a) * r + w); _gs.setScalar(i / F.rb.length < z ? .0045 + u.s * .28 * (.6 + .6 * u.f) : 1e-5); F.rise.setMatrixAt(i, _gm.compose(_gp, _gq.identity(), _gs)); } F.rise.instanceMatrix.needsUpdate = true; }
+      if (F.rise.visible) { for (let i = 0; i < F.rise.count; i++) { const u = F.rb[i]; u.f = (u.f + dt * u.v * .55) % 1; const r = u.r * .6, w = Math.sin(u.f * 22 + u.a * 5) * .012; _gp.set(Math.cos(u.a) * r + w, 1.14 + u.f * Math.max(.01, yl - 1.16), Math.sin(u.a) * r + w); _gs.setScalar(i / F.rb.length < z ? .0016 + u.s * .2 * (.6 + .6 * u.f) : 1e-5); F.rise.setMatrixAt(i, _gm.compose(_gp, _gq.identity(), _gs)); } F.rise.instanceMatrix.needsUpdate = true; }
     }
 
     function makeDome(r, h, hole = true) {
