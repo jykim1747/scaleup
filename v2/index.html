@@ -913,7 +913,11 @@
       { Param_Key:'yeast_rehydrate_mode', Category:'공정물리', Label:'효모 수화(0 이송 후, 1 물, 2 워트)', Value:2, Unit:'mode' },
       { Param_Key:'yeast_rehydrate_min', Category:'공정물리', Label:'효모 수화 대기', Value:20, Unit:'분' },
       { Param_Key:'man_hwt_cip_min', Category:'작업자수동', Label:'온수조 CIP 세척(주 1회, 0=안 함)', Value:0, Unit:'분' },
+      { Param_Key:'man_mash_cip_off_min', Category:'작업자수동', Label:'당화조 CIP 해체', Value:10, Unit:'분' },
       { Param_Key:'man_cip_move_min', Category:'작업자수동', Label:'CIP 이동·체결', Value:25, Unit:'분' },
+      { Param_Key:'pa_target_c', Category:'증류', Label:'증류 폐액 배출 온도', Value:50, Unit:'℃' },
+      { Param_Key:'pa_water_c', Category:'증류', Label:'희석하는 물 온도', Value:15, Unit:'℃' },
+      { Param_Key:'pa_water_lpm', Category:'증류', Label:'희석하는 물 유량', Value:50, Unit:'L/분' },
       { Param_Key:'man_still_finish_min', Category:'작업자수동', Label:'증류 폐액/정리', Value:20, Unit:'분' },
       { Param_Key:'mgr_mash_setup_min', Category:'관리자수동', Label:'PLC/63℃ 확인', Value:20, Unit:'분' },
       { Param_Key:'mgr_qc_sampling_min', Category:'관리자수동', Label:'QC 시료/기록', Value:20, Unit:'분' },
@@ -1494,7 +1498,9 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
 
           const tLeesEnd = schedRole('worker', 'CART_LEES', `맥아박 배출 (${wetLeesKg}kg · ${leesTrips}회 왕복)`, mashEndForLees, leesTotalMin, { leesTrips });
           const tCipMove = schedRole('worker', 'CIP_200', '당화조 CIP 이동·체결', tLeesEnd, Number(p.man_cip_move_min) || 25);
-          const tMashCipEnd = schedEquip('CIP_200', '당화조 CIP 세척 순환', tCipMove, cipMin, 'cip');
+          let tMashCipEnd = schedEquip('CIP_200', '당화조 CIP 세척 순환', tCipMove, cipMin, 'cip');
+          const mashCipOff = Math.max(0, Number(p.man_mash_cip_off_min ?? 10));
+          if (mashCipOff > 0) tMashCipEnd = schedRole('worker', 'CIP_200', `당화조 CIP 해체 (${mashCipOff}분)`, tMashCipEnd, mashCipOff, { stage: 'cip_hose_off' });
           // 온수조는 3차 워트를 보관하므로 그 주 마지막 당화가 끝난 뒤 세척 (0분 = 안 함). CIP 키트가 하나라 당화조 CIP 다음에 시작
           const hwtCipMin = Math.max(0, Number(p.man_hwt_cip_min) || 0);
           if (hwtCipMin > 0 && !hasLaterMashThisWeek) {
@@ -1585,15 +1591,17 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
           lowWinesStockL = Math.max(0, lowWinesStockL - useLowL);
           spiritStagedL += useLowL;
 
-          // (3) 1차 증류 후 세척: 평상시 배출·정리(시트 man_still_finish_min), 5일마다 약품 CIP(50분)
+          // (3) 1차 증류 후: 폐액(약 98℃)에 물을 섞어 배관이 견디는 온도로 식혀 폐수처리장으로 배출. 5일마다 이어서 약품 CIP(50분)
+          // 섞는 물 = 폐액 × (98 - 목표) / (목표 - 물 온도). 폐액과 물을 같이 흘리므로 물이 다 들어갈 때까지 걸림
+          const paL = Math.round(washChargeL * 0.65), paT = Number(p.pa_target_c ?? 50), paW = Number(p.pa_water_c ?? 15);
+          const paWaterL = paT >= 98 ? 0 : Math.round(paL * (98 - paT) / Math.max(1, paT - paW) / 10) * 10;
+          const drainMin = Math.max(Math.max(1, Number(p.man_still_finish_min) || 20), Math.ceil(paWaterL / Math.max(1, Number(p.pa_water_lpm ?? 50))));
+          const paEnd = schedRole('worker', 'STILL_WASH', `Pot ale 희석 배출·정리 (${drainMin}분${paWaterL ? `, 물 ${paWaterL.toLocaleString()}L` : ''})`, washEnd, drainMin, { stage: 'wash_drain', paL, paWaterL, paT });
           if (d % 5 === 0) {
-            let cStart = schedRole('worker', 'STILL_WASH', '워시스틸 CIP 연결 (5분)', washEnd, 5, 'prep', { stage: 'cip_hose_on' });
+            let cStart = schedRole('worker', 'STILL_WASH', '워시스틸 CIP 연결 (5분)', paEnd, 5, 'prep', { stage: 'cip_hose_on' });
             cStart = schedEquip('STILL_WASH', '워시스틸 약품 CIP (30분)', cStart, 30, 'cip', { stage: 'wash_cip' });
             cStart = schedEquip('STILL_WASH', '워시스틸 물 헹굼 (10분)', cStart, 10, 'cip', { stage: 'wash_rinse' });
             schedRole('worker', 'STILL_WASH', '워시스틸 CIP 해체 (5분)', cStart, 5, 'prep', { stage: 'cip_hose_off' });
-          } else {
-            const finishMin = Math.max(1, Number(p.man_still_finish_min) || 20);
-            schedRole('worker', 'STILL_WASH', `Pot ale 배출·정리 (${finishMin}분)`, washEnd, finishMin, { stage: 'wash_rinse' });
           }
         }
 
@@ -1990,9 +1998,10 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         ? new THREE.MeshPhysicalMaterial({ color: 0xf3e6bd, roughness: 0.25, transparent: true, opacity: 0.5, depthWrite: false })
         : new THREE.MeshStandardMaterial({ color: colorHex, metalness: 0.55, roughness: 0.35 });
       const offMat = kind === 'conveyor' ? new THREE.MeshStandardMaterial({ color: 0xdfe3e1, roughness: 0.42 }) : MAT.sts;
-      const pipe = new THREE.Mesh(new THREE.TubeGeometry(curve, kind === 'hose' ? 40 : 160, radius, 16, false), kind === 'hose' ? onMat : offMat);
+      const pipe = new THREE.Mesh(new THREE.TubeGeometry(curve, kind === 'hose' ? 120 : 160, radius, 16, false), kind === 'hose' ? onMat : offMat);
       pipe.userData = { fixed: kind !== 'hose', onMat, offMat };
       pipe.visible = kind !== 'hose';
+      if (kind === 'hose') hosePipes[flowKey] = { pipe, curve };
       pipe.castShadow = true;
       scene.add(pipe);
       const bGeo = new THREE.SphereGeometry(radius * 1.5, 8, 8);
@@ -2188,7 +2197,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
 
     // 이동 장비의 보관 위치와 작업 위치 (x, z)
     const LEES_HOME = [-8.02, -1.27], LEES_OUT = [-7.7, -6.1], LEES_PARK = [-4.6, -2.85];
-    const CIP_HOME = [-6.56, -3.1], CIP_MASH = [-8.3, 0.35];
+    const CIP_HOME = [-6.56, -3.1], CIP_MASH = [-7.7, -1.0], CIP_STILL = [2.75, 0];
     const LADDER_HOME = [-3.35, -2.6, 0];
     const PUMP_HOME = [-5.62, -2.95];
     const ALC_HOME = [10.4, -0.4], ALC_WORK = [7.6, -0.35];
@@ -2197,8 +2206,13 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
     const fermValve = id => { const [x, z] = FERM_XZ[id], [a, b] = FERM_DIR(id); return [x + a * 0.8, 0.4, z + b * 0.8]; };
     const pumpAt = id => { const [x, z] = FERM_XZ[id]; return /[12]$/.test(id) ? [x + 0.25, z - 1.65] : [x - 1.75, z - 0.2]; };
     const STILL_IN = [1.0, 0.95, -1.3]; // 발효액 고정 배관의 아래쪽 연결구 (높이와 자리는 추정)
+    // CIP 연결: [탱크, 카트 자리, 공급 연결구, 회수 연결구, 호스가 휘는 쪽] 공정도: 발효조는 탱크 옆 1.5인치 밸브, 당화조·온수조·서지탱크는 배치도의 탱크 옆 CIP 밸브. 워시스틸은 저장조 배관 끝 밸브(공급)와 하단 배출 밸브(회수)로 봄
+    const CIP_AT = [...Object.entries(FERM_XZ).map(([id, [x, z]]) => /[12]$/.test(id) ? [id, [x - 1.0, z - 1.5], [x + .7, .58, z - .4], [x, .4, z - .8], 1] : [id, [x - 1.5, z - .95], [x - .4, .58, z - .7], [x - .8, .4, z], -1]),
+      ['MASH_1', CIP_MASH, [-9.16, .62, -2.14], [-9.4, .42, .1], -1], ['STILL_WASH', CIP_STILL, [3.95, .4, -.98], [1.85, .42, -1.28], -1]];
+    let cipFlow = {}, hoseView = false;
     const WORT_OUT = [-7.33, 0.4, 2.2]; // 열교환기 워트 출구 (자리는 추정)
     let hoseOn = {};
+    const hosePipes = {}, carryCoils = {}; // 바닥에 깔린 호스, 사람이 들고 가는 호스
     const hungHoses = {}; // 걸이에 걸린 호스. 쓰는 동안에는 걸이에서 사라짐
     // 벽 호스걸이: 반원 받침에 감아 걸고 양 끝은 아래로 늘어뜨려 물이 빠지게 함
     function addHoseRack(x, y, z, ry, hoses) {
@@ -2221,6 +2235,9 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         hose.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'centripetal'), 70 * N, r, 14, false), new THREE.MeshStandardMaterial({ color: h.color, roughness: 0.42, metalness: 0.05 })));
         [[cx - R0 - 0.01, -drop - 0.24, z0], [cx + R0 + 0.01, -drop - 0.32, ze]].forEach(([a, b, c]) => { add(new THREE.CylinderGeometry(r * 1.1, r * 1.1, 0.07, 20), MAT.sts, a, b, c, 0, 0, hose); add(new THREE.CylinderGeometry(r * 1.6, r * 1.6, 0.014, 24), MAT.sts, a, b - 0.04, c, 0, 0, hose); });
         g.add(hose); hungHoses[h.key] = hose;
+        const coil = new THREE.Group(), cr = Math.max(2, N), cm = new THREE.MeshStandardMaterial({ color: h.color, roughness: 0.42 });
+        for (let k = 0; k < cr; k++) { const q = new THREE.Mesh(new THREE.TorusGeometry(0.27, r, 12, 44), cm); q.rotation.y = Math.PI / 2; q.scale.y = 1.25; q.position.x = (k - (cr - 1) / 2) * r * 1.7; q.castShadow = true; coil.add(q); }
+        coil.visible = false; scene.add(coil); carryCoils[h.key] = coil;
         const c = document.createElement('canvas'); c.width = 384; c.height = 96; const t = c.getContext('2d');
         t.fillStyle = '#ffffff'; t.fillRect(0, 0, 384, 96); t.fillStyle = '#' + new THREE.Color(h.color).getHexString(); t.fillRect(0, 0, 22, 96);
         t.fillStyle = '#1b2624'; t.font = '600 44px "IBM Plex Sans KR", sans-serif'; t.textAlign = 'center'; t.textBaseline = 'middle'; t.fillText(h.name, 203, 50, 340);
@@ -2263,7 +2280,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
       if (!group) return;
       let at = home, pos = { x: home[0], z: home[1] };
       for (const mv of moves) {
-        const span = (mv.end - mv.start) * (mv.frac || 0.7), s0 = mv.back ? mv.end - span : mv.start;
+        const span = (mv.end - mv.start) * (mv.frac || 0.7), s0 = mv.back ? mv.end - span : mv.start + (mv.end - mv.start) * (mv.s || 0);
         if (m < s0) break;
         const k = (m - s0) / span;
         if (k >= 1) { at = mv.to; pos = { x: at[0], z: at[1] }; continue; }
@@ -3081,7 +3098,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
       addFlowPipe([[-9.95, 1.05, -0.7], [-9.95, 0.4, -0.7], [-10.02, 0.4, 0.15]], 0xc9861f, 0.026, 'wort_dir', 3, 'pipe');
       addFlowPipe([[-10.02, 0.42, 0.32], [-10.5, 0.42, 0.32], [-10.5, 2.36, 0.32], [-10.35, 2.36, -0.75], [-10.35, 2.1, -0.85]], 0xc9861f, 0.026, 'wort_rec', 6, 'pipe');
       addFlowPipe([[-9.81, 0.6, 1.5], [-9.81, 0.22, 1.5], [-10.02, 0.22, 1.5], [-10.02, 0.22, 0.55]], 0xc9861f, 0.026, 'wort_sp', 3, 'pipe');
-      addFlowPipe([[-10.02, 0.3, 0.32], [-8.9, 0.3, 0.32], [-8.9, 0.3, 2.35], [-7.8, 0.3, 2.35]], 0xc9861f, 0.026, 'wort_phe', 6, 'pipe');
+      addFlowPipe([[-10.02, 0.3, 0.32], [-8.9, 0.3, 0.32], [-8.9, 2.5, 0.32], [-8.9, 2.5, 2.35], [-7.95, 2.5, 2.35], [-7.95, 0.3, 2.35], [-7.8, 0.3, 2.35]], 0xc9861f, 0.026, 'wort_phe', 6, 'pipe');
       // 워트 → 발효조는 식품용 호스 (연결했을 때만)
 Object.keys(FERM_XZ).forEach(id => {
         const v = fermValve(id), [a, b] = FERM_DIR(id), end = a ? [v[0] + a * .6, v[2] - .25] : [v[0] - .2, v[2] + b * .55];
@@ -3101,7 +3118,14 @@ Object.keys(FERM_XZ).forEach(id => {
       addFlowPipe([[4.11, 0.3, -1.89], [4.11, 0.1, -1.89], [4.11, 0.1, -3.42], [7.45, 0.1, -3.42], [7.45, 1.95, -3.42], [7.45, 1.95, -2.7], [7.9, 1.95, -2.7]], 0xe0a030, 0.022, 'low_to_spirit', 8, 'pipe');
       addFlowPipe([[5.63, 0.3, -1.89], [5.63, 0.18, -1.89], [5.63, 0.18, -3.34], [7.56, 0.18, -3.34], [7.56, 1.83, -3.34], [7.56, 1.83, -2.6], [7.9, 1.83, -2.6]], 0xd9b52a, 0.022, 'ht_to_spirit', 7, 'pipe');
       // 본류 → 3번 제성조 호스
-      addFlowPipe([[6.97, 0.3, -1.89], [7.6, 0.35, -0.35], [6.6, 0.1, 0.6], [5.97, 1.4, 1.65]], 0x4aa3c7, 0.03, 'hearts_to_tank3', 6);
+      addFlowPipe([[6.97, 0.3, -1.25], [7.05, 0.16, -1.0], [7.3, 0.05, -0.6], [7.5, 0.2, -0.38], [7.6, 0.35, -0.35]], 0x4aa3c7, 0.024, 'alc_a', 3);
+      addFlowPipe([[7.6, 0.5, -0.3], [7.45, 0.3, 0.05], [7.0, 0.05, 0.4], [6.4, 0.05, 0.75], [6.1, 0.4, 1.0], [5.97, 1.4, 1.25]], 0x4aa3c7, 0.024, 'alc_b', 5);
+      // CIP 호스: 카트 → 세척볼(공급), 탱크 하단 → 카트(회수)
+      CIP_AT.forEach(([id, c, sv, rv, sgn]) => {
+        const f = (t, a, b, off) => [c[0] + (t[0] - c[0]) * a + off * (t[2] - c[1]) * .12, b, c[1] + (t[2] - c[1]) * a - off * (t[0] - c[0]) * .12];
+        const line = (t, o) => [[c[0] + o * .1, .52, c[1] + .1], [...f(t, .22, .1, o)], [...f(t, .5, .04, o * 2)], [...f(t, .8, Math.min(.12, t[1] * .4), o)], t];
+        addFlowPipe(line(sv, sgn), 0x2f7fb5, 0.021, 'cips_' + id, 4); addFlowPipe(line(rv, -sgn).reverse(), 0x7fb4d6, 0.021, 'cipr_' + id, 4);
+      });
       // 스피릿 세이프 → 수취탱크
       addFlowPipe([[5.0, 1.56, -1.72], [4.11, 1.56, -1.72], [4.11, 1.05, -1.72]], 0xe0a030, 0.02, 'wash', 4, 'pipe');
       addFlowPipe([[5.82, 1.56, -1.72], [6.97, 1.56, -1.72], [6.97, 1.05, -1.72]], 0xf0dc8a, 0.02, 'spirit', 4, 'pipe');
@@ -3130,8 +3154,33 @@ Object.keys(FERM_XZ).forEach(id => {
         sup([[5.75, ys, zh], [5.75, ys, -2.42], [5.75, 2.07, -2.42]], 'chw_wash', 3, 0.018); ret([[4.91, yr, zh], [4.91, yr, -2.42], [4.91, 2.07, -2.42]], 'chw_wash', 3, 0.018);
         sup([[4.81, ys, zh], [4.81, ys, -2.26], [4.81, 1.76, -2.26], [4.81, 1.76, -2.36]], 'chw_spirit', 3, 0.018); ret([[5.65, yr, zh], [5.65, yr, -2.26], [5.65, 1.76, -2.26], [5.65, 1.76, -2.36]], 'chw_spirit', 3, 0.018);
       }
-      // 호스걸이: 발효실 벽(워트, CIP), 워시스틸 옆 벽(워시), 알코올펌프 뒤 벽(제성조)
-      addHoseRack(-1.45, 1.72, -3.78, 0, [{ key: 'wort', name: '워트', color: 0xc9861f, loops: 4, drop: 0.95 }, { key: 'cip1', name: 'CIP 공급', color: 0x2f7fb5, loops: 3, drop: 0.85, r: 0.021 }, { key: 'cip2', name: 'CIP 회수', color: 0x7fb4d6, loops: 3, drop: 0.85, r: 0.021 }]);
+      { // 고정 CIP 배관 (공정도 Φ38). 호스는 배관 입구까지만 연결하고, 그 뒤는 배관으로 흐름
+        const B = 0x2f7fb5, C = 0x7fb4d6, fx = (id, pts, col, n) => addFlowPipe(pts, col, .02, 'cfix_' + id, n, 'pipe');
+        const port = (x, y, z, dir) => { const v = new THREE.Mesh(new THREE.BoxGeometry(.08, .09, .08), MAT.blue), c = new THREE.Mesh(new THREE.CylinderGeometry(.036, .036, .018, 24), MAT.sts); v.position.set(x, y, z); c.position.set(x + dir[0] * .05, y, z + dir[1] * .05); if (dir[0]) c.rotation.z = Math.PI / 2; else c.rotation.x = Math.PI / 2; scene.add(v, c); };
+        // 배치도: 탱크마다 상부 세척볼에서 옆으로 내려온 관 끝에 1.5인치 밸브
+        fx('MASH_1', [[-9.16, .62, -2.14], [-9.22, .62, -2.14], [-9.22, 2.32, -2.14], [-9.7, 2.42, -1.45]], B, 5);
+        fx('surge', [[-9.36, .62, 2.42], [-9.36, 2.3, 2.42], [-9.7, 2.42, 1.75]], B, 3);
+        fx('HWT_4T', [[-5.02, .62, 1.85], [-5.02, 2.72, 1.85], [-5.6, 2.86, 2.25]], B, 4);
+        fx('MASH_1', [[-9.81, .5, .1], [-9.6, .5, .1], [-9.4, .42, .1]], C, 2);
+        port(-9.2, .62, -2.14, [1, 0]); port(-9.36, .62, 2.42, [0, 1]); port(-5.02, .62, 1.85, [0, -1]); port(-9.44, .42, .1, [1, 0]);
+        // 증류 쪽: 저장조 배관 끝 밸브 → CIP 펌프(P-04) → 워시스틸 목(S-AV-13)과 몸통(S-AV-12) 세척볼, 하단 배출 밸브로 회수
+        fx('STILL_WASH', [[3.95, .4, -.98], [3.95, .22, -1.08], [3.2, .22, -1.08], [3.2, .22, -1.25]], B, 4);
+        fx('STILL_WASH', [[3.2, .36, -1.4], [3.2, 1.9, -1.4], [2.75, 1.9, -1.95]], B, 4);
+        fx('STILL_WASH', [[3.2, 1.9, -1.4], [3.2, 2.85, -1.4], [2.4, 2.85, -2.2]], B, 3);
+        fx('STILL_WASH', [[2.205, .5, -2.1], [1.9, .36, -1.75], [1.85, .42, -1.28]], C, 3);
+        port(3.95, .4, -1.02, [0, 1]); port(1.85, .42, -1.32, [0, 1]);
+        const pump = new THREE.Group(), add = (geo, mat, x, y, z, rx = 0) => { const q = new THREE.Mesh(geo, mat); q.position.set(x, y, z); q.rotation.x = rx; q.castShadow = true; pump.add(q); };
+        add(new THREE.BoxGeometry(.26, .06, .5), MAT.stsDark, 0, .03, 0); add(new THREE.CylinderGeometry(.1, .1, .08, 28), MAT.sts, 0, .22, .16, Math.PI / 2); add(new THREE.CylinderGeometry(.085, .085, .24, 28), MAT.blue, 0, .22, -.04, Math.PI / 2);
+        pump.position.set(3.2, 0, -1.5); registerEquip('PUMP_CIP_DIST', pump, '증류실 CIP 펌프');
+      }
+      { // 증류 폐액: 하단에서 나온 폐액에 물을 섞어 배수구로 (물 연결 자리와 배수구는 임시)
+        addFlowPipe([[2.205, .5, -2.05], [1.7, .2, -1.7], [1.5, .16, -1.0]], 0xb0552b, .026, 'pa_hot', 4, 'pipe');
+        addFlowPipe([[.29, 1.0, -1.02], [.42, 1.0, -1.02], [.42, .16, -1.02], [1.5, .16, -1.0]], 0x3f9fd0, .022, 'pa_water', 5, 'pipe');
+        addFlowPipe([[1.5, .16, -1.0], [1.5, .16, -.72], [1.5, .02, -.66]], 0xc99a6a, .03, 'pa_mix', 2, 'pipe');
+        const d = new THREE.Mesh(new THREE.CylinderGeometry(.13, .13, .012, 32), MAT.stsDark); d.position.set(1.5, .012, -.62); scene.add(d);
+      }
+      // 호스걸이: 서지탱크와 열교환기 사이 뒷벽(워트, CIP), 워시스틸 옆 벽(워시), 알코올펌프 뒤 벽(제성조)
+      addHoseRack(-8.75, 1.72, 3.96, Math.PI, [{ key: 'wort', name: '워트', color: 0xc9861f, loops: 4, drop: 0.95 }, { key: 'cip1', name: 'CIP 공급', color: 0x2f7fb5, loops: 3, drop: 0.85, r: 0.021 }, { key: 'cip2', name: 'CIP 회수', color: 0x7fb4d6, loops: 3, drop: 0.85, r: 0.021 }]);
       addHoseRack(0.27, 1.72, -0.35, Math.PI / 2, [{ key: 'suc', name: '워시 흡입', color: 0x9a6bb8, loops: 2, drop: 0.6 }, { key: 'dis', name: '워시 이송', color: 0x9a6bb8, loops: 5, drop: 0.95 }]);
       addHoseRack(10.4, 1.72, -3.97, 0, [{ key: 'alc1', name: '제성 흡입', color: 0x4aa3c7, loops: 2, drop: 0.6, r: 0.021 }, { key: 'alc2', name: '제성 이송', color: 0x4aa3c7, loops: 4, drop: 0.85, r: 0.021 }]);
       // 쿨링타워 → 1단 콘덴서
@@ -3800,9 +3849,9 @@ if (id === 'SILO_2T') {
         else if (isWash && xferTk && m > xferTk.end && distTk && m < distTk.start) {
           res.val = distTk.chargeL || cap; res.status = '장입 완료'; stage = '가열 대기'; abv = 8.0;
         } else if (isWash && distTk && m > distTk.end) {
-          const fin = day.tasks.find(tk => tk.stage === 'wash_rinse' && tk.start >= distTk.end);
+          const fin = day.tasks.find(tk => tk.stage === 'wash_drain' && tk.start >= distTk.end);
           const endL = (distTk.chargeL || cap) * 0.65, k = fin ? THREE.MathUtils.clamp((m - fin.start) / Math.max(1, fin.end - fin.start), 0, 1) : 0;
-          res.val = Math.round(endL * (1 - k)); if (res.val > 0) { res.status = '폐액 배출'; stage = '폐액 배출'; }
+          res.val = Math.round(endL * (1 - k)); if (res.val > 0) { res.status = '폐액 배출'; stage = fin && fin.paWaterL ? `폐액 배출 (물 섞어 ${fin.paT}℃)` : '폐액 배출'; }
         } else if (!isWash) {
           const ramp = t => THREE.MathUtils.clamp((m - t.start) / Math.max(1, t.end - t.start), 0, 1);
           const low = day.tasks.find(tk => tk.stage === 'low_to_spirit' && (!distTk || tk.start >= distTk.end)), ht = day.tasks.find(tk => tk.stage === 'ht_to_spirit');
@@ -3924,13 +3973,120 @@ if (id === 'SILO_2T') {
         .join('');
     }
 
+    // 호스 작업: 걸이에서 내림 → 들고 감 → 연결하며 깔기, 끝나면 반대로 풀어서 다시 걸기.
+    // 위치를 작업 시간의 비율로 정하므로 재생 속도나 시간 이동과 상관없이 늘 같은 동작이 나옴
+    const RACK_WASH = [.95, -.4, .27, -.45], RACK_WORT = [-8.29, 3.2, -8.29, 3.96], RACK_CIP = [-8.95, 3.2, -8.95, 3.96], RACK_ALC = [10.4, -3.2, 10.4, -3.97];
+    function walkPath(a, b) {
+      const nook = p => p[0] < -7.9 && p[1] > 2.6, gap = [[-8.4, 2.6], [-8.35, 1.2]]; // 서지탱크와 열교환기 사이 통로
+      if (nook(a) && nook(b)) return [a, b];
+      if (nook(a)) return [a, gap[0], ...walkPath(gap[1], b)];
+      if (nook(b)) return [...walkPath(a, gap[1]), gap[0], b];
+      const pts = [a], door = [[-.45, -2.85], [.55, -2.85]];
+      const near = p => p[0] < .2 ? (p[1] > -1.6 ? [[-2.1, -1.7]] : []) : (p[1] > -1.5 ? [[.62, -1.2]] : []);
+      if ((a[0] < .2) !== (b[0] < .2)) pts.push(...near(a), ...(a[0] < .2 ? door : [...door].reverse()), ...near(b).reverse());
+      else if ((a[0] > 9.6 && a[1] < -2) !== (b[0] > 9.6 && b[1] < -2) && a[0] > 6 && b[0] > 6) pts.push([9.9, -1.0]);
+      pts.push(b); return pts;
+    }
+    function alongPath(pts, u) {
+      const L = pts.slice(1).map((q, i) => Math.hypot(q[0] - pts[i][0], q[1] - pts[i][1])); let d = Math.min(1, Math.max(0, u)) * L.reduce((x, y) => x + y, 0);
+      for (let i = 0; i < L.length; i++) { if (d <= L[i] || i === L.length - 1) { const k = L[i] ? Math.min(1, d / L[i]) : 0; return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * k, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * k, pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]]; } d -= L[i]; }
+      return [...pts[0], 0, 0];
+    }
+    function hoseWork(day, man, m, srcF) {
+      hoseOn = {}; cipFlow = {};
+      const jobs = [], out = {}, lay = {}, coils = {}; // out: 걸이에서 내려간 호스, lay: 깔린 비율, coils: 누가 몇 바퀴 들고 있는지
+      const curveWalk = (key, back) => { const c = hosePipes[key].curve, q = []; for (let i = 0; i <= 14; i++) { const v = c.getPointAt(.12 + i / 14 * .76); q.push([v.x, v.z]); } return back ? q.reverse() : q; };
+      // S(시작, 끝, 자리, {행동}) 서서 하는 일, W(시작, 끝, 다음 자리) 걷기, L(시작, 끝, 다음 자리, 호스, 되감기) 깔거나 감으며 걷기
+      const S = (a, b, at, o = {}) => ({ a, b, at, ...o }), W = (a, b, at, o = {}) => ({ a, b, at, walk: 1, ...o }), L = (a, b, at, key, back, o = {}) => ({ a, b, at, walk: 1, key, back, ...o });
+      const pair = (on, off, spec) => { if (on) jobs.push({ on, off, ...spec }); };
+      if (srcF) {
+        const v = fermValve(srcF), [dx, dz] = FERM_DIR(srcF), [px, pz] = pumpAt(srcF), suc = 'suc_' + srcF, dis = 'dis_' + srcF;
+        const V = [v[0] + dx * .5 - Math.abs(dz) * .3, v[2] + dz * .5 + Math.abs(dx) * .32, v[0], v[2]], P = [px + .72, pz - .4, px + .2, pz], T = [.56, -.92, STILL_IN[0], STILL_IN[2]], K = RACK_WASH;
+        pair(day.tasks.find(t => /워시스틸 호스연결/.test(t.title)), day.tasks.find(t => /워시스틸 호스해체/.test(t.title)), {
+          hang: { suc: [.38, .68], dis: [.38, .68] }, hose: { [suc]: [.55, .6, .4, .46], [dis]: [.72, .88, .14, .3] }, coil: { suc: [[.38, 1], [.55, 1], [.6, 0]], dis: [[.38, 1], [.72, 1], [.88, 0]] }, coilOff: { suc: [[.4, 0], [.46, 1], [.68, 1]], dis: [[.14, 0], [.3, 1], [.68, 1]] },
+          onS: [W(.2, .33, K), S(.33, .39, K, { up: 1 }), W(.39, .5, V), S(.5, .55, V, { kneel: 1 }), W(.55, .6, P), S(.6, .72, P, { kneel: 1 }), L(.72, .88, T, dis), S(.88, 1, T, { kneel: 1 })],
+          offS: [W(0, .06, T), S(.06, .14, T, { kneel: 1 }), L(.14, .3, P, dis, 1), S(.3, .4, P, { kneel: 1 }), W(.4, .46, V), S(.46, .52, V, { kneel: 1 }), W(.52, .63, K), S(.63, .69, K, { up: 1 }), W(.69, .8, P)] });
+      }
+      const wOn = day.tasks.find(t => t.stage === 'hose_wort'), wOff = day.tasks.find(t => /워트 호스해체/.test(t.title));
+      if (wOn && wOff) {
+        const id = wOn.targetFerm, v = fermValve(id), [dx, dz] = FERM_DIR(id), key = 'wort_' + id, K = RACK_WORT;
+        const H = [-6.95, 1.5, WORT_OUT[0], WORT_OUT[2]], F = [v[0] + dx * .5 - Math.abs(dz) * .32, v[2] + dz * .5 + Math.abs(dx) * .3, v[0], v[2]];
+        pair(wOn, wOff, { hang: { wort: [.18, .88] }, hose: { [key]: [.52, .78, .2, .44] }, coil: { wort: [[.18, 1], [.52, 1], [.78, 0]] }, coilOff: { wort: [[.2, 0], [.44, 1], [.88, 1]] },
+          onS: [W(0, .1, K), S(.1, .2, K, { up: 1 }), W(.2, .38, H), S(.38, .52, H, { kneel: 1 }), L(.52, .78, F, key), S(.78, 1, F, { kneel: 1 })],
+          offS: [W(0, .06, F), S(.06, .2, F, { kneel: 1 }), L(.2, .44, H, key, 1), S(.44, .58, H, { kneel: 1 }), W(.58, .78, K), S(.78, 1, K, { up: 1 })] });
+      }
+      day.tasks.filter(t => /제성조 호스연결/.test(t.title)).forEach(on => {
+        const K = RACK_ALC, A = [6.75, -.55, 6.97, -1.25], P = [8.05, .1, 7.6, -.35], T = [6.35, .7, 5.97, 1.25];
+        pair(on, day.tasks.find(t => /제성조 호스해체/.test(t.title) && t.start >= on.end), {
+          hang: { alc1: [.38, .68], alc2: [.38, .68] }, hose: { alc_a: [.58, .64, .4, .46], alc_b: [.74, .84, .14, .24] }, coil: { alc1: [[.38, 1], [.58, 1], [.64, 0]], alc2: [[.38, 1], [.74, 1], [.84, 0]] }, coilOff: { alc1: [[.4, 0], [.46, 1], [.68, 1]], alc2: [[.14, 0], [.24, 1], [.68, 1]] },
+          onS: [W(.2, .33, K), S(.33, .39, K, { up: 1 }), W(.39, .52, A), S(.52, .58, A, { kneel: 1 }), W(.58, .64, P), S(.64, .74, P, { kneel: 1 }), L(.74, .84, T, 'alc_b'), S(.84, 1, T, { work: 1 })],
+          offS: [W(0, .06, T), S(.06, .14, T, { work: 1 }), L(.14, .24, P, 'alc_b', 1), S(.24, .4, P, { kneel: 1 }), W(.4, .46, A), S(.46, .5, A, { kneel: 1 }), W(.5, .62, K), S(.62, .69, K, { up: 1 }), W(.69, .8, P)] });
+      });
+      // CIP: 호스를 카트에 싣고 가서 공급·회수 두 가닥을 연결
+      const cipOn = man.filter(t => /CIP 이동|CIP 연결/.test(t.title));
+      let cartAt = CIP_HOME;
+      cipOn.forEach(on => {
+        const conf = CIP_AT.find(q => q[0] === (on.equipId === 'CIP_200' ? 'MASH_1' : on.equipId)); if (!conf) { cartAt = CIP_HOME; return; }
+        const [id, c, sv, rv] = conf, off = man.find(t => /CIP 해체/.test(t.title) && t.start >= on.end - .01), still = id === 'STILL_WASH', mash = id === 'MASH_1', K = RACK_CIP;
+        const tx = (sv[0] + rv[0]) / 2, tz = (sv[2] + rv[2]) / 2, n = Math.hypot(tx - c[0], tz - c[1]) || 1, ux = (tx - c[0]) / n, uz = (tz - c[1]) / n;
+        const C = still ? [2.7, .65, c[0], c[1]] : mash ? [-7.35, -1.6, c[0], c[1]] : [c[0] - uz * .62 - ux * .1, c[1] + ux * .62 - uz * .1, c[0], c[1]], two = still || mash, G1 = still ? [3.6, -.4, sv[0], sv[2]] : [-8.5, -2.3, sv[0], sv[2]], G = still ? [1.75, -.65, rv[0], rv[2]] : mash ? [-8.75, .15, rv[0], rv[2]] : /[12]$/.test(id) ? [sv[0] - .3, sv[2] - .85, tx, tz] : [rv[0] - .62, rv[2] - .45, tx, tz];
+        const from = cartAt, B = [from[0] + .75, from[1] + .1, from[0], from[1]]; cartAt = c;
+        const [h0, h1, k1, l1, e1] = still ? [.2, .55, .68, .74, 1] : mash ? [.14, .34, .48, .56, .95] : [.18, .34, .4, .45, .56];
+        const x0 = mash || still ? 0 : .36, q = f => x0 + (1 - x0) * f, ks = 'cips_' + id, kr = 'cipr_' + id;
+        pair(on, off, { cip: 1, ks, kr, hang: { cip1: [h0 * .55, q(.9)], cip2: [h0 * .55, q(.9)] }, hose: { [ks]: [k1, l1, q(.18), q(.28)], [kr]: [k1, l1, q(.18), q(.28)] },
+          coil: { cip1: [[h0 * .55, 1], [k1, 1], [l1, 0]], cip2: [[h0 * .55, 1], [k1, 1], [l1, 0]] }, coilOff: { cip1: [[q(.18), 0], [q(.28), 1], [q(.9), 1]], cip2: [[q(.18), 0], [q(.28), 1], [q(.9), 1]] }, cart: [h0, k1],
+          onS: [W(0, h0 * .3, K), S(h0 * .3, h0 * .6, K, { up: 1 }), W(h0 * .6, h0, B), S(h1, k1, C, { kneel: 1 }), ...(two ? [W(k1, l1, G1), S(l1, l1 + (e1 - l1) * .4, G1, { kneel: 1 }), W(l1 + (e1 - l1) * .4, l1 + (e1 - l1) * .6, G, { via: [[c[0] - (still ? 0 : .45), c[1] - (still ? .1 : 0)]] }), S(l1 + (e1 - l1) * .6, e1, G, { kneel: 1 })] : [W(k1, l1, G), S(l1, e1, G, { kneel: 1 })])],
+          offS: [W(x0, q(.06), G), S(q(.06), q(.18), G, { kneel: 1 }), W(q(.18), q(.28), C), S(q(.28), q(.45), C, { kneel: 1 }), W(q(.45), q(.8), K), S(q(.8), 1, K, { up: 1 })] });
+      });
+      const C01 = x => Math.min(1, Math.max(0, x)), kf = (ks, k) => { if (k < ks[0][0] || k > ks[ks.length - 1][0] + 1e-6) return 0; for (let i = 1; i < ks.length; i++) if (k <= ks[i][0]) { const [a, va] = ks[i - 1], [b, vb] = ks[i]; return va + (vb - va) * (k - a) / Math.max(1e-6, b - a); } return 0; };
+      const busy = new Set();
+      jobs.forEach(j => {
+        const rel = t => t ? (m - t.start) / Math.max(1, t.end - t.start) : -1, a = rel(j.on), b = rel(j.off);
+        if (a < 0 || b > 1) return;
+        if (!j.off && a > 1) return;
+        Object.entries(j.hang).forEach(([k, [x, y]]) => { if (a >= x && b < y) out[k] = true; });
+        Object.entries(j.hose).forEach(([k, [x0, x1, y0, y1]]) => { const f = C01((a - x0) / (x1 - x0)) * (1 - C01((b - y0) / (y1 - y0))); if (f > .005) lay[k] = f; });
+        if (j.cip && a > 1 && b < 0) { cipFlow[j.ks] = cipFlow[j.kr] = cipFlow[j.ks.replace('cips_', 'cfix_')] = true; }
+        const phase = a <= 1 ? [j.on, a, j.onS, j.coil] : b >= 0 ? [j.off, b, j.offS, j.coilOff] : null;
+        if (!phase) return;
+        const [t, k, steps, coil] = phase, who = t.role === 'manager' ? managerAvatar : workerAvatar; if (!who) return;
+        const u = who.userData, id = t.title + t.start; busy.add(who);
+        if (u.job !== id) { u.job = id; u.from = [who.position.x, who.position.z]; }
+        const i = steps.findIndex(q => k >= q.a && k < q.b + (q === steps[steps.length - 1] ? .01 : 0)), st = steps[i];
+        if (st) {
+          let x, z, fx, fz;
+          if (st.walk) {
+            const prev = i > 0 && Math.abs(steps[i - 1].b - st.a) < .001 ? steps[i - 1].at : u.from, path = st.key ? [prev.slice(0, 2), ...curveWalk(st.key, st.back), st.at.slice(0, 2)] : st.via ? [prev.slice(0, 2), ...st.via, st.at.slice(0, 2)] : walkPath(prev.slice(0, 2), st.at.slice(0, 2));
+            [x, z, fx, fz] = alongPath(path, (k - st.a) / (st.b - st.a));
+          } else { [x, z] = st.at; fx = st.at[2] - x; fz = st.at[3] - z; }
+          who.position.set(x, 0, z); if (fx || fz) who.rotation.y = Math.atan2(-fx, -fz);
+          const s = Math.sin(performance.now() * .006);
+          Object.assign(u, { fixed: true, haul: false, kneel: st.kneel ? 1 : 0, reach: st.kneel ? .75 + s * .12 : st.up ? 2.0 + s * .08 : st.work ? 1.35 + s * .1 : 0 });
+        }
+        Object.entries(coil).forEach(([key, ks], n) => {
+          const amt = kf(ks, k); if (amt <= .02) return;
+          coils[key] = { amt, who, side: n ? 1 : -1, cart: j.cart && a <= 1 && k > j.cart[0] && k < j.cart[1] };
+        });
+      });
+      [workerAvatar, managerAvatar].forEach(w => { if (w && !busy.has(w)) w.userData.job = null; });
+      Object.entries(hungHoses).forEach(([k, q]) => { q.visible = !out[k]; });
+      Object.entries(carryCoils).forEach(([k, g]) => {
+        const c = coils[k]; g.visible = !!c; if (!c) return;
+        g.children.forEach((q, i) => { q.visible = i < Math.max(1, Math.ceil(c.amt * g.children.length)); });
+        if (c.cart && cipCartGroup) { const p = cipCartGroup.position; g.position.set(p.x + (c.side) * .16, 1.0, p.z); g.rotation.y = cipCartGroup.rotation.y + Math.PI / 2; g.position.y = 1.02; return; }
+        const w = c.who, y = w.rotation.y, d = .31 * c.side; // 어깨에 메고 감
+        g.position.set(w.position.x + Math.cos(y) * d, w.position.y + 1.13 - (w.userData.kneel ? .3 : 0), w.position.z - Math.sin(y) * d); g.rotation.y = y;
+      });
+      Object.entries(hosePipes).forEach(([k, { pipe }]) => { const f = lay[k] || 0; hoseOn[k] = f > 0; pipe.geometry.setDrawRange(0, f >= 1 ? Infinity : Math.max(1, Math.floor(120 * f)) * 96); });
+    }
+
     function update3DFrame(dt) {
       if (!state.sim) return;
       const day = state.sim.days[state.selectedDayIdx];
       if (!day) return;
 
       if (state.isPlaying) {
-        const slow = opsMode && day.tasks.some(t => /워시스틸 호스|워트 호스/.test(t.title) && state.curMin >= t.start && state.curMin < t.end); // 호스 연결 동작은 보이도록 천천히
+        const slow = opsMode && day.tasks.some(t => /호스연결|호스해체|CIP 연결|CIP 해체|CIP 이동/.test(t.title) && state.curMin >= t.start && state.curMin < t.end); // 호스 연결 동작은 보이도록 천천히
         state.curMin += dt * ((slow ? Math.min(state.speed, 35) : state.speed) / 60);
         if (state.curMin > 1260) state.curMin = 420;
         document.getElementById('time-scrubber').value = Math.round(state.curMin);
@@ -4017,16 +4173,16 @@ if (id === 'SILO_2T') {
       }
       const man = day.tasks.filter(t => t.role).sort((a, b) => a.start - b.start);
       const nearEq = (id, dx, dz) => { const g = eqMap.get(id).group.position; return [g.x + dx, g.z + dz]; };
-      placeCart(cipCartGroup, CIP_HOME, man.filter(t => t.equipId === 'CIP_200' || /CIP 연결/.test(t.title)).map(t => ({
+      placeCart(cipCartGroup, CIP_HOME, man.filter(t => /CIP 이동|CIP 연결/.test(t.title)).map(t => ({
         start: t.start, end: t.end, role: t.role,
-        to: t.equipId === 'CIP_200' ? CIP_MASH : (t.equipId === 'STILL_WASH' ? [1.0, -1.1] : (/FERM_[12]/.test(t.equipId) ? nearEq(t.equipId, -1.0, -1.5) : nearEq(t.equipId, -1.5, -0.95))),
-        frac: /^FERM_/.test(t.equipId) ? 0.32 : 0.7
+        to: t.equipId === 'CIP_200' ? CIP_MASH : (t.equipId === 'STILL_WASH' ? CIP_STILL : (/FERM_[12]/.test(t.equipId) ? nearEq(t.equipId, -1.0, -1.5) : nearEq(t.equipId, -1.5, -0.95))),
+        ...(t.equipId === 'HWT_4T' ? { frac: 0.7 } : t.equipId === 'STILL_WASH' ? { s: .2, frac: .35 } : t.equipId === 'CIP_200' ? { s: .14, frac: .2 } : { s: .18, frac: .16 })
       })), m, hauls);
       const pumpMoves = (g, home, work, re, frac) => placeCart(g, home, man.filter(t => re.test(t.title)).map(t => ({ frac, start: t.start, end: t.end, role: t.role, back: /해체/.test(t.title), to: /해체/.test(t.title) ? home : work })), m, hauls);
       const chg = day.tasks.find(t => t.stage === 'wash_charge'), srcF = chg && chg.srcFerm;
-      pumpMoves(pumpCartGroup, PUMP_HOME, srcF ? pumpAt(srcF) : PUMP_HOME, /워시스틸 호스/, .3);
+      pumpMoves(pumpCartGroup, PUMP_HOME, srcF ? pumpAt(srcF) : PUMP_HOME, /워시스틸 호스/, .2);
       if (pumpCartGroup && srcF && !Object.values(hauls).some(h => Math.hypot(h.x - pumpCartGroup.position.x, h.z - pumpCartGroup.position.z) < .01)) pumpCartGroup.rotation.y = 0;
-      pumpMoves(alcPumpGroup, ALC_HOME, ALC_WORK, /제성조 호스/);
+      pumpMoves(alcPumpGroup, ALC_HOME, ALC_WORK, /제성조 호스/, .2);
       [['CIP_200', cipCartGroup, 1.45], ['PUMP_CART', pumpCartGroup, 1.3], ['PUMP_ALC', alcPumpGroup, 1.3]].forEach(([id, g, y]) => { const o = eqMap.get(id); if (o && g) o.topPos.set(g.position.x, y, g.position.z); });
 
       // Worker & Manager Avatars move to active manual task equipment
@@ -4104,7 +4260,7 @@ if (id === 'SILO_2T') {
       [workerAvatar, managerAvatar].forEach(a => { if (a) { a.userData.reach = 0; a.userData.fixed = false; a.userData.kneel = 0; } });
       if (stepLadder) {
         // [끌고 오기 시작, 끝, 올라감 끝, 내려오기 시작, 끝] (작업 시간 비율)
-        const PLAN = { silo: [0, .08, .22, .955, .99], yeast: [0, .3, .42, .85, .97], cip: [.32, .6, .7, .9, .98] };
+        const PLAN = { silo: [0, .08, .22, .955, .99], yeast: [0, .3, .42, .85, .97], cip: [.32, .6, .7, .9, .98], cipOn: [.56, .74, .8, .92, .98], cipOff: [0, .1, .17, .28, .34] };
         const spot = t => {
           if (t.equipId === 'SILO_2T') return [-10.44, -6.28, 0];
           const g = eqMap.get(t.equipId).group.position;
@@ -4114,7 +4270,7 @@ if (id === 'SILO_2T') {
         };
         let at = LADDER_HOME;
         for (const t of man) {
-          const kind = t.equipId === 'SILO_2T' ? (/사다리/.test(t.title) ? 'silo' : '') : (/효모 투입/.test(t.title) ? 'yeast' : ((/^FERM_/.test(t.equipId) || t.equipId === 'HWT_4T') && /CIP/.test(t.title) ? 'cip' : ''));
+          const kind = t.equipId === 'SILO_2T' ? (/사다리/.test(t.title) ? 'silo' : '') : (/효모 투입/.test(t.title) ? 'yeast' : ((/^FERM_/.test(t.equipId) || t.equipId === 'HWT_4T') && /CIP/.test(t.title) ? (t.equipId === 'HWT_4T' ? 'cip' : /연결/.test(t.title) ? 'cipOn' : 'cipOff') : ''));
           if (!kind || m < t.start) continue;
           const to = spot(t), k = (m - t.start) / Math.max(1, t.end - t.start), [a0, a1, u1, d0, d1] = PLAN[kind];
           if (k >= 1) { at = to; continue; }
@@ -4165,54 +4321,7 @@ if (id === 'SILO_2T') {
           bk.grains.forEach(q => { const u = q.userData; q.visible = pouring; if (!pouring) return; u.f = (u.f + dt * 1.7) % 1; q.position.set(x + a * (.46 - .03 * u.f) + Math.cos(u.a) * .05 * u.r, 2.86 - .9 * u.f * u.f - .06 * u.f, z + b * (.46 - .03 * u.f) + Math.sin(u.a) * .05 * u.r); });
         } else bk.grains.forEach(q => { q.visible = false; });
       }
-      // 발효조 하단 밸브 → 이동식 펌프 → 워시스틸 순서로 호스를 연결하고, 끝나면 반대로 풂
-      hoseOn = {};
-      let walking = false;
-      const walkTo = (who, step) => {
-        if (!who || !step) return false;
-        const cur = who.userData.route = who.userData.route || { x: who.position.x, z: who.position.z };
-        const goal = new THREE.Vector3(step[0], 0, step[1]);
-        const cross = (cur.x < .1) !== (step[0] < .1), lined = Math.abs(cur.z + 2.85) < .2, west = cur.x < .1; // 방을 옮길 때는 문으로
-        const to = cross ? new THREE.Vector3(west === lined ? .5 : -.4, 0, -2.85) : goal;
-        const d = Math.hypot(to.x - cur.x, to.z - cur.z), mv = Math.min(d, dt * 3.2);
-        if (d > .001) { cur.x += (to.x - cur.x) / d * mv; cur.z += (to.z - cur.z) / d * mv; }
-        who.position.set(cur.x, 0, cur.z);
-        const near = !cross && d < .12;
-        Object.assign(who.userData, { fixed: near, haul: false, kneel: near && !step[4] ? 1 : 0, reach: near ? .75 + Math.sin(performance.now() * .006) * .12 : 0 });
-        if (near) who.rotation.y = Math.atan2(-(step[2] - cur.x), -(step[3] - cur.z));
-        return true;
-      };
-      if (srcF) {
-        const on = day.tasks.find(t => /워시스틸 호스연결/.test(t.title)), off = day.tasks.find(t => /워시스틸 호스해체/.test(t.title));
-        const rel = t => t ? (m - t.start) / Math.max(1, t.end - t.start) : -1, a = rel(on), b = rel(off);
-        hoseOn['suc_' + srcF] = a >= .48 && b < .52;
-        hoseOn['dis_' + srcF] = a >= .84 && b < .16;
-        const v = fermValve(srcF), [dx, dz] = FERM_DIR(srcF), [px, pz] = pumpAt(srcF);
-        const atValve = [v[0] + dx * .5 - Math.abs(dz) * .28, v[2] + dz * .5 + Math.abs(dx) * .3, v[0], v[2]], atPump = [px + .75, pz - .35, px + .2, pz], atStill = [.56, -.92, STILL_IN[0], STILL_IN[2]], atRack = [1.05, -.3, .27, -.35, 1];
-        const step = a >= .3 && a < 1 ? (a < .5 ? atValve : a < .64 ? atPump : a < .76 ? atRack : atStill) : b >= 0 && b < .7 ? (b < .16 ? atStill : b < .28 ? atRack : b < .42 ? atPump : atValve) : null;
-        const tk = a >= 0 && a < 1 ? on : off, who = tk && (tk.role === 'manager' ? managerAvatar : workerAvatar);
-        if (walkTo(who, step)) walking = true;
-      }
-      const wOn = day.tasks.find(t => t.stage === 'hose_wort'), wOff = day.tasks.find(t => /워트 호스해체/.test(t.title));
-      if (wOn && wOff) {
-        const id = wOn.targetFerm, a = (m - wOn.start) / Math.max(1, wOn.end - wOn.start), b = (m - wOff.start) / Math.max(1, wOff.end - wOff.start);
-        const v = fermValve(id), [dx, dz] = FERM_DIR(id);
-        hoseOn['wort_' + id] = a >= .5 && b < .55;
-        const atPhe = [-6.95, 1.5, WORT_OUT[0], WORT_OUT[2]], atFerm = [v[0] + dx * .5 - Math.abs(dz) * .32, v[2] + dz * .5 + Math.abs(dx) * .3, v[0], v[2]];
-        const atRack = [-1.9, -2.95, -1.9, -3.78, 1];
-        const step = a >= 0 && a < 1 ? (a < .2 ? atRack : a < .5 ? atPhe : atFerm) : b >= 0 && b < 1 ? (b < .5 ? atFerm : b < .75 ? atPhe : atRack) : null;
-        const tk = a >= 0 && a < 1 ? wOn : wOff;
-        if (walkTo(tk.role === 'manager' ? managerAvatar : workerAvatar, step)) walking = true;
-      }
-      if (!walking) [workerAvatar, managerAvatar].forEach(w => { if (w) w.userData.route = null; });
-      { // 쓰는 호스는 걸이에서 내려감
-        const during = (on, off, x = 0) => { const p = day.tasks.filter(t => on(t)), q = day.tasks.filter(t => off(t)); return p.some(t => { const e = q.find(u => u.start >= t.end); return m >= t.start + (t.end - t.start) * x && m <= (e ? e.end : t.end); }); };
-        const wo = wOn && wOff && m >= wOn.start + (wOn.end - wOn.start) * .18 && m < wOff.start + (wOff.end - wOff.start) * .9;
-        const cip = active.some(t => /CIP/.test(t.title)) || during(t => t.stage === 'cip_hose_on', t => t.stage === 'cip_hose_off');
-        const alc = during(t => /제성조 호스연결/.test(t.title), t => /제성조 호스해체/.test(t.title));
-        const out = { wort: wo, cip1: cip, cip2: cip, suc: !!srcF && during(t => /워시스틸 호스연결/.test(t.title), t => /워시스틸 호스해체/.test(t.title), .3), dis: !!srcF && during(t => /워시스틸 호스연결/.test(t.title), t => /워시스틸 호스해체/.test(t.title), .7), alc1: alc, alc2: alc };
-        Object.entries(hungHoses).forEach(([k, q]) => { q.visible = !out[k]; });
-      }
+      hoseWork(day, man, m, srcF);
       // 맥아박 끌개: 담는 동안 작업자가 측면 맨홀에서 긁어냄, 평소에는 벽에 세워 둠
       if (leesRake) {
         const ph = leesTk ? ((m - leesTk.start) / Math.max(1, leesTk.end - leesTk.start) * (leesTk.leesTrips || 1)) % 1 : 1;
@@ -4256,7 +4365,8 @@ if (id === 'SILO_2T') {
         ...Object.fromEntries(active.filter(tk => tk.stage === 'wash_charge').flatMap(tk => [['suc_' + tk.srcFerm, true], ['dis_' + tk.srcFerm, true]])),
         low_to_spirit:   active.some(tk => tk.stage === 'low_to_spirit'),
         ht_to_spirit:    active.some(tk => tk.stage === 'ht_to_spirit'),
-        hearts_to_tank3: active.some(tk => tk.stage === 'hearts_to_tank3'),
+        pa_hot: active.some(tk => tk.stage === 'wash_drain'), pa_mix: active.some(tk => tk.stage === 'wash_drain'), pa_water: active.some(tk => tk.stage === 'wash_drain' && tk.paWaterL > 0),
+        alc_a: active.some(tk => tk.stage === 'hearts_to_tank3'), alc_b: active.some(tk => tk.stage === 'hearts_to_tank3'), ...cipFlow,
         spirit: activeIds.has('STILL_SPIRIT'),
         CT100: pt && pt.ct > 0
       };
@@ -6088,6 +6198,9 @@ function refreshAllAfterFormula_() {
       { k: 'steam_still_cap_kgh', label: '증류 쪽 스팀 공급량 (도면 320)', unit: 'kg/h', min: 100, max: 700, step: 10, fb: 320, formula: true },
       { k: 'man_hose_connect_min', label: '호스 연결, 해체 (각각)', unit: '분', min: 1, max: 60, step: 1, fb: 5 },
       { k: 'mgr_still_cut_min', label: '컷 확인 (하루 합계)', unit: '분', min: 10, max: 120, step: 10, fb: 40 },
+      { k: 'pa_target_c', label: '증류 폐액 배출 온도 (물 섞은 뒤)', unit: '℃', min: 30, max: 98, step: 5, fb: 50 },
+      { k: 'pa_water_c', label: '희석하는 물 온도', unit: '℃', min: 5, max: 28, step: 1, fb: 15 },
+      { k: 'pa_water_lpm', label: '희석하는 물 유량', unit: 'L/분', min: 10, max: 150, step: 5, fb: 50 },
       { k: 'man_still_finish_min', label: '폐액 배출, 정리', unit: '분', min: 5, max: 90, step: 5, fb: 20 },
       { k: 'man_lees_per_trip_min', label: '맥아박 배출 (1회 왕복)', unit: '분', min: 5, max: 90, step: 5, fb: 25 },
       { k: 'man_silo_load_min', label: '톤백 보충 (작업자, 관리자 함께)', unit: '분', min: 5, max: 90, step: 5, fb: 30 },
@@ -6101,6 +6214,7 @@ function refreshAllAfterFormula_() {
       { k: 'yeast_rehydrate_min', label: '효모 수화 대기', unit: '분', min: 0, max: 60, step: 5, fb: 20 },
       { k: 'man_yeast_pitch_min', label: '효모 투입 (사다리 이동 포함)', unit: '분', min: 5, max: 60, step: 5, fb: 10 },
       { k: 'man_ferm_cip_connect_min', label: '발효조 CIP 연결, 해체 (각각)', unit: '분', min: 1, max: 60, step: 1, fb: 10 },
+      { k: 'man_mash_cip_off_min', label: '당화조 CIP 해체', unit: '분', min: 0, max: 60, step: 5, fb: 10 },
       { k: 'man_hwt_cip_min', label: '온수조 CIP (주 1회, 0은 안 함)', unit: '분', min: 0, max: 120, step: 10, fb: 0 }
     ];
     const OPS_TASK_KEY = 'distillery_ops_tasks_v1';
@@ -6523,7 +6637,7 @@ function refreshAllAfterFormula_() {
       root.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => {
         const v = b.dataset.view;
         controls.minDistance = v === 'inside' ? 0.5 : 2;
-        if (v === 'hose') flyTo([3.1, 3.1, 2.5], [-.55, 1.15, -1.95]);
+        if (v === 'hose') { hoseView = !hoseView; hoseView ? flyTo([-7.9, 2.5, -.6], [-8.6, 1.1, 3.6]) : flyTo([4.2, 2.7, 1.2], [.3, 1.1, -.7]); } // 누를 때마다 발효실, 증류실 걸이를 번갈아 보여줌
         else if (v === 'inside') flyTo([-9.16, 2.02, -0.68], [-9.93, 1.36, -1.42]);
         else if (v === 'hopper') flyTo([-6.9, 2.95, -1.35], [-9.7, 2.3, -1.7]);
         else if (v === 'chill') flyTo([3.4, 9.4, 10.8], [.4, 1.0, -.6]);
