@@ -2169,7 +2169,8 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
           mouse.x = ((ue.clientX - rect.left) / rect.width) * 2 - 1;
           mouse.y = -((ue.clientY - rect.top) / rect.height) * 2 + 1;
           raycaster.setFromCamera(mouse, camera);
-          const hits = raycaster.intersectObjects(pickables, false);
+          const lid = raycaster.intersectObjects(lidPick, false)[0], hits = raycaster.intersectObjects(pickables, false);
+          if (lid && !(hits[0] && hits[0].distance < lid.distance - .25)) { const q = fermFoam[lid.object.userData.lidId]; q.want = !q.want; return; } // 발효조 뚜껑 열고 닫기
           if (hits.length && hits[0].object.userData.eqId) {
             selectEquipment(hits[0].object.userData.eqId);
           }
@@ -2414,6 +2415,44 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
     [['copper', 1.9], ['copperXray', 1.9], ['sts', 1.35], ['stsDark', 1.4], ['brass', 1.5]].forEach(([k, v]) => { MAT[k].envMapIntensity = v; });
     const stillJackets = {}, stillFx = {};
     // 접시형 탱크 상판 + 맨홀 + 용접 띠
+    // 발효 거품: 효모를 넣고 약 24시간까지 차오르고 48시간이면 사라짐 (현장 경험). 가장 높을 때 두께 24 cm는 추정
+    const fermFoam = {}, lidPick = [], _ss = (x, a, b) => { const q = Math.max(0, Math.min(1, (x - a) / (b - a))); return q * q * (3 - 2 * q); };
+    const foamLevel = h => h < 0 ? 0 : _ss(h, 1.5, 20) * (1 - _ss(h, 26, 48)), fizzLevel = h => h < 0 ? 0 : _ss(h, .5, 10) * (1 - _ss(h, 30, 64));
+    let foamTex;
+    function foamTexture() {
+      if (foamTex) return foamTex;
+      const N = 1024, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'); x.fillStyle = '#e2cda4'; x.fillRect(0, 0, N, N);
+      for (let i = 0; i < 5200; i++) {
+        const r = 4 + Math.pow(rng(), 3.2) * 30, px = rng() * N, py = rng() * N, t = rng();
+        [-N, 0, N].forEach(ox => [-N, 0, N].forEach(oy => { const X = px + ox, Y = py + oy; if (X < -40 || X > N + 40 || Y < -40 || Y > N + 40) return;
+          const g = x.createRadialGradient(X - r * .3, Y - r * .35, r * .1, X, Y, r); g.addColorStop(0, '#fffaf0'); g.addColorStop(.55, t > .5 ? '#f4e6c8' : '#efdcb6'); g.addColorStop(.9, '#e6d1a6'); g.addColorStop(1, '#c2a273'); x.fillStyle = g; x.beginPath(); x.arc(X, Y, r, 0, 6.283); x.fill(); }));
+      }
+      foamTex = new THREE.CanvasTexture(c); foamTex.wrapS = foamTex.wrapT = THREE.RepeatWrapping; foamTex.colorSpace = THREE.SRGBColorSpace; foamTex.anisotropy = 8; return foamTex;
+    }
+    function makeFoam(parent) {
+      const g = new THREE.Group(), RF = .632, tx = (u, v) => { const t = foamTexture().clone(); t.repeat.set(u, v); t.needsUpdate = true; return t; }; g.visible = false; parent.add(g);
+      const side = new THREE.Mesh(new THREE.CylinderGeometry(RF, RF, 1, 64, 1, true).translate(0, .5, 0), new THREE.MeshStandardMaterial({ map: tx(8, 1), roughness: .6 })); g.add(side);
+      const top = new THREE.Mesh(new THREE.RingGeometry(.001, RF, 72, 16), new THREE.MeshStandardMaterial({ map: tx(2.4, 2.4), roughness: .5 })); top.rotation.x = -Math.PI / 2; g.add(top);
+      const inst = (geo, n, mat) => { const q = new THREE.InstancedMesh(geo, mat, n); q.frustumCulled = false; GRAINS.push({ q, n, hi: geo, lo: geo }); return q; };
+      const nb = 700, pop = inst(new THREE.SphereGeometry(1, 12, 6, 0, 6.283, 0, Math.PI / 2), nb, new THREE.MeshPhysicalMaterial({ color: 0xfff6e2, roughness: .08, transparent: true, opacity: .62, clearcoat: 1, depthWrite: false })); g.add(pop);
+      const nr = 260, rise = inst(new THREE.IcosahedronGeometry(1, 1), nr, new THREE.MeshStandardMaterial({ color: 0xfffbe8, roughness: .15, transparent: true, opacity: .75 })); rise.visible = false; parent.add(rise);
+      const mk = n => Array.from({ length: n }, () => ({ a: rng() * 6.283, r: Math.sqrt(rng()), f: rng(), v: .35 + rng() * .8, s: .008 + Math.pow(rng(), 3) * .05 }));
+      return { g, side, top, pop, rise, pb: mk(nb), rb: mk(nr), t: rng() * 50 };
+    }
+    // h: 발효 경과 시간(-1이면 발효 아님), yl: 액면 높이
+    function runFoam(F, h, yl, see, dt) {
+      const k = foamLevel(h), z = fizzLevel(h), H = .24 * k; F.g.visible = see && k > .015; F.rise.visible = see && z > .02; if (!F.g.visible && !F.rise.visible) return; F.t += dt;
+      const bump = (x, y) => (Math.sin(x * 9 + F.t * .5) * Math.cos(y * 8 - F.t * .42) * .5 + Math.sin(x * 21 - F.t * .9 + y * 17) * .22 + Math.sin(y * 27 + F.t * 1.1) * .14) * .03 * Math.min(1, k * 1.6);
+      if (F.g.visible) {
+        F.g.position.y = yl; F.side.scale.y = Math.max(.004, H); F.side.material.map.repeat.y = Math.max(.02, H * 2);
+        const P = F.top.geometry.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), e = 1 - Math.pow(Math.hypot(x, y) / .632, 6); P.setZ(i, H + bump(x, y) * e); } P.needsUpdate = true; F.top.geometry.computeVertexNormals();
+        for (let i = 0; i < F.pop.count; i++) { const u = F.pb[i]; u.f += dt * u.v * (.3 + .9 * z); if (u.f >= 1) { u.f = 0; u.a = Math.random() * 6.283; u.r = Math.sqrt(Math.random()); }
+          const r = u.r * .6, x = Math.cos(u.a) * r, y = Math.sin(u.a) * r, sz = u.f < .9 ? u.s * (.35 + .75 * Math.sqrt(u.f)) : u.s * 1.06 * (1 - (u.f - .9) * 10);
+          _gp.set(x, H + bump(x, y) - sz * .15, -y); _gs.setScalar(Math.max(1e-5, sz * (.5 + .5 * k))); F.pop.setMatrixAt(i, _gm.compose(_gp, _gq.identity(), _gs)); } F.pop.instanceMatrix.needsUpdate = true;
+      }
+      if (F.rise.visible) { for (let i = 0; i < F.rise.count; i++) { const u = F.rb[i]; u.f = (u.f + dt * u.v * .55) % 1; const r = u.r * .6, w = Math.sin(u.f * 22 + u.a * 5) * .012; _gp.set(Math.cos(u.a) * r + w, 1.14 + u.f * Math.max(.01, yl - 1.16), Math.sin(u.a) * r + w); _gs.setScalar(i / F.rb.length < z ? .0045 + u.s * .28 * (.6 + .6 * u.f) : 1e-5); F.rise.setMatrixAt(i, _gm.compose(_gp, _gq.identity(), _gs)); } F.rise.instanceMatrix.needsUpdate = true; }
+    }
+
     function makeDome(r, h, hole = true) {
       const g = new THREE.Group();
       const geo = new THREE.SphereGeometry(r, 48, 14, 0, Math.PI * 2, 0, Math.PI / 2);
@@ -2926,12 +2965,12 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         addLegs(g, 0.7, 1.04);
         const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.08, 0.62, 48), MAT.sts);
         cone.position.y = 0.79; g.add(cone);
-        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 1.15, 48), MAT.sts);
+        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 1.15, 48, 1, true), MAT.sts);
         cyl.position.y = 1.675; g.add(cyl);
-        const liq = createLiquidCylinder(0.63, 1.08, 1.12, MAT.fermGold.clone());
-        g.add(liq);
+        const liq = createLiquidCylinder(0.63, 0.85, 1.12, MAT.fermGold.clone()); // 작업 2,000L는 전체 2,800L의 71%: 위에 거품 자리가 남음
+        liq.material.opacity = .66; g.add(liq);
         const ring = new THREE.Mesh(
-          new THREE.TorusGeometry(0.74, 0.04, 10, 28),
+          new THREE.TorusGeometry(0.74, 0.04, 10, 90),
           new THREE.MeshBasicMaterial({ color: 0x64748b })
         );
         ring.rotation.x = Math.PI / 2; ring.position.y = 2.26; g.add(ring);
@@ -2946,6 +2985,12 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
           const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.036, 40), new THREE.MeshStandardMaterial({ color: 0x31454a, roughness: 0.1 })); glass.position.set(0, 0.014, -0.18); pivot.add(glass);
           const grip = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.008, 8, 20, Math.PI), MAT.stsDark); grip.position.set(0, 0.028, -0.32); pivot.add(grip);
           fermLids[f.id] = pivot; g.add(hole);
+          // 투입구 자리는 실제로 뚫어서, 뚜껑을 열면 안이 보임
+          const cut = MAT.sts.clone(); cut.onBeforeCompile = sh => { sh.uniforms.uH = { value: new THREE.Vector2(a * 0.42, b * 0.42) }; sh.vertexShader = 'varying vec3 vL;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvL = position;'); sh.fragmentShader = 'varying vec3 vL;\nuniform vec2 uH;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\nif (distance(vL.xz, uH) < .162) discard;'); };
+          top.children[0].material = cut;
+          const liner = new THREE.Mesh(new THREE.CylinderGeometry(0.69, 0.69, 1.2, 56, 1, true), new THREE.MeshStandardMaterial({ color: 0x9aa3a3, metalness: .3, roughness: .5, side: THREE.BackSide })); liner.position.y = 1.7; liner.visible = false; g.add(liner);
+          const foam = makeFoam(g); fermFoam[f.id] = { dark, liner, foam, open: 0, want: false };
+          cap.userData.lidId = glass.userData.lidId = wall.userData.lidId = f.id; lidPick.push(cap, glass, wall);
         }
         // 하단 배출 밸브 (통로 쪽)
         const [vx, vz] = FERM_DIR(f.id), out = (geo, mat, d, y, rx = 0, rz = 0) => { const q = new THREE.Mesh(geo, mat); q.position.set(vx * d, y, vz * d); q.rotation.set(rx, 0, rz); g.add(q); return q; };
@@ -3925,6 +3970,7 @@ if (id === 'SILO_2T') {
         res.details.push(
           ['투입 배치 / 실수득량', fState.batchNo ? `Batch #${fState.batchNo} (${curBatchVolL}L)` : (pheTk ? `금일 신규 (${curBatchVolL}L)` : '-')],
           ['발효 경과 / 목표', `${elapsed.toFixed(1)}h / ${targetH}h${holdExtra > 0 ? ` (연장 +${holdExtra}h)` : ''}`],
+          ['거품(추정)', foamLevel(res.fermH = /발효|증류 대기/.test(res.status) ? elapsed : -1) > .02 ? (elapsed < 24 ? '올라오는 중' : '가라앉는 중') : '없음'],
           ['발효조 온도(추정)', `${tempC} ℃ · ${cooling ? '냉수로 냉각 중' : `상한 ${fermSetC} ℃`}`],
           ['다음 예정 공정', nextPlan]
         );
@@ -4442,7 +4488,7 @@ if (id === 'SILO_2T') {
       if (yeastBucket) {
         const t = active.find(q => /효모 투입/.test(q.title)), id = t && t.equipId, C = THREE.MathUtils.clamp, S = (x, a, b) => { const q = C((x - a) / (b - a), 0, 1); return q * q * (3 - 2 * q); };
         const k = t ? (m - t.start) / Math.max(1, t.end - t.start) : 0, bk = yeastBucket.userData;
-        Object.entries(fermLids).forEach(([f, p]) => { p.rotation.x = f === id ? 1.95 * S(k, .43, .5) * (1 - S(k, .79, .85)) : 0; });
+        Object.entries(fermLids).forEach(([f, p]) => { const q = fermFoam[f]; q.open += ((q.want ? 1 : 0) - q.open) * Math.min(1, dt * 3.2); if (q.open < .004 && !q.want) q.open = 0; const o = Math.max(q.open, f === id ? S(k, .43, .5) * (1 - S(k, .79, .85)) : 0); p.rotation.x = 1.95 * o; q.dark.visible = o < .01; q.liner.visible = o >= .01; });
         yeastBucket.visible = !!t && !!FERM_XZ[id];
         const pouring = yeastBucket.visible && k > .57 && k < .75;
         if (yeastBucket.visible) {
@@ -4600,6 +4646,7 @@ if (id === 'SILO_2T') {
             }
           }
         }
+        if (fermFoam[tid]) { const q = fermFoam[tid]; runFoam(q.foam, tl.fermH >= 0 ? state.fermHView ?? tl.fermH : -1, 1.12 + .85 * fillRatio, state.xrayMode || q.open > .02, dt); }
         if (tid === 'HWT_4T' && pt) {
           const hotRatio = Math.max(0, Math.min(1, (pt.hwtTemp - 40) / 50));
           o.liquidMesh.material.color.setRGB(0.96, 0.55 - hotRatio * 0.32, 0.12);
