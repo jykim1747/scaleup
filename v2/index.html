@@ -804,7 +804,7 @@
     const DEFAULT_EQUIPMENT = [
       { ID:'SILO_2T', Zone:'원료/분쇄', Name:'2T Grain Silo', Status:'신규', Work_Vol_L:2000, Total_Vol_L:2000, Capacity_Rate:400, Rate_Unit:'kg/batch', Power_kW:0, Dim_mm:'Ø1500', Material:'SUS304 (3mm)', Notes:'로드셀 4점식, 공압 배출밸브(배치당 400kg 자동계량)' },
       { ID:'CONV_1', Zone:'원료/분쇄', Name:'Flexible Screw Conveyor 1', Status:'신규', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:1000, Rate_Unit:'kg/h', Power_kW:2.2, Dim_mm:'Ø89', Material:'SUS304', Notes:'사일로 → 분쇄기 호퍼 이송' },
-      { ID:'MILL_1', Zone:'원료/분쇄', Name:'Double Roller Malt Mill', Status:'신규', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:1000, Rate_Unit:'kg/h', Power_kW:3.0, Dim_mm:'-', Material:'SUS304', Notes:'2단 롤러 간격 조절식 맥아 분쇄기 (400kg=24분)' },
+      { ID:'MILL_1', Zone:'원료/분쇄', Name:'Double Roller Malt Mill', Status:'신규', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:1000, Rate_Unit:'kg/h', Power_kW:3.0, Dim_mm:'-', Material:'SUS304', Notes:'투롤러(롤러 2개), 간격 조절식 맥아 분쇄기 (400kg=24분)' },
       { ID:'CONV_2', Zone:'원료/분쇄', Name:'Flexible Screw Conveyor 2', Status:'신규', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:1000, Rate_Unit:'kg/h', Power_kW:2.2, Dim_mm:'Ø89', Material:'SUS304', Notes:'분쇄기 → 당화조 호퍼 이송' },
       { ID:'DUST_1', Zone:'좌측외부', Name:'Dual-arm Dust Collector', Status:'신규(외부)', Work_Vol_L:0, Total_Vol_L:0, Capacity_Rate:20, Rate_Unit:'㎡(여과)', Power_kW:1.5, Dim_mm:'650×950×1500', Material:'Polyester', Notes:'모델 DB3000-2, 당화조 왼편 외부 배치 + 벽체 관통 흡입 덕트' },
       { ID:'CT_NEW_150', Zone:'좌측외부', Name:'신규 교체 쿨링타워 (CU-100RT)', Status:'신규교체', Work_Vol_L:6000, Total_Vol_L:6000, Capacity_Rate:100, Rate_Unit:'RT', Power_kW:0, Dim_mm:'스키드 4.5×2.2m', Material:'FRP/STS', Notes:'당화조 왼편 외부 배치, 6T 수조 + DP125-114 펌프 → 증류실 1단 콘덴서 배관' },
@@ -1896,6 +1896,60 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
       grain: new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 })
     };
 
+    // ===== 맥아: 낟알, 분쇄 맥아(껍질·알갱이·가루). 알아보기 쉽게 실제보다 크게 그림 =====
+    const rng = (() => { let a = 20270101; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; })();
+    const MALT_COL = [0xe0c48f, 0xd4b47c, 0xc9a469, 0xe6cfa0, 0xbd9558, 0xd9bb86], HUSK_COL = [0xd8bb84, 0xc7a468, 0xe5d0a2, 0xb98f55], GRIT_COL = [0xf3e6c8, 0xe9d6ac, 0xf7eed8], WET_COL = [0xb98d55, 0xa67a45, 0xc79d66, 0x94693a];
+    let GEO_KERNEL, GEO_HUSK, GEO_GRIT, grainStreams = [], siloHeap, mashSolids, millRolls = [];
+    function grainGeos() {
+      if (GEO_KERNEL) return;
+      // 보리 낟알: 양 끝이 뾰족하고 세로 주름과 배 쪽 골이 있음 (길이 1)
+      GEO_KERNEL = new THREE.SphereGeometry(1, 10, 8); GEO_KERNEL.rotateZ(Math.PI / 2);
+      let P = GEO_KERNEL.attributes.position, col = [];
+      for (let i = 0; i < P.count; i++) {
+        const x = P.getX(i), y = P.getY(i), z = P.getZ(i), a = Math.atan2(z, y), q = Math.hypot(y, z) > 1e-4 ? Math.pow(Math.max(0, 1 - Math.pow(Math.abs(x), 1.9)), .78) : 0;
+        const rib = 1 + .07 * Math.cos(5 * a), cre = 1 - .22 * Math.exp(-Math.pow((Math.abs(a) - Math.PI) / .32, 2)), r = q * rib * cre * (1 - .1 * x);
+        P.setXYZ(i, x * .5, Math.cos(a) * r * .155, Math.sin(a) * r * .185);
+        const c = (.8 + .2 * (.5 + .5 * Math.cos(5 * a))) * (1 - .42 * Math.pow(Math.abs(x), 5)) * (cre < .9 ? .72 : 1); col.push(c, c * .985, c * .95);
+      }
+      GEO_KERNEL.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); GEO_KERNEL.computeVertexNormals();
+      // 껍질: 길게 쪼개진 얇은 조각
+      GEO_HUSK = new THREE.PlaneGeometry(1, .34, 5, 3); P = GEO_HUSK.attributes.position;
+      for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), w = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(x) * 2, 2.4)), .6); P.setXYZ(i, x + (y > .1 ? .05 : 0), y * w, .14 * (1 - Math.pow(y / .17, 2)) * w + .06 * x * x); }
+      GEO_HUSK.computeVertexNormals();
+      // 알갱이: 부서진 배젖
+      GEO_GRIT = new THREE.IcosahedronGeometry(.5, 0); P = GEO_GRIT.attributes.position;
+      for (let i = 0; i < P.count; i++) { const k = .75 + .4 * Math.abs(Math.sin(P.getX(i) * 9 + P.getY(i) * 7)); P.setXYZ(i, P.getX(i) * k * 1.2, P.getY(i) * k * .8, P.getZ(i) * k); }
+      GEO_GRIT.computeVertexNormals();
+    }
+    const grainMat = (v, extra = {}) => new THREE.MeshStandardMaterial({ vertexColors: v, roughness: .74, side: v ? THREE.FrontSide : THREE.DoubleSide, ...extra });
+    function grainInst(geo, n, cols, parent) {
+      grainGeos(); const g = geo === 'kernel' ? GEO_KERNEL : geo === 'husk' ? GEO_HUSK : GEO_GRIT, q = new THREE.InstancedMesh(g, grainMat(geo === 'kernel'), n), c = new THREE.Color();
+      for (let i = 0; i < n; i++) { c.setHex(cols[Math.floor(rng() * cols.length)]).multiplyScalar(.9 + rng() * .18); q.setColorAt(i, c); }
+      q.frustumCulled = false; q.castShadow = false; q.receiveShadow = true; parent.add(q); return q;
+    }
+    const _gm = new THREE.Matrix4(), _gq = new THREE.Quaternion(), _ge = new THREE.Euler(), _gp = new THREE.Vector3(), _gs = new THREE.Vector3();
+    // 흐르는 곡물: at(u, f, out)이 진행률 f(0~1)의 위치를 정함. u는 낟알마다 다른 난수
+    function grainStream(key, geo, n, size, cols, speed, at) {
+      const mesh = grainInst(geo, n, cols, scene), ps = Array.from({ length: n }, (_, i) => ({ f: (i + rng()) / n, a: rng() * 6.283, r: Math.sqrt(rng()), h: rng(), rx: rng() * 6.28, ry: rng() * 6.28, w: 2 + rng() * 5, s: size * (.8 + rng() * .4), v: .85 + rng() * .3 }));
+      mesh.visible = false; grainStreams.push({ key, mesh, ps, speed, at });
+    }
+    function runGrain(on, dt) {
+      grainStreams.forEach(({ key, mesh, ps, speed, at }) => {
+        mesh.visible = !!on[key]; if (!mesh.visible) return;
+        ps.forEach((u, i) => { u.f = (u.f + dt * speed * u.v) % 1; u.rx += dt * u.w; at(u, u.f, _gp); _ge.set(u.rx, u.ry, u.rx * .6); _gs.setScalar(u.s); mesh.setMatrixAt(i, _gm.compose(_gp, _gq.setFromEuler(_ge), _gs)); });
+        mesh.instanceMatrix.needsUpdate = true;
+      });
+    }
+    // 옆면에 입히는 곡물 무늬 (직접 그림, 0.5 m 한 칸)
+    function grainTexture(kind) {
+      const N = 1024, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), cols = kind === 'malt' ? MALT_COL : WET_COL, hex = h => new THREE.Color(h);
+      x.fillStyle = kind === 'malt' ? '#7a5c33' : '#5d4122'; x.fillRect(0, 0, N, N);
+      const one = (px, py, a, L, W, col) => { x.save(); x.translate(px, py); x.rotate(a); const g = x.createLinearGradient(0, -W, 0, W), b = hex(col), st = k => '#' + b.clone().multiplyScalar(k).getHexString(); g.addColorStop(0, st(1.12)); g.addColorStop(.45, st(.98)); g.addColorStop(1, st(.55)); x.fillStyle = g; x.beginPath(); x.moveTo(-L, 0); x.bezierCurveTo(-L * .45, -W * 1.35, L * .45, -W * 1.35, L, 0); x.bezierCurveTo(L * .45, W * 1.35, -L * .45, W * 1.35, -L, 0); x.fill(); x.strokeStyle = 'rgba(70,45,18,.38)'; x.lineWidth = 2; [-.35, .25].forEach(k => { x.beginPath(); x.moveTo(-L * .8, 0); x.quadraticCurveTo(0, W * k * 2, L * .8, 0); x.stroke(); }); x.restore(); };
+      const n = kind === 'malt' ? 1500 : 2600;
+      for (let i = 0; i < n; i++) { const px = rng() * N, py = rng() * N, a = rng() * 6.28, L = kind === 'malt' ? 44 + rng() * 10 : 14 + rng() * 24, W = L * (kind === 'malt' ? .36 : .2 + rng() * .2), col = cols[Math.floor(rng() * cols.length)]; [-N, 0, N].forEach(ox => [-N, 0, N].forEach(oy => { if (px + ox > -60 && px + ox < N + 60 && py + oy > -60 && py + oy < N + 60) one(px + ox, py + oy, a, L, W, col); })); }
+      const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+    }
+
     function createLiquidCylinder(r, maxH, baseY, mat) {
       const geo = new THREE.CylinderGeometry(r, r, maxH, 24);
       geo.translate(0, maxH / 2, 0);
@@ -1942,7 +1996,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
 
       group.traverse(c => {
         if (c.isMesh) {
-          c.castShadow = true;
+          c.castShadow = !c.isInstancedMesh;
           c.receiveShadow = true;
           c.userData.eqId = id;
           pickables.push(c);
@@ -1995,7 +2049,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
     function addFlowPipe(points, colorHex, radius, flowKey, beadCount = 6, kind = 'hose') {
       const curve = kind === 'pipe' ? pipePath(points) : new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
       const onMat = kind === 'conveyor'
-        ? new THREE.MeshPhysicalMaterial({ color: 0xf3e6bd, roughness: 0.25, transparent: true, opacity: 0.5, depthWrite: false })
+        ? new THREE.MeshPhysicalMaterial({ color: 0xeaf1ee, roughness: 0.15, clearcoat: 1, transparent: true, opacity: 0.2, depthWrite: false })
         : new THREE.MeshStandardMaterial({ color: colorHex, metalness: 0.55, roughness: 0.35 });
       const offMat = kind === 'conveyor' ? new THREE.MeshStandardMaterial({ color: 0xdfe3e1, roughness: 0.42 }) : MAT.sts;
       const pipe = new THREE.Mesh(new THREE.TubeGeometry(curve, kind === 'hose' ? 120 : 160, radius, 16, false), kind === 'hose' ? onMat : offMat);
@@ -2008,7 +2062,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
       const bMat = new THREE.MeshBasicMaterial({ color: colorHex });
       for (let i = 0; i < beadCount; i++) {
         const mesh = new THREE.Mesh(bGeo, bMat);
-        mesh.visible = false;
+        mesh.visible = false; if (kind === 'conveyor') mesh.scale.setScalar(.001); // 컨베이어 안은 곡물로 따로 그림
         scene.add(mesh);
         flowBeads.push({ mesh, pipe, curve, t: i / beadCount, speed: 0.45, key: flowKey });
       }
@@ -2372,7 +2426,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         const R = 0.8, y0 = 0.5, y1 = 1.04, y2 = 1.94;
         const put = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
         const rod = (a, b, r) => { const p = new THREE.Vector3(...a), q = new THREE.Vector3(...b), d = q.clone().sub(p); const m = put(new THREE.CylinderGeometry(r, r, d.length(), 16), MAT.sts, (p.x + q.x) / 2, (p.y + q.y) / 2, (p.z + q.z) / 2); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); };
-        put(new THREE.CylinderGeometry(R, 0.09, y1 - y0, 64), MAT.sts, 0, (y0 + y1) / 2, 0);
+        const funnel = put(new THREE.CylinderGeometry(R, 0.09, y1 - y0, 64), MAT.sts, 0, (y0 + y1) / 2, 0);
         const cyl = put(new THREE.CylinderGeometry(R, R, y2 - y1, 64), MAT.sts, 0, (y1 + y2) / 2, 0);
         put(new THREE.CylinderGeometry(0.075, 0.075, 0.12, 32), MAT.stsDark, 0, y0 - 0.05, 0);
         [y1, y1 + 0.05, y2 - 0.02].forEach(y => { put(new THREE.TorusGeometry(R * 1.004, 0.016, 10, 80), MAT.sts, 0, y, 0).rotation.x = Math.PI / 2; });
@@ -2400,8 +2454,25 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
           put(new THREE.CylinderGeometry(0.1, 0.1, 0.03, 24), MAT.stsDark, x, 0.03, z);
           const n = feet[(k + 1) % 3]; rod([x, 0.24, z], [n[0], 0.24, n[1]], 0.022);
         });
-        const liq = createLiquidCylinder(0.75, y2 - y1 - 0.06, y1 + 0.01, MAT.maltGold);
+        const maltTex = grainTexture('malt'), sideTex = maltTex.clone(), coneTex = maltTex.clone(); sideTex.repeat.set(9, 1.7); coneTex.repeat.set(7, 1.3); sideTex.needsUpdate = coneTex.needsUpdate = true;
+        const liq = createLiquidCylinder(0.76, y2 - y1 - 0.06, y1 + 0.01, new THREE.MeshStandardMaterial({ map: sideTex, roughness: .85 }));
         g.add(liq);
+        const inCone = put(new THREE.CylinderGeometry(0.755, 0.06, y1 - y0 - 0.02, 48), new THREE.MeshStandardMaterial({ map: coneTex, roughness: .85 }), 0, (y0 + y1) / 2 + 0.02, 0);
+        // 쌓인 맥아 윗면: 부으면 가운데가 솟고, 빠지면 가운데가 꺼짐
+        {
+          const N = 3000, hg = new THREE.Group(), SR = 0.745, inst = grainInst('kernel', N, MALT_COL, hg);
+          const base = new THREE.Mesh(new THREE.RingGeometry(0.001, 0.757, 48, 10), new THREE.MeshStandardMaterial({ map: maltTex, roughness: .9, side: THREE.DoubleSide })); base.rotation.x = -Math.PI / 2; hg.add(base);
+          const skTex = maltTex.clone(); skTex.needsUpdate = true; const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 1, 48, 1, true).translate(0, .5, 0), new THREE.MeshStandardMaterial({ map: skTex, roughness: .85 })); hg.add(skirt); // 가장자리가 높을 때 옆면을 이어 줌
+          const ks = Array.from({ length: N }, () => ({ a: rng() * 6.283, r: Math.sqrt(rng()), j: rng(), e: [(rng() - .5) * .7, rng() * 6.283, (rng() - .5) * .7], x: rng() * 6.283, s: .046 * (.85 + rng() * .3) }));
+          const H = (r, p) => p * .22 * (1 - r) + (1 - p) * .2 * r;
+          siloHeap = { g: hg, liq, sideTex, inCone, h: H, R: SR, y0: y1 + .01, span: y2 - y1 - .06, p: -1, set(p) {
+            if (Math.abs(p - this.p) < .012) return; this.p = p;
+            ks.forEach((k, i) => { _ge.set(k.x, 0, 0); _gq.setFromEuler(_ge); const q2 = new THREE.Quaternion().setFromEuler(new THREE.Euler(k.e[0], k.e[1], k.e[2])); q2.multiply(_gq); _gp.set(Math.cos(k.a) * k.r * SR, H(k.r, p) + .004 + k.j * .016, Math.sin(k.a) * k.r * SR); _gs.setScalar(k.s); inst.setMatrixAt(i, _gm.compose(_gp, q2, _gs)); }); inst.instanceMatrix.needsUpdate = true;
+            const P = base.geometry.attributes.position; for (let i = 0; i < P.count; i++) P.setZ(i, H(Math.hypot(P.getX(i), P.getY(i)) / .757, p) - .004); P.needsUpdate = true; base.geometry.computeVertexNormals();
+            const e = Math.max(.001, H(1, p)); skirt.scale.y = e; skTex.repeat.set(9, e * 2.02);
+          } };
+          siloHeap.set(1); g.add(hg);
+        }
         // 먼지·이물 막는 플라스틱 덮개: 톤백 작업 때만 들어서 옆에 걸어 둠
         siloCover = new THREE.Group();
         const plastic = new THREE.MeshPhysicalMaterial({ color: 0x9cc7dd, roughness: 0.3, clearcoat: 0.6, transparent: true, opacity: 0.82, side: THREE.DoubleSide });
@@ -2413,7 +2484,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         g.position.set(-10.44, 0, -5.13);
         registerEquip('SILO_2T', g, '2T 사일로(외부)', {
           liquidMesh: liq,
-          shellMeshes: [{ mesh: cyl, solidMat: TANK_SKIN, xrayMat: MAT.stsXray }]
+          shellMeshes: [{ mesh: cyl, solidMat: TANK_SKIN, xrayMat: MAT.stsXray }, { mesh: funnel, solidMat: MAT.sts, xrayMat: MAT.stsXray }]
         });
       }
 
@@ -2476,8 +2547,19 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         base.position.y = 0.425; g.add(base);
         const hop = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.15, 0.45, 4), MAT.sts);
         hop.rotation.y = Math.PI / 4; hop.position.y = 1.12; g.add(hop);
+        // 투롤러(견적서 Double roller, 도면 对辊式): 마주 보고 도는 롤러 2개 사이로 낟알이 지나며 부서짐
+        [[.56, .135, .1415]].forEach(([y, r, x], k) => [-1, 1].forEach(sd => {
+          const geo = new THREE.CylinderGeometry(r, r, .46, 72); const P = geo.attributes.position; for (let i = 0; i < P.count; i++) { const a = Math.atan2(P.getZ(i), P.getX(i)), q = Math.hypot(P.getX(i), P.getZ(i)); if (q > r * .9) { const w = r * (1 + .035 * Math.sign(Math.sin(a * 26))); P.setX(i, Math.cos(a) * w); P.setZ(i, Math.sin(a) * w); } } geo.computeVertexNormals();
+          const q = new THREE.Group(), cy = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x8f9a9c, metalness: .75, roughness: .34, flatShading: true })), sh = new THREE.Mesh(new THREE.CylinderGeometry(.022, .022, .62, 16), MAT.stsDark); q.add(cy, sh); q.rotation.x = Math.PI / 2; q.position.set(sd * x, y, 0); g.add(q); millRolls.push({ cy, sd });
+        }));
+        const fill = grainInst('kernel', 620, MALT_COL, g); // 투입 호퍼에 담긴 낟알
+        for (let i = 0; i < 620; i++) { const y = .9 + Math.pow(rng(), .7) * .3, w = .095 + .14 * (y - .9) / .45; _gp.set((rng() * 2 - 1) * w, y, (rng() * 2 - 1) * w); _gs.setScalar(.034 * (.85 + rng() * .3)); fill.setMatrixAt(i, _gm.compose(_gp, _gq.setFromEuler(_ge.set(rng() * 6, rng() * 6, rng() * 6)), _gs)); }
+        fill.visible = false; millRolls.fill = fill;
+        const pile = grainInst('husk', 900, HUSK_COL, g), pile2 = grainInst('grit', 1300, GRIT_COL, g); // 바닥에 떨어진 분쇄 맥아
+        [[pile, 900, .03], [pile2, 1300, .013]].forEach(([q, n, z]) => { for (let i = 0; i < n; i++) { const x = (rng() * 2 - 1) * .3, zz = (rng() * 2 - 1) * .26; _gp.set(x, .03 + rng() * .11 * (1 - Math.abs(x) * 2), zz); _gs.setScalar(z * (.7 + rng() * .6)); q.setMatrixAt(i, _gm.compose(_gp, _gq.setFromEuler(_ge.set(rng() * 6, rng() * 6, rng() * 6)), _gs)); } q.visible = false; });
+        millRolls.pile = [pile, pile2];
         g.position.set(-9.81, 0, -3.03);
-        registerEquip('MILL_1', g, '맥아 분쇄기');
+        registerEquip('MILL_1', g, '맥아 분쇄기', { shellMeshes: [{ mesh: base, solidMat: MAT.stsDark, xrayMat: MAT.stsXray }, { mesh: hop, solidMat: MAT.sts, xrayMat: MAT.stsXray }] });
       }
 
       // MASH_1 (사진 실물 형상 반영: 사각 해치·슈트·2단 호퍼·하부 모터·게이지·로컬 박스)
@@ -2668,8 +2750,13 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         // 1차 매싱: 분쇄 맥아(위)와 온수(옆에서 돌아 들어옴)가 섞여 당화조로 떨어짐
         mashMix = { grist: [], water: [], mash: [], spray: [] };
         const mk = (list, n, r, color) => { const mt = new THREE.MeshStandardMaterial({ color, roughness: 0.6 }); for (let k = 0; k < n; k++) { const q = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), mt); q.visible = false; q.userData = { f: k / n, a: k * 2.399, r: Math.sqrt((k * 0.618) % 1) }; g.add(q); list.push(q); } };
-        mk(mashMix.grist, 90, 0.013, 0xe3c37a); mk(mashMix.water, 80, 0.013, 0xf07a2b); mk(mashMix.mash, 90, 0.022, 0xb9803a); mk(mashMix.spray, 90, 0.011, 0xf07a2b);
-        mashBed = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.84, 1, 56), new THREE.MeshStandardMaterial({ color: 0xa67c48, roughness: 1 }));
+        mk(mashMix.water, 80, 0.013, 0xf07a2b); mk(mashMix.mash, 90, 0.022, 0xb9803a); mk(mashMix.spray, 90, 0.011, 0xf07a2b);
+        const wetTex = grainTexture('wet'); wetTex.repeat.set(10, .55);
+        mashBed = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.84, 1, 56), (() => { const capTex = wetTex.clone(); capTex.repeat.set(3.4, 3.4); capTex.needsUpdate = true; const sm = new THREE.MeshStandardMaterial({ map: wetTex, roughness: .95 }), cm = new THREE.MeshStandardMaterial({ map: capTex, roughness: .95 }); return [sm, cm, cm]; })());
+        {
+          const n = 1500, sg = new THREE.Group(), a = grainInst('husk', n, WET_COL, sg); sg.visible = false; g.add(sg);
+          mashSolids = { g: sg, a, top: -1, ps: Array.from({ length: n }, () => ({ a: rng() * 6.283, r: Math.sqrt(rng()) * .825, h: rng(), e: [rng() * 6, rng() * 6, rng() * 6], f: [(rng() - .5) * .6, rng() * 6, (rng() - .5) * .6], s: .03 * (.7 + rng() * .7) })), swirl: 0 };
+        }
         mashBed.geometry.translate(0, 0.5, 0); mashBed.position.y = 1.205; mashBed.visible = false; g.add(mashBed);
         // 2·3차 살수 링
         [0.375, 0.5].forEach(r => { const q = new THREE.Mesh(new THREE.TorusGeometry(r, 0.014, 10, 64), MAT.sts); q.rotation.x = Math.PI / 2; q.position.y = 2.1; g.add(q); });
@@ -3071,7 +3158,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         g.position.set(-10.44, 0, -5.13);
         registerEquip('CONV_1', g, '스크루 컨베이어 1', { labelPos: { x: -9.9, y: 1.95, z: -3.9 } });
       }
-      addFlowPipe([[-10.35, 0.32, -5.0], [-10.12, 0.36, -4.62], [-9.84, 0.95, -4.1], [-9.8, 1.6, -3.55], [-9.81, 1.72, -3.15]], 0xcaa24a, 0.055, 'grain', 7, 'conveyor');
+      addFlowPipe([[-10.35, 0.32, -5.0], [-10.12, 0.36, -4.62], [-9.84, 0.95, -4.1], [-9.8, 1.6, -3.55], [-9.81, 1.72, -3.15]], 0xcaa24a, 0.055, 'grain', 1, 'conveyor');
       // 스크루 컨베이어 2: 분쇄기 하부 → 당화조 위 호퍼
       {
         const g = new THREE.Group();
@@ -3080,7 +3167,27 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         g.position.set(-9.81, 0, -3.03);
         registerEquip('CONV_2', g, '스크루 컨베이어 2', { labelPos: { x: -9.2, y: 2.6, z: -2.5 } });
       }
-      addFlowPipe([[-9.68, 0.2, -2.6], [-9.3, 0.26, -2.56], [-9.12, 0.8, -2.52], [-9.12, 2.2, -2.46], [-9.26, 3.0, -2.3], [-9.55, 3.3, -2.05], [-9.75, 3.28, -1.95]], 0xcaa24a, 0.055, 'grain', 10, 'conveyor');
+      addFlowPipe([[-9.68, 0.2, -2.6], [-9.3, 0.26, -2.56], [-9.12, 0.8, -2.52], [-9.12, 2.2, -2.46], [-9.26, 3.0, -2.3], [-9.55, 3.3, -2.05], [-9.75, 3.28, -1.95]], 0xcaa24a, 0.055, 'grain', 1, 'conveyor');
+      // 곡물이 흐르는 모습: 사일로 → 분쇄기는 낟알, 분쇄기 → 당화조는 껍질·알갱이·가루
+      {
+        const along = pts => { const c = new THREE.CatmullRomCurve3(pts.map(q => new THREE.Vector3(...q))), P = c.getSpacedPoints(240); return (u, f, o, rad) => { const k = f * 239.9, i = Math.floor(k); o.lerpVectors(P[i], P[i + 1], k - i); const a = u.a + f * 40, r = u.r * rad; o.x += Math.cos(a) * r; o.y += Math.sin(a) * r * .8; o.z += Math.sin(a * 1.3) * r * .8; }; };
+        const c1 = along([[-10.35, 0.32, -5.0], [-10.12, 0.36, -4.62], [-9.84, 0.95, -4.1], [-9.8, 1.6, -3.55], [-9.81, 1.72, -3.15]]), c2 = along([[-9.68, 0.2, -2.6], [-9.3, 0.26, -2.56], [-9.12, 0.8, -2.52], [-9.12, 2.2, -2.46], [-9.26, 3.0, -2.3], [-9.55, 3.3, -2.05], [-9.75, 3.28, -1.95]]);
+        grainStream('conv1', 'kernel', 520, .034, MALT_COL, .16, (u, f, o) => c1(u, f, o, .034));
+        const MX = -9.81, MZ = -3.03;
+        grainStream('mill', 'kernel', 60, .034, MALT_COL, 1.5, (u, f, o) => o.set(MX + Math.cos(u.a) * .05 * u.r, 1.68 - f * f * .48, -3.1 + f * .07 + Math.sin(u.a) * .05 * u.r));
+        grainStream('mill', 'kernel', 130, .032, MALT_COL, 1.1, (u, f, o) => o.set(MX + (u.h - .5) * .13 * (1 - f * .88), .9 - f * .325, MZ + (u.r - .5) * .36));
+        const fall = (u, f, o, w) => { const n = Math.pow(f, 1.2); o.set(MX + (u.h - .5) * (.012 + w * 1.5 * n), .548 - Math.pow(f, 1.6) * .46, MZ + (u.r - .5) * (.38 + .08 * f)); };
+        grainStream('mill', 'husk', 260, .026, HUSK_COL, .95, (u, f, o) => fall(u, f, o, .2)); grainStream('mill', 'grit', 340, .011, GRIT_COL, 1.05, (u, f, o) => fall(u, f, o, .15)); grainStream('mill', 'grit', 320, .005, [0xfbf4e2, 0xf6ebd0], .8, (u, f, o) => fall(u, f, o, .28));
+        grainStream('grist', 'husk', 620, .026, HUSK_COL, .15, (u, f, o) => c2(u, f, o, .036)); grainStream('grist', 'grit', 720, .011, GRIT_COL, .15, (u, f, o) => c2(u, f, o, .038));
+        // 당화조 위 호퍼로 떨어지는 분쇄 맥아
+        const hop = (u, f, o) => { const y = 3.03 - f * .5, r = (y > 2.9 ? .1 + (3.03 - y) * .9 : .1 + Math.max(0, y - 2.53) * .35) * u.r; o.set(-9.81 + Math.cos(u.a) * r, y, -1.92 + Math.sin(u.a) * r); };
+        grainStream('hopper', 'husk', 260, .028, HUSK_COL, .9, hop); grainStream('hopper', 'grit', 300, .012, GRIT_COL, 1, hop);
+        // 톤백에서 사일로로 쏟아지는 낟알, 사일로 안에서 가운데로 흘러내리는 낟알
+        const top = () => siloHeap.y0 + siloHeap.span * siloHeap.liq.scale.y;
+        grainStream('pour', 'kernel', 760, .044, MALT_COL, 1.15, (u, f, o) => { const y1 = top() + siloHeap.h(u.r * .25, siloHeap.p), r = u.r * (.1 + .09 * f); o.set(-10.44 + Math.cos(u.a) * r, 3.4 - (3.4 - y1) * (f * .35 + f * f * .65), -5.13 + Math.sin(u.a) * r); });
+        grainStream('pour', 'kernel', 260, .046, MALT_COL, .8, (u, f, o) => { const r = .1 + f * .6 * (.5 + u.h * .5); o.set(-10.44 + Math.cos(u.a) * r, top() + siloHeap.h(r / .745, siloHeap.p) + .02 + Math.sin(f * Math.PI) * .03 * u.h, -5.13 + Math.sin(u.a) * r); });
+        grainStream('draw', 'kernel', 300, .046, MALT_COL, .22, (u, f, o) => { const r = .72 * (1 - f) * (.45 + u.h * .55) + .02; o.set(-10.44 + Math.cos(u.a) * r, top() + siloHeap.h(r / .745, siloHeap.p) + .014, -5.13 + Math.sin(u.a) * r); });
+      }
       // 집진 배관: 분쇄기·당화조 호퍼 → 집진기
       addFlowPipe([[-10.02, 1.35, -3.03], [-10.02, 3.42, -3.03], [-10.02, 3.42, -4.68], [-11.3, 3.42, -4.68]], 0x9aa7ab, 0.05, 'dust', 4, 'pipe');
       addFlowPipe([[-11.3, 3.42, -4.68], [-11.82, 3.42, -4.68], [-11.82, 1.8, -4.68]], 0x9aa7ab, 0.05, 'dust_main', 3, 'pipe');
@@ -4209,7 +4316,7 @@ if (id === 'SILO_2T') {
         a.rotation.y = Math.atan2(-ux, -uz);
       });
       // 지게차 + 1톤 맥아 톤백 사일로 상부 투입 애니메이션 (SILO_2T 작업 구간 연동)
-      const siloTk = active.find(tk => tk.equipId === 'SILO_2T');
+      const siloTk = active.find(tk => tk.equipId === 'SILO_2T'); let siloPour = false;
 
       if (siloCover) {
         const pr = siloTk ? (m - siloTk.start) / Math.max(1, siloTk.end - siloTk.start) : 0, C = THREE.MathUtils.clamp;
@@ -4236,13 +4343,12 @@ if (id === 'SILO_2T') {
           fx = L(L(L(L(parkX, liftX, seg(0, 0.07)), dropX, seg(0.34, 0.45)), liftX, seg(0.855, 0.91)), parkX, seg(0.97, 1));
           bagSpout.visible = prog >= 0.5 && prog < 0.85;
           forkliftGroup.position.set(fx, 0, -5.13);
-          forkCarriage.position.y = fy;
+          forkCarriage.position.y = fy; siloPour = pouring;
           forkInnerMast.position.y = Math.max(0.20, fy - 2.50);
           if (forkBagGroup) forkBagGroup.visible = true;
           if (forkBagBody) forkBagBody.scale.y = bagScale;
           if (grainPourStream) {
-            grainPourStream.visible = pouring;
-            if (pouring) grainPourStream.scale.set(0.9 + Math.sin(performance.now() * 0.025) * 0.18, 1, 0.9 + Math.cos(performance.now() * 0.025) * 0.18);
+            grainPourStream.visible = false; // 낟알 흐름(grainStream 'pour')으로 대신함
           }
           if (standbyBagGroup) standbyBagGroup.visible = prog >= 0.90;
         } else {
@@ -4435,11 +4541,27 @@ if (id === 'SILO_2T') {
           const l3 = day.tasks.find(t => t.stage === 'lauter3'), lt = day.tasks.find(t => t.equipId === 'CART_LEES');
           const dr3 = day.tasks.find(t => t.stage === 'drain3'), dry = l3 && lt && m > (dr3 || l3).end && m < lt.end;
           mashBed.visible = false;
+          // 볼라우프부터 맥아박이 거름판 위에 가라앉고(s: 0 떠다님 → 1 층), 이후에는 층이 남은 채 액만 내려감
+          const ST = n => day.tasks.find(t => t.stage === n), vf = ST('vorlauf'), sy = ST('mash1_sync');
+          const on = sy && lt && m >= sy.start && m < lt.end, set = vf ? THREE.MathUtils.clamp((m - vf.start) / Math.max(1, (vf.end - vf.start) * .7), 0, 1) : 0, inn = sy ? THREE.MathUtils.clamp((m - sy.start) / Math.max(1, sy.end - sy.start), 0, 1) : 0;
+          const BH = .27; let bedH = on ? BH * set : 0;
+          if (bedH > .01) { mashBed.visible = true; mashBed.scale.y = bedH; mashBed.material[0].map.repeat.y = bedH * 2; }
           if (dry) {
             const n = lt.leesTrips || 1, v = Math.max(0, (m - lt.start) / Math.max(1, lt.end - lt.start) * n), i = Math.floor(v), f0 = i ? 0 : .14;
             const left = 1 - Math.min(1, (i + THREE.MathUtils.clamp((v - i - f0) / (.4 - f0), 0, 1)) / n);
             o.liquidMesh.visible = false; mashGauge.visible = false;
-            mashBed.visible = left > .01; mashBed.scale.y = Math.max(.001, .2 * left);
+            bedH = BH * left; mashBed.visible = left > .01; mashBed.scale.y = Math.max(.001, bedH); mashBed.material[0].map.repeat.y = Math.max(.02, bedH * 2);
+          }
+          if (mashSolids) {
+            const S = mashSolids, lvl = 1.10 + fillRatio * 1.01; S.g.visible = !!on && state.xrayMode;
+            if (S.g.visible) {
+              S.swirl += dt * mashRpm / 60 * 6.283 * .6;
+              S.ps.forEach((u, i) => {
+                const vis = i / S.ps.length < inn ? 1 : 0, sus = 1.215 + u.h * Math.max(.02, lvl - 1.24), rest = 1.205 + bedH + .004 + u.h * .012, k = Math.min(1, Math.max(0, set * 1.35 - u.h * .35)), ang = u.a + S.swirl * (1.1 - u.r * .5);
+                _gp.set(Math.cos(ang) * u.r, sus + (rest - sus) * k, Math.sin(ang) * u.r); _ge.set(u.e[0] + (u.f[0] - Math.PI / 2 - u.e[0]) * k, u.e[1] * (1 - k), u.e[2] + (u.f[1] - u.e[2]) * k); _gs.setScalar(vis ? u.s : 1e-5);
+                S.a.setMatrixAt(i, _gm.compose(_gp, _gq.setFromEuler(_ge), _gs));
+              }); S.a.instanceMatrix.needsUpdate = true;
+            }
           }
         }
         if (tid === 'HWT_4T' && pt) {
@@ -4447,6 +4569,16 @@ if (id === 'SILO_2T') {
           o.liquidMesh.material.color.setRGB(0.96, 0.55 - hotRatio * 0.32, 0.12);
         }
       });
+
+      { // 맥아 흐름
+        const see = state.xrayMode, st = active.map(t => t.stage), mill = active.find(t => t.equipId === 'MILL_1'), ml = day.tasks.find(t => t.equipId === 'MILL_1'), fill = siloHeap.liq.visible ? siloHeap.liq.scale.y : 0, rf = day.tasks.find(t => t.equipId === 'SILO_2T');
+        const clamp = THREE.MathUtils.clamp, down = ml ? clamp((m - ml.start) / Math.max(1, (ml.end - ml.start) * .35), 0, 1) : 0, up = rf ? clamp(((m - rf.start) / Math.max(1, rf.end - rf.start) - .56) / .15, 0, 1) : 0;
+        siloHeap.g.visible = siloHeap.inCone.visible = fill > .004; siloHeap.g.position.y = siloHeap.y0 + siloHeap.span * fill; siloHeap.sideTex.repeat.y = 1.7 * Math.max(.01, fill); siloHeap.liq.material.side = THREE.FrontSide; siloHeap.set(Math.max(1 - down, up));
+        const purge = st.includes('conv_purge'), sync = st.includes('mash1_sync');
+        runGrain({ conv1: !!mill, mill: see && !!mill, draw: see && !!mill, grist: !!mill || purge, hopper: see && (sync || purge), pour: siloPour }, dt);
+        millRolls.fill.visible = see && !!mill; millRolls.pile.forEach(q => { q.visible = see && (!!mill || purge); });
+        if (mill) millRolls.forEach(({ cy, sd }) => { cy.rotation.y += dt * 5 * sd; });
+      }
 
       // Refresh Live Telemetry Inspector Card (throttled ~150ms)
       const nowMs = performance.now();
