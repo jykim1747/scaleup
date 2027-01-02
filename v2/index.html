@@ -1945,7 +1945,8 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
       const d = Math.hypot(camera.position.x + 10, camera.position.y - 1.5, camera.position.z + 3); grainFar = d > (grainFar ? 7.5 : 8.5);
       setGrainQ(grainFar ? Math.min(.25, grainQ) : grainQ);
     }
-    const _mashMurk = new THREE.Color(0xb88a52), _gm = new THREE.Matrix4(), _gq = new THREE.Quaternion(), _ge = new THREE.Euler(), _gp = new THREE.Vector3(), _gs = new THREE.Vector3();
+    const mashBlend = { uLv: { value: 1.1 }, uBed: { value: 1.2 }, uIn: { value: 0 } };
+    const _wortPale = new THREE.Color(0xd9a851), _mashMurk = new THREE.Color(0xb88a52), _gm = new THREE.Matrix4(), _gq = new THREE.Quaternion(), _ge = new THREE.Euler(), _gp = new THREE.Vector3(), _gs = new THREE.Vector3();
     // 흐르는 곡물: at(u, f, out)이 진행률 f(0~1)의 위치를 정함. u는 낟알마다 다른 난수
     function grainStream(key, geo, n, size, cols, speed, at) {
       const mesh = grainInst(geo, n, cols, scene), ps = Array.from({ length: n }, (_, i) => ({ f: (i * .6180339887 + rng() / n) % 1, a: rng() * 6.283, r: Math.sqrt(rng()), h: rng(), rx: rng() * 6.28, ry: rng() * 6.28, w: 2 + rng() * 5, s: size * (.8 + rng() * .4), v: .85 + rng() * .3 }));
@@ -2838,6 +2839,9 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         body.position.y = bodyY;
         g.add(body);
         const mashLiquid = MAT.wort.clone(); mashLiquid.opacity = 0.46; mashLiquid.depthWrite = false;
+        // 맥아층과 물이 끊겨 보이지 않게: 층 안에서는 수위 쪽으로, 층 위에서는 맑은 물로 서서히 옅어짐
+        mashLiquid.onBeforeCompile = sh => { Object.assign(sh.uniforms, mashBlend); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vWY;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWY = (modelMatrix * vec4(position, 1.)).y;');
+          sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWY; uniform float uLv, uBed, uIn;').replace('#include <opaque_fragment>', 'diffuseColor.a *= mix(.42, 1., 1. - smoothstep(uBed - .16, uBed + .05, vWY)) * mix(1., 1. - smoothstep(uLv - .2, uLv, vWY), uIn);\n#include <opaque_fragment>'); };
         const liq = createLiquidCylinder(0.85, bodyH - 0.14, legH + 0.05, mashLiquid);
         liq.renderOrder = 1;
         g.add(liq);
@@ -2981,7 +2985,8 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         const mk = (list, n, r, color) => { const mt = new THREE.MeshStandardMaterial({ color, roughness: 0.6 }); for (let k = 0; k < n; k++) { const q = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), mt); q.visible = false; q.userData = { f: k / n, a: k * 2.399, r: Math.sqrt((k * 0.618) % 1) }; g.add(q); list.push(q); } };
         mk(mashMix.water, 80, 0.013, 0xf07a2b); mk(mashMix.mash, 90, 0.022, 0xb9803a);
         const wetTex = grainTexture('wet'); wetTex.repeat.set(10, .55);
-        mashBed = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.84, 1, 56), (() => { const capTex = wetTex.clone(); capTex.repeat.set(3.4, 3.4); capTex.needsUpdate = true; const sm = new THREE.MeshStandardMaterial({ map: wetTex, roughness: .95 }), cm = new THREE.MeshStandardMaterial({ map: capTex, roughness: .95 }); return [sm, cm, cm]; })());
+        mashBed = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.84, 1, 56), (() => { const capTex = wetTex.clone(); capTex.repeat.set(3.4, 3.4); capTex.needsUpdate = true; const sm = new THREE.MeshStandardMaterial({ map: wetTex, roughness: .95 }), cm = new THREE.MeshStandardMaterial({ map: capTex, roughness: .95 }); [sm, cm].forEach(m => { m.onBeforeCompile = sh => { Object.assign(sh.uniforms, mashBlend); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vWY;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWY = (modelMatrix * vec4(position, 1.)).y;');
+          sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWY; uniform float uLv;').replace('#include <map_fragment>', '#include <map_fragment>\nfloat wt = 1. - smoothstep(uLv - .08, uLv + .22, vWY); diffuseColor.rgb *= mix(vec3(1.), vec3(1.02, .86, .62), wt);'); }; }); return [sm, cm, cm]; })());
         {
           const n = 5200, sg = new THREE.Group(), a = grainInst('husk', n, WET_COL, sg); sg.visible = false; g.add(sg);
           mashSolids = { g: sg, a, top: -1, ps: Array.from({ length: n }, () => ({ a: rng() * 6.283, r: Math.sqrt(rng()) * .825, h: rng(), e: [rng() * 6, rng() * 6, rng() * 6], f: [(rng() - .5) * .6, rng() * 6, (rng() - .5) * .6], s: .03 * (.7 + rng() * .7) })), swirl: 0 };
@@ -2995,22 +3000,47 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         mashBed.geometry.translate(0, 0.5, 0); mashBed.position.y = 1.205; mashBed.visible = false; g.add(mashBed);
         // 2·3차 살수 링
         [0.375, 0.5].forEach(r => { const q = new THREE.Mesh(new THREE.TorusGeometry(r, 0.014, 10, 64), MAT.sts); q.rotation.x = Math.PI / 2; q.position.y = 2.1; g.add(q); });
-        { // 살수 링 구멍마다 떨어지는 물줄기와, 물이 닿은 자리에 퍼지는 물결
-          const wm = new THREE.MeshPhysicalMaterial({ color: 0xe9f6fb, roughness: .08, transparent: true, opacity: .78, emissive: 0x9fc4d4, emissiveIntensity: .28, depthWrite: false }), rm = new THREE.MeshBasicMaterial({ color: 0xffe9c4, transparent: true, opacity: .55, depthWrite: false });
-          const A = new THREE.InstancedMesh(new THREE.CapsuleGeometry(.0042, 1, 2, 6), wm, 960), B = new THREE.InstancedMesh(new THREE.RingGeometry(.82, 1, 28).rotateX(-Math.PI / 2), rm, 150), q = new THREE.Group();
-          A.frustumCulled = B.frustumCulled = false; A.renderOrder = 6; B.renderOrder = 5; q.visible = false; q.add(A, B); g.add(q);
-          const holes = []; [[.375, 30, -.5], [.375, 30, .1], [.5, 44, .25], [.5, 44, .85]].forEach(([r, n, o]) => { for (let i = 0; i < n; i++) holes.push([r, (i + (o > .2 ? .5 : 0)) / n * 6.283, o * (.85 + rng() * .3)]); });
+        { // 살수 링 구멍마다 떨어지는 가는 물줄기, 튀는 방울, 옅은 김
+          const wm = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .02, transparent: true, opacity: .34, envMapIntensity: 2.6, clearcoat: 1, depthWrite: false }), bm = wm.clone(); bm.opacity = .6;
+          const NS = 2100, NB = 260, A = new THREE.InstancedMesh(new THREE.CylinderGeometry(.55, 1, 1, 5, 1), wm, NS), B = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), bm, NB), q = new THREE.Group();
+          A.frustumCulled = B.frustumCulled = false; A.renderOrder = 6; B.renderOrder = 6; q.visible = false; q.add(A, B); g.add(q);
+          const holes = []; [[.375, 34, -.75], [.375, 34, -.2], [.5, 46, .25], [.5, 46, .9]].forEach(([r, n, o]) => { for (let i = 0; i < n; i++) holes.push([r, (i + (o > 0 ? .5 : 0)) / n * 6.283, o * (.85 + rng() * .3)]); });
           const at = (h, f) => { const r = h[0] + h[2] * .3 * f; return [Math.cos(h[1]) * r, Math.sin(h[1]) * r]; };
-          const ds = Array.from({ length: 960 }, (_, i) => ({ h: holes[i % holes.length], f: rng(), v: .9 + rng() * .2 })), rs = Array.from({ length: 150 }, (_, i) => ({ h: holes[i % holes.length], f: rng(), j: rng() * .03 }));
+          const ds = Array.from({ length: NS }, (_, i) => ({ h: holes[i % holes.length], f: rng(), v: .88 + rng() * .24, w: .0011 + rng() * rng() * .0022, l: .5 + rng() * .9, jx: (rng() - .5) * .02, jz: (rng() - .5) * .02 })), rs = Array.from({ length: NB }, (_, i) => ({ h: holes[(i * 7) % holes.length], f: rng(), a: rng() * 6.283, k: .015 + rng() * .03, s: .0014 + rng() * .002 }));
+          const fog = Array.from({ length: 22 }, (_, i) => { const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: vapTex(), color: 0xffffff, transparent: true, depthWrite: false, opacity: 0, rotation: i * 1.9 })); f.renderOrder = 7; f.userData = { f: i / 22, a: i * 2.4, r: .15 + rng() * .5 }; q.add(f); return f; });
           const o = new THREE.Object3D(), up = new THREE.Vector3(0, 1, 0), dv = new THREE.Vector3();
           mashMix.spray = { g: q, step(dt, top) {
             const H = 2.09 - top;
-            ds.forEach((d, i) => { d.f = (d.f + dt * 1.9 * d.v) % 1; const f = d.f, y = (.35 * f + .65 * f * f), [x, z] = at(d.h, f), sp = .35 + 1.3 * f, L = Math.min(.075 * sp + .02, H * (1 - y) + .01);
-              o.position.set(x, 2.09 - y * H + L / 2, z); dv.set(-Math.cos(d.h[1]) * d.h[2] * .3, H * sp, -Math.sin(d.h[1]) * d.h[2] * .3).normalize(); o.quaternion.setFromUnitVectors(up, dv); o.scale.set(1, L, 1); o.updateMatrix(); A.setMatrixAt(i, o.matrix); });
+            ds.forEach((d, i) => { d.f = (d.f + dt * 2.1 * d.v) % 1; const f = d.f, y = .35 * f + .65 * f * f, [x, z] = at(d.h, f), sp = .35 + 1.3 * f, L = Math.min(.085 * sp * d.l + .012, H * (1 - y) + .004);
+              o.position.set(x + d.jx * f, 2.09 - y * H + L / 2, z + d.jz * f); dv.set(-Math.cos(d.h[1]) * d.h[2] * .3, H * sp, -Math.sin(d.h[1]) * d.h[2] * .3).normalize(); o.quaternion.setFromUnitVectors(up, dv); o.scale.set(d.w, L, d.w); o.updateMatrix(); A.setMatrixAt(i, o.matrix); });
             o.quaternion.identity();
-            rs.forEach((d, i) => { d.f = (d.f + dt * 1.5) % 1; const [x, z] = at(d.h, 1), k = (.01 + .05 * d.f) * Math.min(1, (1 - d.f) * 2.5); o.position.set(x + d.j, top + .006, z - d.j); o.scale.set(k, 1, k); o.updateMatrix(); B.setMatrixAt(i, o.matrix); });
+            rs.forEach((d, i) => { d.f = (d.f + dt * 3.2) % 1; const [x, z] = at(d.h, 1), f = d.f; o.position.set(x + Math.cos(d.a) * d.k * f, top + d.k * 4 * f * (1 - f), z + Math.sin(d.a) * d.k * f); o.scale.setScalar(d.s * (1 - f * .5)); o.updateMatrix(); B.setMatrixAt(i, o.matrix); });
             A.instanceMatrix.needsUpdate = B.instanceMatrix.needsUpdate = true;
+            fog.forEach(f => { const u = f.userData; u.f = (u.f + dt * .16) % 1; f.position.set(Math.cos(u.a + u.f) * u.r, top + .05 + u.f * (H - .05), Math.sin(u.a + u.f) * u.r); f.scale.setScalar(.22 + u.f * .32); f.material.opacity = Math.sin(u.f * Math.PI) * .13; });
           } };
+        }
+        { // 당화조 수면: 잔물결과 물방울 자국이 움직이는 진짜 물 표면
+          const U = mashMix.surfU = { uT: { value: 0 }, uRain: { value: 0 }, uStir: { value: 0 } };
+          const mt = new THREE.MeshPhysicalMaterial({ color: 0xb06a1c, emissive: 0x8a4c10, emissiveIntensity: .32, roughness: .08, clearcoat: 1, clearcoatRoughness: .02, transparent: true, opacity: 1, envMapIntensity: 1.5, side: THREE.DoubleSide, depthWrite: false });
+          mt.onBeforeCompile = sh => {
+            Object.assign(sh.uniforms, U);
+            sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vS;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvS = position.xz;');
+            sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec2 vS; uniform float uT, uRain, uStir;
+vec2 h2(vec2 p) { p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return fract(sin(p) * 43758.5453); }
+vec2 rain(vec2 p, float sc, float sp) { vec2 g = vec2(0.), q = p * sc, c = floor(q); for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { vec2 n = c + vec2(float(i), float(j)), r = h2(n); float t = fract(uT * sp + r.x), k = floor(uT * sp + r.x); vec2 o = h2(n + k * 17.); vec2 d = q - n - o; float l = length(d) + 1e-4, R = t * 1.15, w = (l - R) * 15.; g += d / l * cos(w) * exp(-w * w * .09) * (1. - t) * (1. - t); } return g; }
+vec2 waves(vec2 p) { vec2 g = vec2(0.); float a = .022 + uStir * .05 + uRain * .02; for (int i = 0; i < 6; i++) { float f = float(i), an = f * 2.1 + .7, k = 11. + f * 9.; vec2 d = vec2(cos(an), sin(an)); g += d * cos(dot(p, d) * k + uT * (1.5 + f * .8) + sin(p.yx * 5. + f).x * 1.4) * a * (1. - f * .1); } return g; }`)
+              .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+vec2 wg = waves(vS) + uRain * (rain(vS, 9., 1.7) * .3 + rain(vS + 3.7, 15., 2.3) * .24);
+normal = normalize((viewMatrix * vec4(normalize(vec3(-wg.x, 1., -wg.y)), 0.)).xyz);`)
+              .replace('#include <clearcoat_normal_fragment_maps>', 'clearcoatNormal = normal;')
+              .replace('#include <opaque_fragment>', `float fr = pow(1. - clamp(abs(dot(normal, normalize(vViewPosition))), 0., 1.), 3.);
+float lu = dot(outgoingLight, vec3(.333)); outgoingLight = max(outgoingLight, diffuseColor.rgb * .6); float sl = dot(wg, vec2(.55, -.83));
+outgoingLight = outgoingLight * (1. - .5 * clamp(-sl * 2., 0., 1.)) + vec3(.95, .84, .62) * smoothstep(.05, .5, sl) * .55;
+diffuseColor.a = clamp(.14 + .42 * fr + .5 * smoothstep(.5, 1.1, lu) + .45 * smoothstep(.05, .4, abs(sl)), 0., .96);
+#include <opaque_fragment>`);
+          };
+          const q = new THREE.Mesh(new THREE.CircleGeometry(.848, 72).rotateX(-Math.PI / 2), mt); q.renderOrder = 4; q.visible = false; g.add(q); mashMix.surf = q;
         }
 
         // 7) 상부 수직 배관 (급수/온수 인입 라인)
@@ -3605,8 +3635,12 @@ Object.keys(FERM_XZ).forEach(id => {
         run(mashMix.mash, pre, 1.3, (q, u, f) => { q.position.set(Math.cos(u.a) * .06 * u.r * (1 + f), 2.31 - f * f * (2.31 - lv), Z + Math.sin(u.a) * .06 * u.r * (1 + f)); });
         mashMix.col.visible = see && sync;
         if (mashMix.col.visible) { const q = mashMix.col, w = performance.now() * .006; q.scale.set(1 + Math.sin(w * 1.7) * .05, Math.max(.05, 2.33 - lv + .02), 1 + Math.cos(w * 1.3) * .05); mashMix.colTex.repeat.y = (2.33 - lv) * 2; mashMix.colTex.offset.y = (mashMix.colTex.offset.y + dt * 1.9) % 1; }
+        const wet = eqMap.get('MASH_1')?.liquidMesh, bedTop = 1.205 + (mashBed.visible ? mashBed.scale.y : 0);
+        mashBlend.uLv.value = lv; mashBlend.uBed.value = bedTop; mashBlend.uIn.value = THREE.MathUtils.clamp((bedTop + .02 - lv) / .05, 0, 1);
+        mashMix.surf.visible = see && !!wet?.visible && lv + .004 > bedTop;
+        if (mashMix.surf.visible) { mashMix.surf.position.y = lv + .004; const U = mashMix.surfU; U.uT.value += dt; U.uRain.value += ((rinse || sync ? 1 : 0) - U.uRain.value) * Math.min(1, dt * 3); U.uStir.value += (Math.min(1, mashRpm / 20) - U.uStir.value) * Math.min(1, dt * 3); mashMix.surf.material.color.copy(wet.material.color).multiplyScalar(.8).lerp(_wortPale, .35); }
         mashMix.spray.g.visible = see && rinse;
-        if (mashMix.spray.g.visible) mashMix.spray.step(dt, Math.max(lv, 1.205 + (mashBed.visible ? mashBed.scale.y : 0)) + .004);
+        if (mashMix.spray.g.visible) mashMix.spray.step(dt, Math.max(lv, bedTop) + .006);
       }
       // 증류기 내부: 예열 뒤부터 끓고, 증기가 코일에서 액체로 바뀌어 나감
       Object.entries(stillFx).forEach(([id, f]) => {
