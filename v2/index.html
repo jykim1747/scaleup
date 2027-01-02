@@ -1828,7 +1828,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
     let sceneGrid, hemiLight, sunLight, floorMats, wallMats;
     const steamPuffs = [];
     let ceilingGroup, mashAgitator, ctFan, leesCartGroup, leesFillMesh, cipCartGroup, selectionRing;
-    let workerAvatar, managerAvatar, newAvatar, hwtHeat;
+    let workerAvatar, managerAvatar, newAvatar, hwtHeat, stripDoor;
     let distillStartMode = 'morning'; // 'afterHeat': 당화일 증류를 온수조 가열 후 시작, 'morning': 출근 직후 시작
     let simSilent = false;              // true: 화면 갱신 없이 계산만 (운용 점검 비교용)
     let opsMode = true;                 // true: 운용 점검 화면, false: 3D 화면
@@ -2242,7 +2242,10 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
       };
       addPanelWall(24.4, 0.7, 4.0, Math.PI);
       addPanelWall(8.0, -11.5, 0, Math.PI / 2);
-      addPanelWall(8.0, 12.9, 0, -Math.PI / 2);
+      // 오른쪽 벽: 도면의 출입구(z -1.69~1.48)를 비우고 투명 비닐 커튼을 닮
+      const DZ0 = -1.69, DZ1 = 1.48, DH = 2.95;
+      addPanelWall(DZ0 + 4, 12.9, (DZ0 - 4) / 2, -Math.PI / 2); addPanelWall(4 - DZ1, 12.9, (4 + DZ1) / 2, -Math.PI / 2);
+      stripDoor = makeStripDoor(12.9, DZ0, DZ1, DH, panelTex);
       addPanelWall(1.55, -10.72, -3.8, 0); addPanelWall(6.9, -3.3, -3.8, 0); addPanelWall(12.6, 6.6, -4.0, 0);
       addWall(0.1, CEILING_H - 2.2, 1.15, 0.2, 2.2 + (CEILING_H - 2.2) / 2, -2.85); // 방 사이 벽은 비쳐 보이게
       addWall(0.1, CEILING_H, 6.25, 0.2, wy, 0.87);
@@ -2343,6 +2346,51 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
       add(new RoundedBoxGeometry(.036, .84, .062, 2, .004), st, .298, .53, 0, 0, 0, -.045); add(new RoundedBoxGeometry(.034, .13, .06, 2, .004), st, .347, .985, 0, 0, 0, -.72); add(new THREE.CylinderGeometry(.024, .024, .44, 28), hi, .392, 1.035, 0, Math.PI / 2);
       [[.332, .83], [.313, .47]].forEach(([x, y]) => { add(new THREE.CylinderGeometry(.0035, .0035, .07, 8), hi, x + .024, y - .02, 0, 0, 0, .9); add(new THREE.CylinderGeometry(.0035, .0035, .06, 8), hi, x + .058, y - .012, 0, 0, 0, -.25); });
     }
+    // 비닐 커튼 문: 겹쳐 걸린 투명 띠. step(dt, 지나가는 물체 구간, 이동 방향)을 부르면 밀렸다가 되돌아옴
+    function makeStripDoor(X, z0, z1, H, panelTex) {
+      const g = new THREE.Group(); scene.add(g);
+      const t = panelTex.clone(); t.repeat.set(3, (CEILING_H - H) / CEILING_H); t.needsUpdate = true;
+      const head = new THREE.Mesh(new THREE.PlaneGeometry(z1 - z0, CEILING_H - H), new THREE.MeshStandardMaterial({ map: t, metalness: .3, roughness: .3, envMapIntensity: 1.5, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .13 })); head.rotation.y = -Math.PI / 2; head.position.set(X, (CEILING_H + H) / 2, (z0 + z1) / 2); g.add(head);
+      const alu = new THREE.MeshStandardMaterial({ color: 0xd3d2cc, metalness: .55, roughness: .34, envMapIntensity: 1.2 }), clip = new THREE.MeshStandardMaterial({ color: 0xaeb4b8, metalness: .8, roughness: .28, envMapIntensity: 1.3 });
+      const bx = (x, y, z, a, b, c, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(x, y, z), m); o.position.set(a, b, c); o.castShadow = o.receiveShadow = true; g.add(o); };
+      bx(.13, H, .1, X - .01, H / 2, z0, alu); bx(.13, H, .1, X - .01, H / 2, z1, alu); bx(.13, .12, z1 - z0 + .1, X - .01, H + .05, (z0 + z1) / 2, alu);
+      const W = .2, n = Math.round((z1 - z0 - W) / .145) + 1, K = 18, top = H - .03, L = top - .02, strips = [];
+      // 비닐 결: 밝은 가장자리, 세로로 번지는 반사, 푸르스름한 바탕
+      const pc = document.createElement('canvas'); pc.width = 1024; pc.height = 1024;
+      { const x = pc.getContext('2d'); x.fillStyle = 'rgba(126,134,176,.26)'; x.fillRect(0, 0, 1024, 1024);
+        for (let k = 0; k < 8; k++) for (let i = 0; i < 9; i++) { const X0 = k * 128 + 14 + rng() * 92, y = rng() * 1024, h = 90 + rng() * 420, w = 3 + rng() * 16, gr = x.createLinearGradient(0, y, 0, y + h), a = .12 + rng() * .4; gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(.5, `rgba(${rng() > .3 ? '255,255,255' : '60,66,104'},${a})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.beginPath(); for (let q = 0; q <= 12; q++) x.lineTo(X0 + Math.sin(q * .8 + i) * 4, y + h * q / 12); for (let q = 12; q >= 0; q--) x.lineTo(X0 + w * Math.sin(q / 12 * 3.14) + Math.sin(q * .8 + i) * 4, y + h * q / 12); x.fill(); }
+        for (let k = 0; k < 8; k++) { x.fillStyle = 'rgba(244,247,255,.75)'; x.fillRect(k * 128, 0, 5, 1024); x.fillRect(k * 128 + 123, 0, 5, 1024); x.fillStyle = 'rgba(70,76,112,.3)'; x.fillRect(k * 128 + 5, 0, 5, 1024); } }
+      const pt = new THREE.CanvasTexture(pc); pt.colorSpace = THREE.SRGBColorSpace; pt.anisotropy = 8;
+      const pvc = new THREE.MeshPhysicalMaterial({ map: pt, transparent: true, opacity: .92, roughness: .06, metalness: 0, clearcoat: 1, clearcoatRoughness: .04, envMapIntensity: 1.5, side: THREE.DoubleSide, depthWrite: false });
+      for (let i = 0; i < n; i++) {
+        const z = z0 + .05 + W / 2 + i * (z1 - z0 - .1 - W) / (n - 1), geo = new THREE.PlaneGeometry(W, L, 4, K), m = new THREE.Mesh(geo, pvc), uv = geo.attributes.uv; for (let q = 0; q < uv.count; q++) uv.setX(q, (i % 8 + uv.getX(q)) / 8); m.frustumCulled = false; m.renderOrder = 7; g.add(m);
+        bx(.022, .07, .15, X - .05, top - .005, z, clip);
+        strips.push({ z, geo, off: (i % 2 ? .012 : -.004), ph: i * 1.7, p: Array.from({ length: K + 1 }, (_, k) => [0, top - L * k / K]), v: new Float32Array(K + 1) });
+      }
+      const draw = s => {
+        const P = s.geo.attributes.position; let q = 0;
+        for (let k = 0; k <= K; k++) for (let c = 0; c <= 4; c++) { const u = c / 4 - .5, f = k / K; P.setXYZ(q++, X - .05 + s.off + s.p[k][0] + (Math.sin(f * 7 + s.ph) * .012 + Math.sin(f * 17 + s.ph * 2) * .004) * f + (.25 - u * u) * .05 * (s.ph % 2 < 1 ? 1 : -1), s.p[k][1], s.z + u * W); }
+        P.needsUpdate = true; s.geo.computeVertexNormals();
+      };
+      strips.forEach(draw);
+      // obs: [x 시작, x 끝, 반폭, 높이, z 중심], dir: 이동 방향(±1)
+      return { g, step(dt, obs, dir) {
+        strips.forEach(s => {
+          let h = 0, end = 0; obs.forEach(([a, b, hw, hh, zc]) => { if (X - .05 > a && X - .05 < b && Math.abs(s.z - zc) < hw + .08 && hh > h) { h = hh; end = dir > 0 ? b - X + .05 : X - .05 - a; } });
+          const pts = [[0, top]]; // 걸이 → 물체 윗면 → 앞 모서리 → 아래로 늘어짐
+          if (h > 0) { const d = Math.min(end, .12 + (top - h) * .45); pts.push([d, h + .02]); if (end > d + .01) pts.push([end, h + .02]); pts.push([end + .02, h - 4]); } else pts.push([0, top - 9]);
+          for (let k = 0, seg = 0, acc = 0; k <= K; k++) {
+            const want = L * k / K; let a = pts[seg], b = pts[seg + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+            while (want > acc + l && seg < pts.length - 2) { acc += l; seg++; a = pts[seg]; b = pts[seg + 1]; l = Math.hypot(b[0] - a[0], b[1] - a[1]); }
+            const f = (want - acc) / l, tx = (a[0] + (b[0] - a[0]) * f) * dir, ty = a[1] + (b[1] - a[1]) * f, p = s.p[k], e = 1 - Math.exp(-dt * 14);
+            if (h > 0) { s.v[k] = (tx - p[0]) * 6; p[0] += (tx - p[0]) * e; p[1] += (ty - p[1]) * e; }
+            else { s.v[k] += (-p[0] * 42 - s.v[k] * 4.2) * dt; p[0] += s.v[k] * dt; p[1] += (ty + Math.min(.6, p[0] * p[0] * .3) - p[1]) * e; }
+          }
+          draw(s);
+        });
+      } };
+    }
+
     // 두 점 사이 이동 경로: 방이 다르면 문을 지나감
     function haulAt(a, b, t) {
       const pts = [a]; const door = [[-0.75, -2.85], [1.05, -2.85]];
