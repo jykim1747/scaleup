@@ -2169,7 +2169,8 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
           mouse.x = ((ue.clientX - rect.left) / rect.width) * 2 - 1;
           mouse.y = -((ue.clientY - rect.top) / rect.height) * 2 + 1;
           raycaster.setFromCamera(mouse, camera);
-          const hits = raycaster.intersectObjects(pickables, false);
+          const lid = raycaster.intersectObjects(lidPick, false)[0], hits = raycaster.intersectObjects(pickables, false);
+          if (lid && !(hits[0] && hits[0].distance < lid.distance - .25)) { const q = fermFoam[lid.object.userData.lidId]; q.want = !q.want; return; } // 발효조 뚜껑 열고 닫기
           if (hits.length && hits[0].object.userData.eqId) {
             selectEquipment(hits[0].object.userData.eqId);
           }
@@ -2414,6 +2415,73 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
     [['copper', 1.9], ['copperXray', 1.9], ['sts', 1.35], ['stsDark', 1.4], ['brass', 1.5]].forEach(([k, v]) => { MAT[k].envMapIntensity = v; });
     const stillJackets = {}, stillFx = {};
     // 접시형 탱크 상판 + 맨홀 + 용접 띠
+    // 발효 거품: 효모를 넣고 약 24시간까지 차오르고 48시간이면 사라짐 (현장 경험). 가장 높을 때 두께 24 cm는 추정
+    const fermFoam = {}, lidPick = [], _ss = (x, a, b) => { const q = Math.max(0, Math.min(1, (x - a) / (b - a))); return q * q * (3 - 2 * q); };
+    const foamLevel = h => h < 0 ? 0 : _ss(h, 1.5, 20) * (1 - _ss(h, 26, 48)), fizzLevel = h => h < 0 ? 0 : _ss(h, .5, 10) * (1 - _ss(h, 30, 64));
+    // 거품 표면: 크기가 다른 기포를 겹쳐 그리는 셰이더 (잔거품 + 군데군데 큰 기포, 자라다가 터짐)
+    const FOAM_GLSL = `
+      uniform float uT, uK; varying vec2 vP; varying vec3 vTa, vBi;
+      vec3 fh(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
+      float fn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(fh(i).x, fh(i + vec2(1, 0)).x, f.x), mix(fh(i + vec2(0, 1)).x, fh(i + vec2(1, 1)).x, f.x), f.y); }
+      // 반환: 기울기 xy, 높이, 가장자리 정도
+      vec4 cells(vec2 p, float keep, float life) {
+        vec2 g = floor(p), f = fract(p); vec4 o = vec4(0.);
+        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+          vec2 c = vec2(float(x), float(y)); vec3 h = fh(g + c + 7.3); if (fh(g + c + 91.7).x > keep) continue;
+          float a = fract(uT * life * (.5 + h.z) + h.x * 7.), r = (.34 + .4 * h.z) * (life > 0. ? smoothstep(0., .25, a) * (1. - smoothstep(.96, 1., a)) * (.75 + .25 * a) : 1.);
+          vec2 d = c + .15 + .7 * h.xy - f; float q = dot(d, d), z = r * r - q; if (z > 0.) { z = sqrt(z); if (z > o.z) o = vec4(-d / max(r, .01), z, q / (r * r)); }
+        } return o;
+      }`;
+    function foamMat(edge) {
+      const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .42, clearcoat: .35, clearcoatRoughness: .25 }); m.userData.u = { uT: { value: 0 }, uK: { value: 1 } };
+      m.onBeforeCompile = sh => {
+        Object.assign(sh.uniforms, m.userData.u);
+        sh.vertexShader = 'varying vec2 vP; varying vec3 vTa, vBi;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + (edge
+          ? 'vP = vec2(atan(position.z, position.x) * .632, (modelMatrix * vec4(position, 1.)).y); vTa = normalize(normalMatrix * vec3(-position.z, 0., position.x)); vBi = normalize(normalMatrix * vec3(0., 1., 0.));'
+          : 'vP = position.xy; vTa = normalize(normalMatrix * vec3(1., 0., 0.)); vBi = normalize(normalMatrix * vec3(0., 1., 0.));'));
+        sh.fragmentShader = FOAM_GLSL + '\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+          vec2 wp = vP + .006 * vec2(fn(vP * 30. + uT * .05), fn(vP * 30. + 40.)); float px = length(fwidth(vP));
+          float big = fn(vP * 7. + 3.), w1 = 1. - smoothstep(.25, .7, px * 42.), w2 = 1. - smoothstep(.25, .7, px * 105.), w3 = 1. - smoothstep(.25, .7, px * 230.), w4 = 1. - smoothstep(.25, .7, px * 480.);
+          vec4 a4 = cells(wp * 480., 1., 0.), a3 = cells(wp * 230. + 11., .85, .05), a2 = cells(wp * 105. + 5., .2 + .5 * big, .12), a1 = cells(wp * 42. + 23., ${edge ? '.05' : '.3 * smoothstep(.45, .8, big)'}, .16);
+          vec2 sl = a4.xy * .35 * w4; float ao = mix(1., .86 + .14 * smoothstep(0., .5, a4.z), w4), thin = 0.;
+          if (a3.z > 0.) { sl = mix(sl, a3.xy * .5, w3); ao = mix(ao, .9 + .1 * (1. - a3.w), w3); } else ao *= mix(1., .93, w3);
+          if (a2.z > 0.) { sl = mix(sl, a2.xy * .62, w2); ao = mix(ao, .97 - .16 * smoothstep(.78, 1., a2.w), w2); thin = .35 * (1. - a2.w) * w2; }
+          if (a1.z > 0.) { sl = mix(sl, mix(sl, a1.xy * .8, .75), w1); ao = mix(ao, ao * (.93 - .2 * smoothstep(.84, 1., a1.w)), w1); thin = max(thin, .5 * (1. - a1.w) * w1); }
+          float pt = fn(vP * 4.5 + 9.) * .6 + fn(vP * 13.) * .4, yeast = smoothstep(.56, .8, fn(vP * vec2(9., 11.) + 60.) * .65 + fn(vP * 34.) * .35);
+          vec3 cream = mix(vec3(.80, .69, .49), vec3(.62, .47, .255), pt * .8); cream = mix(cream, vec3(.40, .255, .11), yeast * .5); cream = mix(cream, vec3(.52, .36, .13), thin);
+          diffuseColor.rgb = cream * ao * mix(.92, 1., uK);`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          normal = normalize(normal + (vTa * sl.x + vBi * sl.y) * ${edge ? '.35' : '.95'});`);
+      }; m.customProgramCacheKey = () => 'foam' + edge; return m;
+    }
+    function makeFoam(parent) {
+      const g = new THREE.Group(), RF = .632; g.visible = false; parent.add(g);
+      const side = new THREE.Mesh(new THREE.CylinderGeometry(RF, RF, 1, 64, 1, true).translate(0, .5, 0), foamMat(1)); g.add(side);
+      const top = new THREE.Mesh(new THREE.RingGeometry(.001, RF, 96, 34), foamMat(0)); top.rotation.x = -Math.PI / 2; g.add(top);
+      const inst = (geo, n, mat) => { const q = new THREE.InstancedMesh(geo, mat, n); q.frustumCulled = false; GRAINS.push({ q, n, hi: geo, lo: geo }); return q; };
+      // 투명한 얇은 막 기포: 가운데는 거의 안 보이고 테두리만 빛남
+      const film = new THREE.MeshPhysicalMaterial({ color: 0xfff3d8, roughness: .04, clearcoat: 1, transparent: true, depthWrite: false }); film.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'float fz = pow(1. - abs(dot(normalize(vViewPosition), normal)), 2.2); diffuseColor.a = .05 + .55 * fz; outgoingLight = mix(outgoingLight, outgoingLight * 1.15, fz);\n#include <opaque_fragment>'); };
+      const nb = 130, pop = inst(new THREE.SphereGeometry(1, 20, 9, 0, 6.283, 0, Math.PI / 2), nb, film); g.add(pop);
+      const nr = 420, rise = inst(new THREE.IcosahedronGeometry(1, 1), nr, new THREE.MeshStandardMaterial({ color: 0xfff6d6, roughness: .15, transparent: true, opacity: .55, depthWrite: false })); rise.visible = false; parent.add(rise);
+      const mk = n => Array.from({ length: n }, () => ({ a: rng() * 6.283, r: Math.sqrt(rng()), f: rng(), v: .35 + rng() * .8, s: .005 + Math.pow(rng(), 2.4) * .017 }));
+      return { g, side, top, pop, rise, pb: mk(nb), rb: mk(nr), t: rng() * 50 };
+    }
+    // h: 발효 경과 시간(-1이면 발효 아님), yl: 액면 높이
+    function runFoam(F, h, yl, see, dt) {
+      const k = foamLevel(h), z = fizzLevel(h), H = .24 * k; F.g.visible = see && k > .015; F.rise.visible = see && z > .02; if (!F.g.visible && !F.rise.visible) return; F.t += dt;
+      // 몽글몽글 솟은 표면: 둥근 덩어리를 겹치고 천천히 움직임
+      const lump = (x, y, f, p) => { const a = Math.sin(x * f + p + 1.3 * Math.sin(y * f * .7 + p)), b = Math.sin(y * f * 1.13 - p * .8 + 1.1 * Math.sin(x * f * .6)); return 1 - Math.abs(a * b); };
+      const bump = (x, y) => ((lump(x, y, 7, F.t * .09) - .6) * .05 + (lump(x + 3, y, 17, F.t * .16) - .6) * .022 + (lump(x, y + 5, 39, F.t * .25) - .6) * .008) * Math.min(1, k * 1.5);
+      [F.side, F.top].forEach(q => { q.material.userData.u.uT.value = F.t * (.25 + .9 * z); q.material.userData.u.uK.value = k; });
+      if (F.g.visible) {
+        F.g.position.y = yl; F.side.scale.y = Math.max(.004, H);
+        const P = F.top.geometry.attributes.position; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), e = 1 - Math.pow(Math.hypot(x, y) / .632, 6); P.setZ(i, H + bump(x, y) * e); } P.needsUpdate = true; F.top.geometry.computeVertexNormals();
+        for (let i = 0; i < F.pop.count; i++) { const u = F.pb[i]; u.f += dt * u.v * (.3 + .9 * z); if (u.f >= 1) { u.f = 0; u.a = Math.random() * 6.283; u.r = Math.sqrt(Math.random()); }
+          const r = u.r * .6, x = Math.cos(u.a) * r, y = Math.sin(u.a) * r, sz = u.f < .9 ? u.s * (.35 + .75 * Math.sqrt(u.f)) : u.s * 1.06 * (1 - (u.f - .9) * 10);
+          _gp.set(x, H + bump(x, y) - sz * .15, -y); _gs.setScalar(Math.max(1e-5, sz * (.5 + .5 * k))); F.pop.setMatrixAt(i, _gm.compose(_gp, _gq.identity(), _gs)); } F.pop.instanceMatrix.needsUpdate = true;
+      }
+      if (F.rise.visible) { for (let i = 0; i < F.rise.count; i++) { const u = F.rb[i]; u.f = (u.f + dt * u.v * .55) % 1; const r = u.r * .6, w = Math.sin(u.f * 22 + u.a * 5) * .012; _gp.set(Math.cos(u.a) * r + w, 1.14 + u.f * Math.max(.01, yl - 1.16), Math.sin(u.a) * r + w); _gs.setScalar(i / F.rb.length < z ? .0016 + u.s * .2 * (.6 + .6 * u.f) : 1e-5); F.rise.setMatrixAt(i, _gm.compose(_gp, _gq.identity(), _gs)); } F.rise.instanceMatrix.needsUpdate = true; }
+    }
+
     function makeDome(r, h, hole = true) {
       const g = new THREE.Group();
       const geo = new THREE.SphereGeometry(r, 48, 14, 0, Math.PI * 2, 0, Math.PI / 2);
@@ -2926,12 +2994,12 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         addLegs(g, 0.7, 1.04);
         const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.08, 0.62, 48), MAT.sts);
         cone.position.y = 0.79; g.add(cone);
-        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 1.15, 48), MAT.sts);
+        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 1.15, 48, 1, true), MAT.sts);
         cyl.position.y = 1.675; g.add(cyl);
-        const liq = createLiquidCylinder(0.63, 1.08, 1.12, MAT.fermGold.clone());
-        g.add(liq);
+        const liq = createLiquidCylinder(0.63, 0.85, 1.12, MAT.fermGold.clone()); // 작업 2,000L는 전체 2,800L의 71%: 위에 거품 자리가 남음
+        liq.material.opacity = .66; g.add(liq);
         const ring = new THREE.Mesh(
-          new THREE.TorusGeometry(0.74, 0.04, 10, 28),
+          new THREE.TorusGeometry(0.74, 0.04, 10, 90),
           new THREE.MeshBasicMaterial({ color: 0x64748b })
         );
         ring.rotation.x = Math.PI / 2; ring.position.y = 2.26; g.add(ring);
@@ -2946,6 +3014,12 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
           const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.036, 40), new THREE.MeshStandardMaterial({ color: 0x31454a, roughness: 0.1 })); glass.position.set(0, 0.014, -0.18); pivot.add(glass);
           const grip = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.008, 8, 20, Math.PI), MAT.stsDark); grip.position.set(0, 0.028, -0.32); pivot.add(grip);
           fermLids[f.id] = pivot; g.add(hole);
+          // 투입구 자리는 실제로 뚫어서, 뚜껑을 열면 안이 보임
+          const cut = MAT.sts.clone(); cut.onBeforeCompile = sh => { sh.uniforms.uH = { value: new THREE.Vector2(a * 0.42, b * 0.42) }; sh.vertexShader = 'varying vec3 vL;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvL = position;'); sh.fragmentShader = 'varying vec3 vL;\nuniform vec2 uH;\n' + sh.fragmentShader.replace('void main() {', 'void main() {\nif (distance(vL.xz, uH) < .162) discard;'); };
+          top.children[0].material = cut;
+          const liner = new THREE.Mesh(new THREE.CylinderGeometry(0.69, 0.69, 1.2, 56, 1, true), new THREE.MeshStandardMaterial({ color: 0x9aa3a3, metalness: .3, roughness: .5, side: THREE.BackSide })); liner.position.y = 1.7; liner.visible = false; g.add(liner);
+          const foam = makeFoam(g); fermFoam[f.id] = { dark, liner, foam, open: 0, want: false };
+          cap.userData.lidId = glass.userData.lidId = wall.userData.lidId = f.id; lidPick.push(cap, glass, wall);
         }
         // 하단 배출 밸브 (통로 쪽)
         const [vx, vz] = FERM_DIR(f.id), out = (geo, mat, d, y, rx = 0, rz = 0) => { const q = new THREE.Mesh(geo, mat); q.position.set(vx * d, y, vz * d); q.rotation.set(rx, 0, rz); g.add(q); return q; };
@@ -3925,6 +3999,7 @@ if (id === 'SILO_2T') {
         res.details.push(
           ['투입 배치 / 실수득량', fState.batchNo ? `Batch #${fState.batchNo} (${curBatchVolL}L)` : (pheTk ? `금일 신규 (${curBatchVolL}L)` : '-')],
           ['발효 경과 / 목표', `${elapsed.toFixed(1)}h / ${targetH}h${holdExtra > 0 ? ` (연장 +${holdExtra}h)` : ''}`],
+          ['거품(추정)', foamLevel(res.fermH = /발효|증류 대기/.test(res.status) ? elapsed : -1) > .02 ? (elapsed < 24 ? '올라오는 중' : '가라앉는 중') : '없음'],
           ['발효조 온도(추정)', `${tempC} ℃ · ${cooling ? '냉수로 냉각 중' : `상한 ${fermSetC} ℃`}`],
           ['다음 예정 공정', nextPlan]
         );
@@ -4442,7 +4517,7 @@ if (id === 'SILO_2T') {
       if (yeastBucket) {
         const t = active.find(q => /효모 투입/.test(q.title)), id = t && t.equipId, C = THREE.MathUtils.clamp, S = (x, a, b) => { const q = C((x - a) / (b - a), 0, 1); return q * q * (3 - 2 * q); };
         const k = t ? (m - t.start) / Math.max(1, t.end - t.start) : 0, bk = yeastBucket.userData;
-        Object.entries(fermLids).forEach(([f, p]) => { p.rotation.x = f === id ? 1.95 * S(k, .43, .5) * (1 - S(k, .79, .85)) : 0; });
+        Object.entries(fermLids).forEach(([f, p]) => { const q = fermFoam[f]; q.open += ((q.want ? 1 : 0) - q.open) * Math.min(1, dt * 3.2); if (q.open < .004 && !q.want) q.open = 0; const o = Math.max(q.open, f === id ? S(k, .43, .5) * (1 - S(k, .79, .85)) : 0); p.rotation.x = 1.95 * o; q.dark.visible = o < .01; q.liner.visible = o >= .01; });
         yeastBucket.visible = !!t && !!FERM_XZ[id];
         const pouring = yeastBucket.visible && k > .57 && k < .75;
         if (yeastBucket.visible) {
@@ -4600,6 +4675,7 @@ if (id === 'SILO_2T') {
             }
           }
         }
+        if (fermFoam[tid]) { const q = fermFoam[tid]; runFoam(q.foam, tl.fermH >= 0 ? state.fermHView ?? tl.fermH : -1, 1.12 + .85 * fillRatio, state.xrayMode || q.open > .02, dt); }
         if (tid === 'HWT_4T' && pt) {
           const hotRatio = Math.max(0, Math.min(1, (pt.hwtTemp - 40) / 50));
           o.liquidMesh.material.color.setRGB(0.96, 0.55 - hotRatio * 0.32, 0.12);
