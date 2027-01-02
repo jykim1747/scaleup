@@ -1828,7 +1828,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
     let sceneGrid, hemiLight, sunLight, floorMats, wallMats;
     const steamPuffs = [];
     let ceilingGroup, mashAgitator, ctFan, leesCartGroup, leesFillMesh, cipCartGroup, selectionRing;
-    let workerAvatar, managerAvatar, newAvatar;
+    let workerAvatar, managerAvatar, newAvatar, hwtHeat;
     let distillStartMode = 'morning'; // 'afterHeat': 당화일 증류를 온수조 가열 후 시작, 'morning': 출근 직후 시작
     let simSilent = false;              // true: 화면 갱신 없이 계산만 (운용 점검 비교용)
     let opsMode = true;                 // true: 운용 점검 화면, false: 3D 화면
@@ -1874,15 +1874,16 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
     }
 
     const MAT = {
-      sts: new THREE.MeshStandardMaterial({ color: 0xc9d1d2, metalness: 1, roughness: 0.27 }),
+      sts: new THREE.MeshStandardMaterial({ color: 0xd3d9da, metalness: 0.62, roughness: 0.32 }),
       stsXray: new THREE.MeshPhysicalMaterial({ color: 0xe4efee, metalness: 0.1, roughness: 0.06, clearcoat: 1, transparent: true, opacity: 0.24, depthWrite: false }),
-      stsDark: new THREE.MeshStandardMaterial({ color: 0x5b6868, metalness: 0.9, roughness: 0.42 }),
+      stsDark: new THREE.MeshStandardMaterial({ color: 0x98a2a4, metalness: 0.55, roughness: 0.42 }),
       copper: new THREE.MeshStandardMaterial({ color: 0xd07a4a, metalness: 1, roughness: 0.2 }),
       copperXray: new THREE.MeshPhysicalMaterial({ color: 0xd98a5c, metalness: 0.35, roughness: 0.12, clearcoat: 1, transparent: true, opacity: 0.3, depthWrite: false }),
       jacketXray: new THREE.MeshPhysicalMaterial({ color: 0x5b6d69, metalness: 0.2, roughness: 0.2, transparent: true, opacity: 0.28, depthWrite: false, emissive: 0xd9400c, emissiveIntensity: 0 }),
       brass: new THREE.MeshStandardMaterial({ color: 0xc99a45, metalness: 1, roughness: 0.24 }),
       blue: new THREE.MeshStandardMaterial({ color: 0x2c5049, metalness: 0.55, roughness: 0.42 }),
       frp: new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.18, roughness: 0.55 }),
+      cone: new THREE.MeshStandardMaterial({ color: 0xcdd4d5, metalness: 0.22, roughness: 0.42, emissive: 0x3a4042, emissiveIntensity: .55 }),
       galv: new THREE.MeshStandardMaterial({ color: 0x667472, metalness: 0.8, roughness: 0.55 }),
       glass: new THREE.MeshPhysicalMaterial({ color: 0xe0f2fe, metalness: 0.05, roughness: 0.1, transparent: true, opacity: 0.4 }),
       wort: new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.3, transparent: true, opacity: 0.88 }),
@@ -2282,7 +2283,8 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
     const CIP_AT = [...Object.entries(FERM_XZ).map(([id, [x, z]]) => /[12]$/.test(id) ? [id, [x - 1.0, z - 1.5], [x + .7, .58, z - .4], [x, .4, z - .8], 1] : [id, [x - 1.5, z - .95], [x - .4, .58, z - .7], [x - .8, .4, z], -1]),
       ['MASH_1', CIP_MASH, [-9.16, .62, -2.14], [-9.4, .42, .1], -1], ['STILL_WASH', CIP_STILL, [3.95, .4, -.98], [1.85, .42, -1.28], -1]];
     let cipFlow = {}, hoseView = false;
-    const WORT_OUT = [-7.33, 0.4, 2.2]; // 열교환기 워트 출구 (자리는 추정)
+    const WORT_OUT = [-7.2, 0.4, 2.2]; // 열교환기 워트 출구: 온도계(TT-04) → 사이트글라스 → 밸브 → 호스 (공정도 순서, 자리는 추정)
+    let wortGlass;
     let hoseOn = {};
     const hosePipes = {}, carryCoils = {}; // 바닥에 깔린 호스, 사람이 들고 가는 호스
     const hungHoses = {}; // 걸이에 걸린 호스. 쓰는 동안에는 걸이에서 사라짐
@@ -2490,6 +2492,61 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
       if (F.rise.visible) { for (let i = 0; i < F.rise.count; i++) { const u = F.rb[i]; u.f = (u.f + dt * u.v * .55) % 1; const r = u.r * .6, w = Math.sin(u.f * 22 + u.a * 5) * .012; _gp.set(Math.cos(u.a) * r + w, 1.14 + u.f * Math.max(.01, yl - 1.16), Math.sin(u.a) * r + w); _gs.setScalar(i / F.rb.length < z ? .0016 + u.s * .2 * (.6 + .6 * u.f) : 1e-5); F.rise.setMatrixAt(i, _gm.compose(_gp, _gq.identity(), _gs)); } F.rise.instanceMatrix.needsUpdate = true; }
     }
 
+    // 배관 사이트글라스: 유리관, 검은 패킹, 양쪽 플랜지, 나사봉 4개. 안쪽은 흐르는 워트
+    function makeSightGlass(x, yT, z) {
+      const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+      const st = new THREE.MeshStandardMaterial({ color: 0xe6eaea, metalness: .5, roughness: .22, emissive: 0x4a5052, emissiveIntensity: .7 }), rub = new THREE.MeshStandardMaterial({ color: 0x17181a, roughness: .55 });
+      const cyl = (r, h, y, m, a = 0, b = 0, rt = r) => { const q = new THREE.Mesh(new THREE.CylinderGeometry(rt, r, h, 56), m); q.position.set(a, y, b); q.castShadow = true; g.add(q); return q; };
+      const yB = yT - .13, R = .029; // 유리 길이 130mm
+      const tube = (pts, r) => { const q = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(v => new THREE.Vector3(...v)), false, 'catmullrom', .2), 50, r, 20), st); g.add(q); };
+      tube([[-.16, yT + .16, 0], [-.04, yT + .16, 0], [-.006, yT + .15, 0], [0, yT + .11, 0], [0, yT + .02, 0]], .0255); tube([[0, yB - .02, 0], [0, yB - .17, 0], [0, .4, 0]], .0255);
+      [[yT, 1], [yB, -1]].forEach(([y, k]) => { cyl(.058, .014, y + k * .012, st); cyl(.035, .006, y + k * .002, rub); cyl(.036, .014, y + k * .026, st); });
+      for (let i = 0; i < 4; i++) { const a = .055 + i * Math.PI / 2, X = Math.cos(a) * .047, Z = Math.sin(a) * .047; cyl(.0042, .2, (yT + yB) / 2, st, X, Z);
+        [yT, yB].forEach(y => { const k = y === yT ? 1 : -1, hex = new THREE.Mesh(new THREE.CylinderGeometry(.0088, .0088, .009, 6), st); hex.position.set(X, y + k * .0235, Z); g.add(hex); const h2 = hex.clone(); h2.position.y = y - k * .001; g.add(h2); for (let t = 0; t < 7; t++) { const r = new THREE.Mesh(new THREE.TorusGeometry(.0043, .0007, 5, 16), st); r.rotation.x = Math.PI / 2; r.position.set(X, y - k * (.008 + t * .0028), Z); g.add(r); } }); }
+      // 밸브와 온도계
+      cyl(.034, .02, yB - .09, st); const hd = new THREE.Mesh(new RoundedBoxGeometry(.13, .008, .018, 2, .003), new THREE.MeshStandardMaterial({ color: 0x1f3f8f, roughness: .45 })); hd.position.set(.07, yB - .09, .03); g.add(hd);
+      cyl(.008, .07, yT + .2, st, -.09); cyl(.026, .03, yT + .24, rub, -.09);
+      const glass = new THREE.Mesh(new THREE.CylinderGeometry(R + .004, R + .004, .13, 64, 1, true), new THREE.MeshPhysicalMaterial({ color: 0xf4fbff, roughness: .03, metalness: 0, clearcoat: 1, transparent: true, opacity: .17, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.6 })); glass.position.y = (yT + yB) / 2; glass.renderOrder = 3; g.add(glass);
+      const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .16, clearcoat: 1, clearcoatRoughness: .08, transparent: true, opacity: .93 }); m.userData.u = { uT: { value: 0 } };
+      m.onBeforeCompile = sh => { Object.assign(sh.uniforms, m.userData.u); sh.vertexShader = 'varying vec3 vL;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvL = position;');
+        sh.fragmentShader = `uniform float uT; varying vec3 vL;
+          float h3(vec3 p) { p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
+          float n3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(h3(i), h3(i + vec3(1,0,0)), f.x), mix(h3(i + vec3(0,1,0)), h3(i + vec3(1,1,0)), f.x), f.y), mix(mix(h3(i + vec3(0,0,1)), h3(i + vec3(1,0,1)), f.x), mix(h3(i + vec3(0,1,1)), h3(i + vec3(1,1,1)), f.x), f.y), f.z); }
+          float fb(vec3 p) { return n3(p) * .5 + n3(p * 2.1 + 3.) * .28 + n3(p * 4.3 + 7.) * .15 + n3(p * 9. + 1.) * .07; }\n` + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+          vec3 q = vL * 1000.; float y = q.y + uT * 300.; vec2 sw = vec2(fb(vec3(q.x * .045, y * .02, uT * .6)), fb(vec3(q.z * .045 + 9., y * .02, uT * .5))) * 26.;
+          float body = fb(vec3((q.x + sw.x) * .07, y * .018, (q.z + sw.y) * .07)), streak = fb(vec3((q.x + sw.x * .5) * .22, y * .016, (q.z + sw.y * .5) * .22));
+          float froth = smoothstep(.56, .74, fb(vec3(q.x * .11 + sw.y * .05, y * .05, q.z * .11))) ;
+          float pool = smoothstep(-28., -62., q.y + 9. * sin(q.x * .16 + uT * 9.) * sin(q.z * .13 - uT * 7.));
+          vec3 deep = vec3(.50, .21, .035), mid = vec3(.80, .44, .09), lite = vec3(.97, .76, .36);
+          vec3 c = mix(deep, mid, smoothstep(.3, .62, body)); c = mix(c, lite, smoothstep(.5, .78, streak) * .75); c = mix(c, vec3(.99, .92, .74), froth * .7 + pool * .45 * smoothstep(.4, .7, streak));
+          vec3 b = vec3(floor(q.x * .32 + 20.), floor((q.y + uT * 210.) * .32), floor(q.z * .32 + 20.)); float bub = step(.965, h3(b)) * smoothstep(.5, .2, length(fract(vec3(q.x * .32, (q.y + uT * 210.) * .32, q.z * .32)) - .5)); c = mix(c, vec3(1., .96, .85), bub * .8);
+          diffuseColor.rgb = c;`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          normal = normalize(normal + vec3(fb(vec3(q.x * .12, y * .03, q.z * .12)) - .5, fb(vec3(q.x * .12 + 30., y * .03, q.z * .12)) - .5, 0.) * 1.1);`); };
+      const flow = new THREE.Mesh(new THREE.CylinderGeometry(R, R, .13, 64, 40), m); flow.position.y = (yT + yB) / 2; g.add(flow);
+      const wet = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .02, clearcoat: 1, transparent: true, opacity: .5 }); for (let i = 0; i < 46; i++) { const a = rng() * 6.283, q = new THREE.Mesh(new THREE.SphereGeometry(.0006 + rng() * .0011, 8, 6), wet); q.scale.y = 1.2 + rng() * 1.6; q.position.set(Math.cos(a) * (R + .0045), yB + .006 + Math.pow(rng(), 1.6) * .118, Math.sin(a) * (R + .0045)); g.add(q); }
+      return { run(on, dt) { flow.visible = on; if (on) m.userData.u.uT.value += dt; } };
+    }
+    // 벌집형 스팀 재킷(제작 도면: 높이 850mm, 스팀은 위쪽 DN32로 들어와 벽 사이를 돌고 응축수는 아래로 나감)과 물의 대류
+    function makeJacketHeat(parent, R, y0, h, yb, hl) {
+      const g = new THREE.Group(); g.visible = false; parent.add(g);
+      const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#8a8a8a'; x.fillRect(0, 0, 128, 128);
+      [[0, 0], [128, 0], [0, 128], [128, 128], [64, 64]].forEach(([a, b]) => { const q = x.createRadialGradient(a, b, 3, a, b, 46); q.addColorStop(0, '#111'); q.addColorStop(.25, '#333'); q.addColorStop(1, 'rgba(255,255,255,1)'); x.fillStyle = q; x.beginPath(); x.arc(a, b, 46, 0, 6.3); x.fill(); });
+      const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(30, 4.6);
+      const shell = new THREE.Mesh(new THREE.CylinderGeometry(R, R, h, 96, 1, true), new THREE.MeshStandardMaterial({ color: 0x3a1a0c, emissive: 0xff5a1c, emissiveMap: t, emissiveIntensity: 0, transparent: true, opacity: .34, side: THREE.DoubleSide, depthWrite: false })); shell.position.y = y0 + h / 2; g.add(shell);
+      [y0, y0 + h].forEach(y => { const q = new THREE.Mesh(new THREE.TorusGeometry(R, .012, 8, 96), MAT.stsDark); q.rotation.x = Math.PI / 2; q.position.y = y; g.add(q); });
+      const pc = document.createElement('canvas'); pc.width = pc.height = 64; const px = pc.getContext('2d'), gr = px.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(.4, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); px.fillStyle = gr; px.fillRect(0, 0, 64, 64); const ptx = new THREE.CanvasTexture(pc);
+      const puffs = Array.from({ length: 64 }, (_, i) => { const q = new THREE.Sprite(new THREE.SpriteMaterial({ map: ptx, color: 0xfff0e2, transparent: true, depthWrite: false, opacity: 0 })); q.userData = { f: (i * .618) % 1, a: i * 2.4, v: .7 + rng() * .6 }; g.add(q); return q; });
+      const n = 360, conv = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .75 }), n); conv.frustumCulled = false; g.add(conv); GRAINS.push({ q: conv, n, hi: conv.geometry, lo: conv.geometry });
+      const ps = Array.from({ length: n }, () => ({ a: rng() * 6.283, f: rng(), k: .25 + rng() * .75, v: .6 + rng() * .5 })), col = new THREE.Color();
+      return { amt: 0, run(on, top, dt) {
+        this.amt += ((on ? 1 : 0) - this.amt) * Math.min(1, dt * 2.5); const k = this.amt; g.visible = state.xrayMode && k > .02; if (!g.visible) return;
+        shell.material.emissiveIntensity = k * 1.5; shell.material.opacity = .1 + .17 * k;
+        puffs.forEach(q => { const u = q.userData; u.f = (u.f + dt * .16 * u.v) % 1; const a = u.a + u.f * 5; q.position.set(Math.cos(a) * (R + .02), y0 + h * (1 - u.f), Math.sin(a) * (R + .02)); q.scale.setScalar(.27 * (1.1 - u.f * .55)); q.material.opacity = k * .75 * Math.sin(Math.min(1, u.f * 1.05) * Math.PI); });
+        const H = Math.max(.05, top - yb) / 2 - .03, mid = (top + yb) / 2; // 뜨거운 벽을 따라 오르고 가운데로 내려옴
+        for (let i = 0; i < conv.count; i++) { const u = ps[i]; u.f = (u.f + dt * .11 * u.v) % 1; const w = u.f * 6.283, r = .43 + .36 * u.k * Math.cos(w), y = mid + H * (.35 + .65 * u.k) * Math.sin(w), hot = .5 + .5 * Math.cos(w - .6); _gp.set(Math.cos(u.a) * r, y, Math.sin(u.a) * r); _gs.setScalar(.0115 * k); conv.setMatrixAt(i, _gm.compose(_gp, _gq.identity(), _gs)); conv.setColorAt(i, col.setRGB(1, .42 + .5 * (1 - hot), .2 + .7 * (1 - hot))); }
+        conv.instanceMatrix.needsUpdate = true; if (conv.instanceColor) conv.instanceColor.needsUpdate = true;
+      } };
+    }
     function makeDome(r, h, hole = true) {
       const g = new THREE.Group();
       const geo = new THREE.SphereGeometry(r, 48, 14, 0, Math.PI * 2, 0, Math.PI / 2);
@@ -2932,7 +2989,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         const g = new THREE.Group();
         const fr = new THREE.Mesh(new THREE.BoxGeometry(0.46, 1.25, 1.05), MAT.stsDark);
         fr.position.y = 0.625; g.add(fr);
-        const pl = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.95, 0.5), MAT.sts);
+        const pl = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.95, 0.5), MAT.cone);
         pl.position.set(0, 0.62, -0.05); g.add(pl);
         g.position.set(-7.58, 0, 2.55);
         registerEquip('PHE_1', g, '2단 열교환기');
@@ -2946,6 +3003,8 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
         g.add(liq);
         const top = makeDome(0.93, 0.3);
         top.position.y = 2.62; g.add(top);
+        liq.material.opacity = .58;
+        hwtHeat = makeJacketHeat(g, .895, .82, .85, .78, 1.55);
         g.position.set(-5.9, 0, 2.42);
         registerEquip('HWT_4T', g, '4000L 온수조', {
           liquidMesh: liq,
@@ -3000,7 +3059,7 @@ const hwtSteamBar = clampBar(getF('hwt_steam_bar', Number(p.hwt_steam_bar) || 1.
       ].forEach(f => {
         const g = new THREE.Group();
         addLegs(g, 0.7, 1.04);
-        const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.08, 0.62, 48), MAT.sts);
+        const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.08, 0.62, 48), MAT.cone);
         cone.position.y = 0.79; g.add(cone);
         const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 1.15, 48, 1, true), MAT.sts);
         cyl.position.y = 1.675; g.add(cyl);
@@ -3322,6 +3381,7 @@ Object.keys(FERM_XZ).forEach(id => {
         const v = fermValve(id), [a, b] = FERM_DIR(id), end = a ? [v[0] + a * .6, v[2] - .25] : [v[0] - .2, v[2] + b * .55];
         addFlowPipe([WORT_OUT, [-7.14, .26, 2.1], [-6.95, .05, 1.3], [-6.1, .05, .45], [Math.min(end[0] - .9, -4.9), .05, .3], ...(a ? [[end[0] - .7, .05, .3]] : []), [end[0], .06, end[1]], [v[0] + a * .2, .3, v[2] + b * .2], v], 0xc9861f, 0.03, 'wort_' + id, 8);
       });
+      wortGlass = makeSightGlass(WORT_OUT[0], .84, WORT_OUT[2]);
       // 3차 워트 → 온수조
       addFlowPipe([[-7.58, 1.2, 2.45], [-7.58, 3.0, 2.45], [-6.3, 3.0, 2.45], [-6.3, 2.7, 2.45]], 0xe0a030, 0.026, 'weak_to_hwt', 5, 'pipe');
       // 발효조 → 워시스틸 호스
@@ -4640,6 +4700,7 @@ if (id === 'SILO_2T') {
         Object.assign(activeFlows, { chw_wash: w, chw_spirit: sp, chw_still: w || sp, chw_ferm: fc.length > 0, chw: w || sp || fc.length > 0 });
         if (activeFlows.chw) chillerFans.forEach(f => { f.rotation.y += dt * 9; });
       }
+      wortGlass.run(Object.keys(FERM_XZ).some(id => activeFlows['wort_' + id]), dt);
       flowBeads.forEach(b => {
         const on = !!activeFlows[b.key];
         b.mesh.visible = on;
@@ -4728,8 +4789,9 @@ if (id === 'SILO_2T') {
         }
         if (fermFoam[tid]) { const q = fermFoam[tid]; runFoam(q.foam, tl.fermH >= 0 ? state.fermHView ?? tl.fermH : -1, 1.12 + .85 * fillRatio, state.xrayMode || q.open > .02, dt); }
         if (tid === 'HWT_4T' && pt) {
-          const hotRatio = Math.max(0, Math.min(1, (pt.hwtTemp - 40) / 50));
-          o.liquidMesh.material.color.setRGB(0.96, 0.55 - hotRatio * 0.32, 0.12);
+          const q = Math.max(0, Math.min(1, (pt.hwtTemp - 20) / 55)); // 찬물은 파랑, 75℃ 이상은 주황
+          o.liquidMesh.material.color.setRGB(.22 + .74 * q, .52 - .2 * q, .72 - .6 * q);
+          hwtHeat.run(active.some(t => t.stage === 'preheat' || t.stage === 'reheat'), .76 + 1.64 * fillRatio, dt);
         }
       });
 
